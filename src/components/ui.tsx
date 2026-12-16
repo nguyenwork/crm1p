@@ -63,7 +63,6 @@ export function DetailHeader({ title, fallback }: { title: string; fallback: Hre
       <View style={{ flex: 1 }}>
         <T size={16} w={600} numberOfLines={1}>{title}</T>
       </View>
-      <RoundButton filled icon="plus" label="Tạo bản ghi" disabled />
       <HeaderActions />
     </View>
   );

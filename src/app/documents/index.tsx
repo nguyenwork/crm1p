@@ -1,15 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { BottomNav } from '../components/BottomNav';
-import { Icon } from '../components/Icon';
-import { CalendarDateField, SearchableDropdown } from '../components/FieldControls';
-import { Badge, Card, Empty, ListHeader, Screen, SearchBox, T, font } from '../components/ui';
-import type { Customer, CustomerDocument, CustomerDocumentStatus, IdentityDocumentType } from '../data/mock';
-import { getCustomerDocumentStatus } from '../data/customerDocuments';
-import { useStore } from '../data/store';
-import { parseDay } from '../dates';
-import { C, tones } from '../theme';
+import { BottomNav } from '../../components/BottomNav';
+import { Icon } from '../../components/Icon';
+import { CalendarDateField, SearchableDropdown } from '../../components/FieldControls';
+import { Badge, Card, Empty, ListHeader, Screen, SearchBox, T, font } from '../../components/ui';
+import type { Customer, CustomerDocument, CustomerDocumentStatus, IdentityDocumentType } from '../../data/mock';
+import { getCustomerDocumentStatus } from '../../data/customerDocuments';
+import { useStore } from '../../data/store';
+import { parseDay } from '../../dates';
+import { C, tones } from '../../theme';
 
 type DocumentForm = Omit<CustomerDocument, 'id' | 'createdAt' | 'documentType'> & { documentType: IdentityDocumentType | '' };
 const emptyForm: DocumentForm = {

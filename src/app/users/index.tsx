@@ -1,10 +1,10 @@
 import { useState, type ComponentProps } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { BottomNav } from '../components/BottomNav';
-import { Avatar, Card, Empty, initials, ListHeader, Screen, SearchBox, T, font } from '../components/ui';
-import { useStore } from '../data/store';
-import type { User } from '../data/mock';
-import { avatarTones, C } from '../theme';
+import { BottomNav } from '../../components/BottomNav';
+import { Avatar, Card, Empty, initials, ListHeader, Screen, SearchBox, T, font } from '../../components/ui';
+import { useStore } from '../../data/store';
+import type { User } from '../../data/mock';
+import { avatarTones, C } from '../../theme';
 
 type UserForm = Omit<User, 'id'>;
 const emptyForm: UserForm = { name: '', email: '', phone: '', departmentId: '' };

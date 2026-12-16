@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { BottomNav } from '../components/BottomNav';
-import { Card, Empty, ListHeader, Screen, SearchBox, T, font } from '../components/ui';
-import { useStore } from '../data/store';
-import type { Department } from '../data/mock';
-import { C } from '../theme';
+import { BottomNav } from '../../components/BottomNav';
+import { Card, Empty, ListHeader, Screen, SearchBox, T, font } from '../../components/ui';
+import { useStore } from '../../data/store';
+import type { Department } from '../../data/mock';
+import { C } from '../../theme';
 
 type DepartmentForm = Omit<Department, 'id'>;
 const emptyForm: DepartmentForm = { name: '', description: '' };

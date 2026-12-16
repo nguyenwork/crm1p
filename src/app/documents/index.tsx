@@ -39,8 +39,10 @@ export default function Documents() {
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const openedDocumentId = useRef<string | null>(null);
+  const fromDetail = useRef(false);
 
   const closeForm = () => {
+    if (fromDetail.current) { fromDetail.current = false; router.back(); }
     setForm(null);
     setEditingId(null);
     setError('');
@@ -86,6 +88,7 @@ export default function Documents() {
     const document = customerDocuments.find((item) => item.id === documentId);
     if (!document) return;
     openedDocumentId.current = documentId;
+    fromDetail.current = true;
     openEdit(document);
   }, [customerDocuments, documentId]);
 
@@ -144,6 +147,7 @@ export default function Documents() {
 
   const remove = () => {
     if (editingId) deleteCustomerDocument(editingId);
+    if (fromDetail.current) { fromDetail.current = false; router.dismissTo('/documents'); }
     closeForm();
   };
 
@@ -174,7 +178,7 @@ export default function Documents() {
           const status = statusOf(document);
           const tone = status === 'Đang hoạt động' ? tones.green : status === 'Hết hạn' ? tones.red : tones.gray;
           return (
-            <Card onPress={() => openEdit(document)} style={{ gap: 5 }}>
+            <Card onPress={() => router.push(`/documents/${document.id}`)} style={{ gap: 5 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <T w={600} style={{ flex: 1 }} numberOfLines={1}>{document.documentType}</T>
                 <Badge label={status} tone={tone} />

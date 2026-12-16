@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { BottomNav } from '../../components/BottomNav';
 import { Card, Empty, ListHeader, Screen, SearchBox, T, font } from '../../components/ui';
@@ -10,6 +11,8 @@ type DepartmentForm = Omit<Department, 'id'>;
 const emptyForm: DepartmentForm = { name: '', description: '' };
 
 export default function Departments() {
+  const { edit } = useLocalSearchParams<{ edit?: string }>();
+  const fromDetail = useRef(false);
   const { departments, users, cases, addDepartment, updateDepartment, deleteDepartment } = useStore();
   const [query, setQuery] = useState('');
   const [form, setForm] = useState<DepartmentForm | null>(null);
@@ -19,6 +22,7 @@ export default function Departments() {
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const closeForm = () => {
+    if (fromDetail.current) { fromDetail.current = false; router.back(); }
     setForm(null);
     setEditingId(null);
     setReplacementId('');
@@ -38,6 +42,10 @@ export default function Departments() {
     setError('');
     setConfirmDelete(false);
   };
+  useEffect(() => {
+    const department = edit ? departments.find((d) => d.id === edit) : undefined;
+    if (department && !fromDetail.current) { fromDetail.current = true; openEdit(department); }
+  }, [edit]);
   const setField = (key: keyof DepartmentForm, value: string) =>
     setForm((current) => current ? { ...current, [key]: value } : current);
 
@@ -65,6 +73,7 @@ export default function Departments() {
       setError('Không thể xóa bộ phận này. Hãy chọn bộ phận nhận dữ liệu chuyển sang.');
       return;
     }
+    if (fromDetail.current) { fromDetail.current = false; router.dismissTo('/departments'); }
     closeForm();
   };
 
@@ -90,7 +99,7 @@ export default function Departments() {
           const memberCount = users.filter((user) => user.departmentId === department.id).length;
           const caseCount = cases.filter((item) => item.departmentId === department.id).length;
           return (
-            <Card onPress={() => openEdit(department)} style={{ gap: 6 }}>
+            <Card onPress={() => router.push(`/departments/${department.id}`)} style={{ gap: 6 }}>
               <T w={600}>{department.name}</T>
               <T size={12.5} color={C.muted} style={{ lineHeight: 18 }}>{department.description || 'Chưa có mô tả.'}</T>
               <T size={12} color={C.sub}>{memberCount} người dùng · {caseCount} case</T>

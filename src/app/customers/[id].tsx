@@ -288,7 +288,7 @@ export default function CustomerDetail() {
               const status = getCustomerDocumentStatus(document, customerDocuments);
               const tone = status === 'Đang hoạt động' ? tones.green : status === 'Hết hạn' ? tones.red : tones.gray;
               return (
-                <Card key={document.id} onPress={() => router.push(`/documents?customerId=${c.id}&documentId=${document.id}`)}>
+                <Card key={document.id} onPress={() => router.push(`/documents/${document.id}`)}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <T w={600} style={{ flex: 1 }} numberOfLines={1}>{document.documentType}</T>
                     <Badge label={status} tone={tone} />

@@ -12,7 +12,7 @@
    (điện thoại và máy tính cùng mạng Wi-Fi).
 
 ## Cấu trúc
-- `src/app/` – mỗi thư mục là một module (`index.tsx` = danh sách, `[id].tsx` = chi tiết nếu có); `index.tsx` gốc = đăng nhập, `home.tsx` = trang chủ
+- `src/app/` – **quy ước: mỗi module là một thư mục có đủ `index.tsx` (danh sách) và `[id].tsx` (chi tiết)**, kể cả module thêm sau này; `index.tsx` gốc = đăng nhập, `home.tsx` = trang chủ
 - `src/components/` – thành phần dùng chung
 - `src/theme.ts` – màu sắc, trạng thái
 - `src/data/mock.ts` – dữ liệu mẫu; `store.tsx` – trạng thái dùng chung

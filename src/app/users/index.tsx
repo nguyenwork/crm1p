@@ -1,4 +1,5 @@
-import { useState, type ComponentProps } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { BottomNav } from '../../components/BottomNav';
 import { Avatar, Card, Empty, initials, ListHeader, Screen, SearchBox, T, font } from '../../components/ui';
@@ -10,7 +11,9 @@ type UserForm = Omit<User, 'id'>;
 const emptyForm: UserForm = { name: '', email: '', phone: '', departmentId: '' };
 
 export default function Users() {
+  const { edit } = useLocalSearchParams<{ edit?: string }>();
   const { users, departments, addUser, updateUser, deleteUser } = useStore();
+  const fromDetail = useRef(false);
   const [query, setQuery] = useState('');
   const [form, setForm] = useState<UserForm | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -18,6 +21,7 @@ export default function Users() {
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const closeForm = () => {
+    if (fromDetail.current) { fromDetail.current = false; router.back(); }
     setForm(null);
     setEditingId(null);
     setError('');
@@ -35,6 +39,10 @@ export default function Users() {
     setError('');
     setConfirmDelete(false);
   };
+  useEffect(() => {
+    const user = edit ? users.find((u) => u.id === edit) : undefined;
+    if (user && !fromDetail.current) { fromDetail.current = true; openEdit(user); }
+  }, [edit]);
   const setField = (key: keyof UserForm, value: string) =>
     setForm((current) => current ? { ...current, [key]: value } : current);
 
@@ -58,6 +66,7 @@ export default function Users() {
 
   const remove = () => {
     if (editingId) deleteUser(editingId);
+    if (fromDetail.current) { fromDetail.current = false; router.dismissTo('/users'); }
     closeForm();
   };
 
@@ -79,7 +88,7 @@ export default function Users() {
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 130, gap: 10 }}
         ListEmptyComponent={<Empty text="Không tìm thấy người dùng nào." />}
         renderItem={({ item: user, index }) => (
-          <Card onPress={() => openEdit(user)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Card onPress={() => router.push(`/users/${user.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Avatar text={initials(user.name)} tone={avatarTones[index % avatarTones.length]} size={44} />
             <View style={{ flex: 1, gap: 3 }}>
               <T w={600} numberOfLines={1}>{user.name}</T>

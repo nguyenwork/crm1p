@@ -11,8 +11,6 @@
 4. Bấm `w` để xem trên trình duyệt, hoặc dùng app **Expo Go** trên điện thoại quét mã QR
    (điện thoại và máy tính cùng mạng Wi-Fi).
 
-Tài khoản demo: `nguyenth` / `1`
-
 ## Cấu trúc
 - `src/app/` – mỗi file là một màn hình (index = đăng nhập, home, customers, cases, tasks)
 - `src/components/` – thành phần dùng chung

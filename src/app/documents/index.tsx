@@ -4,7 +4,7 @@ import { FlatList, Modal, Pressable, ScrollView, TextInput, View } from 'react-n
 import { BottomNav } from '../../components/BottomNav';
 import { Icon } from '../../components/Icon';
 import { CalendarDateField, SearchableDropdown } from '../../components/FieldControls';
-import { Badge, Card, Empty, ListHeader, Screen, SearchBox, T, font } from '../../components/ui';
+import { Badge, Card, Empty, ListHeader, Screen, SearchBox, T, font, BottomSheet, Button, Fab, SkeletonList } from '../../components/ui';
 import type { Customer, CustomerDocument, CustomerDocumentStatus, IdentityDocumentType } from '../../data/mock';
 import { getCustomerDocumentStatus } from '../../data/customerDocuments';
 import { useStore } from '../../data/store';
@@ -32,7 +32,7 @@ const documentTypes = (customer?: Customer) => customer?.type === 'Doanh nghiệ
 
 export default function Documents() {
   const { customerId, documentId } = useLocalSearchParams<{ customerId?: string; documentId?: string }>();
-  const { customers, customerDocuments, addCustomerDocument, updateCustomerDocument, deleteCustomerDocument } = useStore();
+  const { loading, customers, customerDocuments, addCustomerDocument, updateCustomerDocument, deleteCustomerDocument } = useStore();
   const [query, setQuery] = useState('');
   const [form, setForm] = useState<DocumentForm | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -169,10 +169,10 @@ export default function Documents() {
         <SearchBox value={query} onChangeText={setQuery} placeholder="Tìm khách hàng, CIF, số giấy tờ" />
       </View>
       <FlatList
-        data={list}
+        data={loading ? [] : list}
         keyExtractor={(document) => document.id}
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 130, gap: 10 }}
-        ListEmptyComponent={<Empty text="Chưa có giấy tờ phù hợp." />}
+        ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Chưa có giấy tờ phù hợp." />}
         renderItem={({ item: document }) => {
           const customer = customers.find((item) => item.id === document.customerId);
           const status = statusOf(document);
@@ -192,25 +192,24 @@ export default function Documents() {
         }}
       />
       <BottomNav />
+      <Fab label="Thêm giấy tờ" onPress={openNew} />
 
-      <Modal visible={form !== null} transparent animationType="slide" onRequestClose={closeForm}>
-        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' }}>
-          <View style={{ maxHeight: '92%', backgroundColor: C.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16 }}>
+      <BottomSheet visible={form !== null} onClose={closeForm} maxHeight="92%" padding={16}>
             <View style={{ gap: 10, paddingBottom: 12, borderBottomWidth: 1, borderColor: C.lineSoft }}>
               <T size={19} w={700}>{editingId ? 'Sửa giấy tờ' : 'Thêm giấy tờ'}</T>
               {confirmDelete ? (
                 <View style={{ gap: 8 }}>
                   <T size={12.5} color={C.red}>Xóa bản ghi giấy tờ này? Thao tác không thể hoàn tác.</T>
                   <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <ActionButton label="Hủy" onPress={() => setConfirmDelete(false)} />
-                    <ActionButton label="Xác nhận xóa" destructive onPress={remove} />
+                    <Button label="Hủy" onPress={() => setConfirmDelete(false)} />
+                    <Button variant="danger" label="Xác nhận xóa" onPress={remove} />
                   </View>
                 </View>
               ) : (
                 <View style={{ flexDirection: 'row', gap: 8 }}>
-                  {editingId && <ActionButton label="Xóa" destructive onPress={() => { setError(''); setConfirmDelete(true); }} />}
-                  <ActionButton label="Hủy" onPress={closeForm} />
-                  <ActionButton label="Lưu" primary onPress={save} />
+                  {editingId && <Button variant="dangerOutline" label="Xóa" onPress={() => { setError(''); setConfirmDelete(true); }} />}
+                  <Button label="Hủy" onPress={closeForm} />
+                  <Button variant="primary" label="Lưu" onPress={save} />
                 </View>
               )}
             </View>
@@ -269,13 +268,11 @@ export default function Documents() {
                   <Icon name="plus" size={16} color={C.muted} />
                   <T size={12.5} color={C.muted}>{form?.attachmentName ?? 'Đính kèm ảnh (chờ kết nối lưu trữ)'}</T>
                 </Pressable>
-                <T size={11} color={C.muted}>Chức năng tải ảnh sẽ được bật khi có backend lưu trữ.</T>
+                <T size={12} color={C.muted}>Chức năng tải ảnh sẽ được bật khi có backend lưu trữ.</T>
               </View>
               {error !== '' && <T size={12.5} color={C.red}>{error}</T>}
             </ScrollView>
-          </View>
-        </View>
-      </Modal>
+          </BottomSheet>
     </Screen>
   );
 }
@@ -290,10 +287,3 @@ function FormField({ label, value, onChangeText, placeholder }: { label: string;
   );
 }
 
-function ActionButton({ label, onPress, primary, destructive }: { label: string; onPress: () => void; primary?: boolean; destructive?: boolean }) {
-  return (
-    <Pressable onPress={onPress} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: primary ? C.mint : destructive ? C.redSoft : C.soft }}>
-      <T size={13.5} w={600} color={primary ? C.greenInk : destructive ? C.red : C.sub}>{label}</T>
-    </Pressable>
-  );
-}

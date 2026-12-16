@@ -104,7 +104,7 @@ export function CalendarDateField({ value, placeholder = 'dd/mm/yyyy', onChangeT
             </View>
             <View style={{ flexDirection: 'row' }}>
               {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((day) => (
-                <T key={day} size={11} w={600} color={C.muted} style={{ width: '14.285%', textAlign: 'center' }}>{day}</T>
+                <T key={day} size={12} w={600} color={C.muted} style={{ width: '14.285%', textAlign: 'center' }}>{day}</T>
               ))}
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>

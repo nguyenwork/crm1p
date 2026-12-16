@@ -42,7 +42,7 @@ export default function Login() {
             <T size={40} w={700} style={{ letterSpacing: -1.5 }}>1P</T>
             <View style={s.logoTag}><T size={12} w={700} color={C.greenDark}>CRM</T></View>
           </View>
-          <T size={11} w={500} color={C.green} style={{ marginTop: 34, letterSpacing: 0.4 }}>KHÔNG GIAN CỦA NHỮNG KẾT NỐI</T>
+          <T size={12} w={500} color={C.green} style={{ marginTop: 34, letterSpacing: 0.4 }}>KHÔNG GIAN CỦA NHỮNG KẾT NỐI</T>
           <T size={34} w={700} style={{ marginTop: 8, lineHeight: 39, letterSpacing: -0.5 }}>{'Chào mừng\ntrở lại'}</T>
           <T size={15} color={C.muted} style={{ marginTop: 12, lineHeight: 22 }}>Đăng nhập để tiếp tục chăm sóc khách hàng và theo dõi công việc.</T>
 
@@ -97,7 +97,7 @@ export default function Login() {
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 12 }}>
             <Icon name="lock" size={12} color={C.muted} width={2} />
-            <T size={11} color={C.muted}>Kết nối an toàn · Dữ liệu của bạn được bảo vệ</T>
+            <T size={12} color={C.muted}>Kết nối an toàn · Dữ liệu của bạn được bảo vệ</T>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

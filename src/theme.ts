@@ -44,7 +44,7 @@ const autumn = {
   muted: '#625242',
   sub: '#625242',
   white: '#FFFFFF',
-  line: '#C7CBCF',
+  line: '#8A8D91', // viền ô nhập/nút: tương phản ≥ 3:1 với nền (WCAG 1.4.11)
   lineSoft: '#E7E5E1',
   soft: '#F0EFEC',
   green: '#625242',
@@ -52,17 +52,17 @@ const autumn = {
   greenInk: '#FFFFFF',
   mint: '#625242',
   mintSoft: '#E9E5E1',
-  red: '#625242',
-  redSoft: '#EFE8E4',
+  red: '#B3261E',
+  redSoft: '#FBE3E0',
 };
 const autumnTones = {
-  green: { bg: '#E9ECE7', fg: '#1D241D' },
-  blue: { bg: '#E9ECEE', fg: '#625242' },
-  purple: { bg: '#EFEBEA', fg: '#625242' },
-  yellow: { bg: '#F2EDE4', fg: '#625242' },
-  orange: { bg: '#F0E7E1', fg: '#625242' },
-  gray: { bg: '#E9E8E6', fg: '#625242' },
-  red: { bg: '#EFE7E3', fg: '#625242' },
+  green: { bg: '#E3EFE4', fg: '#1E5B2F' },
+  blue: { bg: '#E1ECF7', fg: '#1F4E7C' },
+  purple: { bg: '#ECE6F5', fg: '#4B3A7A' },
+  yellow: { bg: '#FBF0D0', fg: '#6B4A00' },
+  orange: { bg: '#FCE6D3', fg: '#8A3F0A' },
+  gray: { bg: '#E9E8E6', fg: '#44403B' },
+  red: { bg: '#FBE3E0', fg: '#9B2C22' },
 } satisfies Record<string, Tone>;
 
 export const C = useTheme('autumn') ? autumn : useTheme('monochrome') ? monochrome : classic;
@@ -73,19 +73,19 @@ export const R = useTheme('monochrome')
     ? { button: 12, control: 12, card: 18, pill: 22, nav: 22 }
     : { button: 12, control: 12, card: 16, pill: 20, nav: 24 };
 export const chartColors = useTheme('autumn')
-  ? ['#C7CBCF', '#9A7F6D', '#625242', '#B2A9A7', '#BFC4C6', '#1D241D']
+  ? ['#4F86C6', '#8E6FC7', '#2F8F4E', '#D99A1E', '#8D969E', '#D1493F']
   : useTheme('monochrome')
     ? ['#D7D7D7', '#7A7A7A', '#161616', '#7A7A7A', '#D7D7D7', '#4D4D4D']
     : ['#A9CBEA', '#F2C9A5', '#7BC8A6', '#E8CF8F', '#9DB8AC', '#C3B6EB'];
 export const avatarTones = [tones.green, tones.blue, tones.purple, tones.yellow];
 
 const statusDots = useTheme('autumn')
-  ? { blue: '#C7CBCF', orange: '#9A7F6D', green: '#625242', yellow: '#B2A9A7', purple: '#BFC4C6', gray: '#C7CBCF', red: '#9A7F6D' }
+  ? { blue: '#4F86C6', orange: '#E07B2E', green: '#2F8F4E', yellow: '#D99A1E', purple: '#8E6FC7', gray: '#8D969E', red: '#D1493F' }
   : useTheme('monochrome')
     ? { blue: '#D7D7D7', orange: '#7A7A7A', green: '#4D4D4D', yellow: '#7A7A7A', purple: '#4D4D4D', gray: '#D7D7D7', red: '#7A7A7A' }
     : { blue: '#A9CBEA', orange: '#F2C9A5', green: '#7BC8A6', yellow: '#E8CF8F', purple: '#C3B6EB', gray: '#9DB8AC', red: '#E9B9B9' };
 export const documentStatusDots = useTheme('autumn')
-  ? { active: '#1D241D', expired: '#9A7F6D', replaced: '#B2A9A7' }
+  ? { active: '#2F8F4E', expired: '#D1493F', replaced: '#8D969E' }
   : useTheme('monochrome')
     ? { active: '#4D4D4D', expired: '#7A7A7A', replaced: '#D7D7D7' }
     : { active: '#7BC8A6', expired: '#E9B9B9', replaced: '#9DB8AC' };
@@ -111,7 +111,7 @@ export const taskStatus = {
 export type TaskStatus = keyof typeof taskStatus;
 
 export const priority = {
-  High: { label: 'Cao', dot: useTheme('autumn') ? '#1D241D' : useTheme('monochrome') ? '#161616' : '#E0645C' },
-  Normal: { label: 'Trung bình', dot: useTheme('autumn') ? '#9A7F6D' : useTheme('monochrome') ? '#7A7A7A' : '#E8CF8F' },
-  Low: { label: 'Thấp', dot: useTheme('autumn') ? '#C7CBCF' : useTheme('monochrome') ? '#D7D7D7' : '#9DB8AC' },
+  High: { label: 'Cao', dot: useTheme('autumn') ? '#D1493F' : useTheme('monochrome') ? '#161616' : '#E0645C' },
+  Normal: { label: 'Trung bình', dot: useTheme('autumn') ? '#D99A1E' : useTheme('monochrome') ? '#7A7A7A' : '#E8CF8F' },
+  Low: { label: 'Thấp', dot: useTheme('autumn') ? '#8D969E' : useTheme('monochrome') ? '#D7D7D7' : '#9DB8AC' },
 };

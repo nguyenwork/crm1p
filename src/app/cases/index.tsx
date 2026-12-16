@@ -5,7 +5,7 @@ import { BottomNav } from '../../components/BottomNav';
 import { CaseCard } from '../../components/cards';
 import type { DateValue } from '../../components/DateFilter';
 import { FilterBar } from '../../components/FilterBar';
-import { Empty, ListHeader, Screen, SearchBox } from '../../components/ui';
+import { Empty, ListHeader, Screen, SearchBox, SkeletonList } from '../../components/ui';
 import { useStore } from '../../data/store';
 import { inRange, parseDay, PRESETS, type PresetKey } from '../../dates';
 import { caseStatus, type CaseStatus } from '../../theme';
@@ -13,7 +13,7 @@ import { caseStatus, type CaseStatus } from '../../theme';
 export default function Cases() {
   // /cases?active=1: chỉ các case đang xử lý (nút "Xem tất cả" ở trang chủ)
   const activeOnly = useLocalSearchParams<{ active?: string }>().active === '1';
-  const { cases } = useStore();
+  const { loading, cases } = useStore();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [date, setDate] = useState<DateValue>('all');
@@ -37,10 +37,10 @@ export default function Cases() {
           dateOptions={['all', 'today', 'yesterday', 'last7', 'month']} datePlaceholder="Thời gian" />
       </View>
       <FlatList
-        data={list}
+        data={loading ? [] : list}
         keyExtractor={(c) => c.num}
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 130, gap: 10 }}
-        ListEmptyComponent={<Empty text="Không có case nào phù hợp." />}
+        ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Không có case nào phù hợp." />}
         renderItem={({ item }) => <CaseCard item={item} />}
       />
       <BottomNav />

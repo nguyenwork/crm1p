@@ -19,8 +19,8 @@ export function CaseCard({ item: c }: { item: Case }) {
         <Badge label={c.status} tone={caseStatus[c.status].tone} />
       </View>
       <View style={s.foot}>
-        <T size={11.5} color={C.muted}>Tạo: {c.created}</T>
-        <T size={11.5} color={C.muted}>Tạo bởi: <T size={11.5} w={500} color={C.sub}>{c.by}</T></T>
+        <T size={12} color={C.muted}>Tạo: {c.created}</T>
+        <T size={12} color={C.muted}>Tạo bởi: <T size={12} w={500} color={C.sub}>{c.by}</T></T>
       </View>
     </Card>
   );
@@ -34,7 +34,7 @@ export function TaskCard({ item: t }: { item: Task }) {
         <T w={600} numberOfLines={1} style={{ flex: 1 }}>{t.title}</T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: priority[t.prio].dot }} />
-          <T size={11.5} w={600} color={C.sub}>{priority[t.prio].label}</T>
+          <T size={12} w={600} color={C.sub}>{priority[t.prio].label}</T>
         </View>
       </View>
       <View style={[s.row, { marginTop: 6 }]}>
@@ -42,8 +42,8 @@ export function TaskCard({ item: t }: { item: Task }) {
         <Badge label={t.status} tone={taskStatus[t.status].tone} />
       </View>
       <View style={s.foot}>
-        <T size={11.5} w={overdue ? 600 : 400} color={overdue ? C.red : C.muted}>Hạn: {t.due}</T>
-        <T size={11.5} color={C.muted}>Giao bởi: <T size={11.5} w={500} color={C.sub}>{t.by}</T></T>
+        <T size={12} w={overdue ? 600 : 400} color={overdue ? C.red : C.muted}>Hạn: {t.due}</T>
+        <T size={12} color={C.muted}>Giao bởi: <T size={12} w={500} color={C.sub}>{t.by}</T></T>
       </View>
     </Card>
   );

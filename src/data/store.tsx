@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CaseStatus, TaskStatus } from '../theme';
 import { CASES, CASE_EXTRA, CUSTOMERS, CUSTOMER_DOCUMENTS, DEPARTMENTS, ME, TASKS, TASK_EXTRA, USERS, type Activity, type Customer, type CustomerDocument, type CustomerFieldChange, type CustomerHistoryEntry, type Department, type User } from './mock';
 import { getLatestCustomerDocument } from './customerDocuments';
@@ -49,6 +49,9 @@ function useStoreValue() {
   const [customerHistory, setCustomerHistory] = useState<Record<string, CustomerHistoryEntry[]>>({});
   const [comments, setComments] = useState<Record<string, Activity[]>>({});
   const [notifRead, setNotifRead] = useState(false);
+  // Giả lập thời gian tải để hiện skeleton. Khi nối API thật, thay bằng trạng thái tải của request.
+  const [loading, setLoading] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setLoading(false), 600); return () => clearTimeout(t); }, []);
   const nextId = useRef(0);
   const createId = (prefix: string) => `${prefix}-${Date.now()}-${nextId.current++}`;
   const recordCustomerChanges = (customerId: string, changes: CustomerFieldChange[]) => {
@@ -66,6 +69,7 @@ function useStoreValue() {
   };
 
   return {
+    loading,
     cases,
     tasks,
     users,

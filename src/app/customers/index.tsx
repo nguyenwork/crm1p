@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, ScrollView, TextInput, View, type TextInputProps } from 'react-native';
 import { BottomNav } from '../../components/BottomNav';
-import { Avatar, Badge, Card, Chip, Empty, initials, ListHeader, Popover, RoundButton, Screen, SearchBox, T, usePopover, font } from '../../components/ui';
+import { Avatar, Badge, Card, Chip, Empty, initials, ListHeader, Popover, RoundButton, Screen, SearchBox, T, usePopover, font, SkeletonList } from '../../components/ui';
 import { CUSTOMER_EXTRA, type Customer } from '../../data/mock';
 import { useStore } from '../../data/store';
 import { parseDay } from '../../dates';
@@ -58,7 +58,7 @@ const defaultOperator = (field: FilterField): Operator => field.kind === 'date' 
 const operatorsFor = (field: FilterField) => field.kind === 'date' ? DATE_OPERATORS : field.kind === 'select' ? SELECT_OPERATORS : TEXT_OPERATORS;
 
 export default function Customers() {
-  const { customers, cases, customerDocuments } = useStore();
+  const { loading, customers, cases, customerDocuments } = useStore();
   const [query, setQuery] = useState('');
   const [criteria, setCriteria] = useState<Criterion[]>([]);
   const [draftFields, setDraftFields] = useState<FieldId[]>([]);
@@ -134,10 +134,10 @@ export default function Customers() {
       )}
 
       <FlatList
-        data={list}
+        data={loading ? [] : list}
         keyExtractor={(customer) => customer.id}
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 130, gap: 10 }}
-        ListEmptyComponent={<Empty text="Không có khách hàng nào phù hợp." />}
+        ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Không có khách hàng nào phù hợp." />}
         renderItem={({ item: customer, index }) => {
           const open = cases.filter((item) => item.customer === customer.name && item.status !== 'Closed' && item.status !== 'Cancelled').length;
           return (
@@ -268,7 +268,7 @@ function FilterCriterionRow({ field, criterion, onChange, onRemove }: {
         <View ref={operatorPopover.ref} collapsable={false} style={{ flex: needsValue ? 1 : undefined }}>
           <Pressable accessibilityRole="button" onPress={operatorPopover.open}
             style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, borderWidth: 1, borderColor: C.line, borderRadius: 10, gap: 4 }}>
-            <T size={11.5} color={C.ink} numberOfLines={1} style={{ flex: 1 }}>{OPERATOR_LABELS[criterion.operator]}</T>
+            <T size={12} color={C.ink} numberOfLines={1} style={{ flex: 1 }}>{OPERATOR_LABELS[criterion.operator]}</T>
             <Icon name="down" size={14} color={C.muted} />
           </Pressable>
         </View>
@@ -292,7 +292,7 @@ function FilterCriterionRow({ field, criterion, onChange, onRemove }: {
         )}
       </View>
       {field.kind === 'date' && needsValue && (criterion.value !== '' && !parseDay(criterion.value) || criterion.valueTo !== '' && !parseDay(criterion.valueTo)) && (
-        <T size={11} color={C.red}>Nhập ngày theo định dạng dd/mm/yyyy.</T>
+        <T size={12} color={C.red}>Nhập ngày theo định dạng dd/mm/yyyy.</T>
       )}
       <Popover top={operatorPopover.top} onClose={operatorPopover.close} width={240}>
         {operatorOptions.map((operator) => (

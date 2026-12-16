@@ -1,6 +1,6 @@
 import { router, type Href } from 'expo-router';
-import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputProps, type TextProps, type ViewStyle, type StyleProp } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Animated, Easing, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputProps, type TextProps, type ViewStyle, type StyleProp } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACTIVE_THEME, avatarTones, C, R, type Tone } from '../theme';
 import { ME, NOTIFICATIONS, type Activity } from '../data/mock';
@@ -14,17 +14,26 @@ export type Weight = keyof typeof fonts;
 export const font = (w: Weight = 400) => ({ fontFamily: fonts[w] });
 
 export function T({ size = 14, w = 400, color = C.ink, style, ...rest }: TextProps & { size?: number; w?: Weight; color?: string }) {
-  return <Text {...rest} style={[font(w), { fontSize: size, color }, style]} />;
+  return <Text maxFontSizeMultiplier={1.3} {...rest} style={[font(w), { fontSize: size, color }, style]} />;
 }
 
 export function Screen({ children }: { children: ReactNode }) {
   return <SafeAreaView edges={['top']} style={s.screen}>{children}</SafeAreaView>;
 }
 
+export function usePressScale(to = 0.96) {
+  const scale = useRef(new Animated.Value(1)).current;
+  const go = (v: number) => Animated.timing(scale, { toValue: v, duration: 110, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  return { scale, onPressIn: () => go(to), onPressOut: () => go(1) };
+}
+
 export function RoundButton({ icon, label, onPress, filled, disabled }: { icon: IconName; label: string; onPress?: () => void; filled?: boolean; disabled?: boolean }) {
+  const { scale, onPressIn, onPressOut } = usePressScale(0.92);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={[s.round, filled && { backgroundColor: C.mint, borderColor: C.mint }, disabled && { opacity: 0.45 }]}>
-      <Icon name={icon} color={filled ? C.greenInk : C.ink} size={19} />
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut} hitSlop={4}>
+      <Animated.View style={[s.round, filled && { backgroundColor: C.mint, borderColor: C.mint }, disabled && { opacity: 0.45 }, { transform: [{ scale }] }]}>
+        <Icon name={icon} color={filled ? C.greenInk : C.ink} size={19} />
+      </Animated.View>
     </Pressable>
   );
 }
@@ -35,9 +44,8 @@ export function ListHeader({ title, subtitle, addLabel, onAdd }: { title: string
       <RoundButton icon="back" label="Quay lại" onPress={() => goBack('/home')} />
       <View style={{ flex: 1 }}>
         <T size={16} w={600} numberOfLines={1}>{title}</T>
-        <T size={11.5} color={C.muted} numberOfLines={1}>{subtitle}</T>
+        <T size={12} color={C.muted} numberOfLines={1}>{subtitle}</T>
       </View>
-      <RoundButton filled icon="plus" label={addLabel} onPress={onAdd} disabled={!onAdd} />
       <HeaderActions />
     </View>
   );
@@ -96,7 +104,7 @@ function HeaderActions({ addLabel, onAdd }: { addLabel?: string; onAdd?: () => v
         <View style={[s.between, { padding: 8 }]}>
           <T size={15} w={700}>Thông báo</T>
           <Pressable accessibilityRole="button" onPress={markNotifRead}>
-            <T size={11.5} w={600} color={C.sub}>Đánh dấu đã đọc</T>
+            <T size={12} w={600} color={C.sub}>Đánh dấu đã đọc</T>
           </Pressable>
         </View>
         {NOTIFICATIONS.map((item) => (
@@ -104,13 +112,13 @@ function HeaderActions({ addLabel, onAdd }: { addLabel?: string; onAdd?: () => v
             <View style={{ width: 7, height: 7, marginTop: 6, borderRadius: R.pill, backgroundColor: notifRead ? C.line : C.ink }} />
             <View style={{ flex: 1, gap: 5 }}>
               <T size={12} style={{ lineHeight: 18 }}>{item.text}</T>
-              <T size={10.5} color={C.muted}>{item.time}</T>
+              <T size={12} color={C.muted}>{item.time}</T>
             </View>
           </View>
         ))}
       </Popover>
       <Popover top={profile.top} onClose={profile.close} width={190}>
-        <T size={11} w={600} color={C.muted} style={{ paddingHorizontal: 10, paddingVertical: 8 }}>{ME}</T>
+        <T size={12} w={600} color={C.muted} style={{ paddingHorizontal: 10, paddingVertical: 8 }}>{ME}</T>
         <View style={[s.accountMenuItem, { opacity: 0.6 }]}>
           <T size={12.5} color={C.muted}>Tùy chỉnh · Sắp ra mắt</T>
         </View>
@@ -144,15 +152,21 @@ export function Chip({ label, count, active, onPress }: { label: string; count?:
 export function Badge({ label, tone }: { label: string; tone: Tone }) {
   return (
     <View style={[s.badge, { backgroundColor: tone.bg }]}>
-      <T size={11} w={600} color={tone.fg}>{label}</T>
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: tone.fg }} />
+      <T size={12} w={600} color={tone.fg}>{label}</T>
     </View>
   );
 }
 
 export function Card({ children, onPress, style }: { children: ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle> }) {
+  const { scale, onPressIn, onPressOut } = usePressScale(0.98);
+  const [pressed, setPressed] = useState(false);
   return (
-    <Pressable disabled={!onPress} onPress={onPress} style={({ pressed }) => [s.card, style, pressed && { backgroundColor: C.soft }]}>
-      {children}
+    <Pressable disabled={!onPress} onPress={onPress}
+      onPressIn={() => { setPressed(true); onPressIn(); }} onPressOut={() => { setPressed(false); onPressOut(); }}>
+      <Animated.View style={[s.card, style, pressed && { backgroundColor: C.soft }, { transform: [{ scale }] }]}>
+        {children}
+      </Animated.View>
     </Pressable>
   );
 }
@@ -186,7 +200,7 @@ export function ActivityList({ items }: { items: Activity[] }) {
           <View style={{ flex: 1 }}>
             <View style={s.between}>
               <T size={13} w={600}>{a.name}</T>
-              <T size={11.5} color={C.muted}>{a.time}</T>
+              <T size={12} color={C.muted}>{a.time}</T>
             </View>
             <T size={13} color={C.sub} style={{ lineHeight: 19, marginTop: 2 }}>{a.text}</T>
           </View>
@@ -284,7 +298,7 @@ const s = StyleSheet.create({
   search: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: C.line, borderRadius: R.control, backgroundColor: C.white },
   searchInput: { flex: 1, fontSize: 14, color: C.ink, height: 46 },
   chip: { height: 32, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderRadius: R.pill },
-  badge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: R.control },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 9, paddingVertical: 3, borderRadius: R.control },
   card: { padding: 14, borderWidth: 1, borderColor: C.lineSoft, borderRadius: R.card, backgroundColor: C.white, shadowColor: C.ink, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 1, boxShadow: '0 3px 12px rgba(29,36,29,0.05)' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   table: { paddingHorizontal: 14, paddingVertical: 2, borderWidth: 1, borderColor: C.line, borderRadius: R.card },
@@ -295,3 +309,86 @@ const s = StyleSheet.create({
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.12)' },
   popover: { position: 'absolute', right: 14, padding: 8, borderWidth: 1, borderColor: C.lineSoft, borderRadius: R.card, backgroundColor: C.white, boxShadow: '0 10px 28px rgba(29,36,29,0.12)' },
 });
+
+
+// ---- Nút: 3 mức nhấn mạnh (chính / phụ / nguy hiểm) ----
+export function Button({ label, onPress, variant = 'secondary', style }: { label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger' | 'dangerOutline'; style?: StyleProp<ViewStyle> }) {
+  const { scale, onPressIn, onPressOut } = usePressScale(0.97);
+  const look = {
+    primary: { bg: C.mint, fg: C.greenInk, border: C.mint },
+    secondary: { bg: C.white, fg: C.ink, border: C.line },
+    danger: { bg: C.red, fg: '#FFFFFF', border: C.red },
+    dangerOutline: { bg: C.white, fg: C.red, border: C.red },
+  }[variant];
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut} style={[{ flex: 1 }, style]}>
+      <Animated.View style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: R.button, borderWidth: 1, backgroundColor: look.bg, borderColor: look.border, transform: [{ scale }] }}>
+        <T size={14} w={600} color={look.fg}>{label}</T>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+// ---- Nút nổi (hành động chính của màn danh sách), nằm trên thanh điều hướng, gần ngón cái ----
+export function Fab({ label, onPress }: { label: string; onPress: () => void }) {
+  const { bottom } = useSafeAreaInsets();
+  const { scale, onPressIn, onPressOut } = usePressScale(0.94);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut}
+      style={{ position: 'absolute', right: 20, bottom: Math.max(bottom, 12) + 4 + 56 + 14 }}>
+      <Animated.View style={{ height: 56, minWidth: 56, paddingHorizontal: 18, borderRadius: 28, backgroundColor: C.mint, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, boxShadow: '0 6px 18px rgba(29,36,29,0.25)', elevation: 6, transform: [{ scale }] }}>
+        <Icon name="plus" size={22} color={C.greenInk} />
+        <T size={14} w={600} color={C.greenInk}>Thêm</T>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+// ---- Skeleton khi đang tải ----
+export function Skeleton({ height = 96, radius = R.card }: { height?: number; radius?: number }) {
+  const o = useRef(new Animated.Value(0.45)).current;
+  useEffect(() => {
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(o, { toValue: 1, duration: 800, useNativeDriver: true }),
+      Animated.timing(o, { toValue: 0.45, duration: 800, useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [o]);
+  return <Animated.View accessibilityLabel="Đang tải" style={{ height, borderRadius: radius, backgroundColor: C.lineSoft, opacity: o }} />;
+}
+export function SkeletonList({ count = 5 }: { count?: number }) {
+  return <View style={{ gap: 10 }}>{Array.from({ length: count }, (_, i) => <Skeleton key={i} />)}</View>;
+}
+
+// ---- Bottom sheet: trượt lên, kéo xuống hoặc chạm nền để đóng ----
+export function BottomSheet({ visible, onClose, children, maxHeight = '90%', padding = 20 }: { visible: boolean; onClose: () => void; children: ReactNode; maxHeight?: `${number}%`; padding?: number }) {
+  const y = useRef(new Animated.Value(0)).current;
+  const { height } = useWindowDimensions();
+  const close = useRef(onClose);
+  close.current = onClose;
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+    onPanResponderMove: (_, g) => y.setValue(Math.max(0, g.dy)),
+    onPanResponderRelease: (_, g) => {
+      if (g.dy > 120 || g.vy > 0.9) {
+        Animated.timing(y, { toValue: 900, duration: 160, useNativeDriver: true }).start(() => { y.setValue(0); close.current(); });
+      } else {
+        Animated.spring(y, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+      }
+    },
+  })).current;
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' }}>
+        <Pressable accessibilityLabel="Đóng" style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Animated.View style={{ maxHeight, backgroundColor: C.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, transform: [{ translateY: y }] }}>
+          <View {...pan.panHandlers} style={{ height: 28, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: C.line }} />
+          </View>
+          <View style={{ padding, paddingTop: 0, flexShrink: 1 }}>{children}</View>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+}

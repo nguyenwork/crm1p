@@ -4,13 +4,13 @@ import { BottomNav } from '../../components/BottomNav';
 import { isOverdue, TaskCard } from '../../components/cards';
 import type { DateValue } from '../../components/DateFilter';
 import { FilterBar } from '../../components/FilterBar';
-import { Empty, ListHeader, Screen, SearchBox } from '../../components/ui';
+import { Empty, ListHeader, Screen, SearchBox, SkeletonList } from '../../components/ui';
 import { useStore } from '../../data/store';
 import { inRange, parseDay, PRESETS, type PresetKey } from '../../dates';
 import { taskStatus, type TaskStatus } from '../../theme';
 
 export default function Tasks() {
-  const { tasks } = useStore();
+  const { loading, tasks } = useStore();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [date, setDate] = useState<DateValue>('all');
@@ -32,10 +32,10 @@ export default function Tasks() {
           dateOptions={['all', 'overdue', 'today', 'tomorrow', 'week', 'month']} datePlaceholder="Hạn" />
       </View>
       <FlatList
-        data={list}
+        data={loading ? [] : list}
         keyExtractor={(t) => t.id}
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 130, gap: 10 }}
-        ListEmptyComponent={<Empty text="Không có task nào phù hợp." />}
+        ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Không có task nào phù hợp." />}
         renderItem={({ item }) => <TaskCard item={item} />}
       />
       <BottomNav />

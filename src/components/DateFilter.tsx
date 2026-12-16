@@ -22,7 +22,7 @@ export function DateFilter({ options, value, onChange }: { options: (PresetKey |
 
   const input = (label: string, v: string, set: (s: string) => void) => (
     <View style={{ flex: 1, gap: 4 }}>
-      <T size={11.5} color={C.muted}>{label}</T>
+      <T size={12} color={C.muted}>{label}</T>
       <TextInput value={v} onChangeText={set} placeholder="dd/mm/yyyy" placeholderTextColor={C.muted} keyboardType="numbers-and-punctuation"
         style={[font(), { height: 40, paddingHorizontal: 10, borderWidth: 1, borderColor: C.line, borderRadius: R.control, fontSize: 13, color: C.ink }]} />
     </View>
@@ -40,7 +40,7 @@ export function DateFilter({ options, value, onChange }: { options: (PresetKey |
         {input('Từ ngày', from, setFrom)}
         {input('Đến ngày', to, setTo)}
       </View>
-      <T size={11.5} color={error ? C.red : C.muted} style={{ marginTop: 6 }}>{error || 'Để trống “Đến ngày” nếu chỉ lọc một ngày.'}</T>
+      <T size={12} color={error ? C.red : C.muted} style={{ marginTop: 6 }}>{error || 'Để trống “Đến ngày” nếu chỉ lọc một ngày.'}</T>
       <Pressable accessibilityRole="button" onPress={apply} style={{ marginTop: 12, height: 44, borderRadius: R.button, backgroundColor: C.mint, alignItems: 'center', justifyContent: 'center' }}>
         <T size={14} w={600} color={C.greenInk}>Áp dụng</T>
       </Pressable>

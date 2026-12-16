@@ -30,14 +30,14 @@ export function BottomNav() {
             <Pressable key={item.href} accessibilityRole="button" accessibilityLabel={item.label} onPress={() => router.replace(item.href)}
               style={[s.item, active && s.active]}>
               <Icon name={item.icon} size={20} color={active ? C.white : C.sub} />
-              {active && <T size={11} w={600} color={C.white}>{item.label}</T>}
+              {active && <T size={12} w={600} color={C.white}>{item.label}</T>}
             </Pressable>
           );
         })}
         <Pressable accessibilityRole="button" accessibilityLabel="Mở danh sách module" onPress={() => setMenuOpen(true)}
           style={[s.item, !current && s.active]}>
           <Icon name="menu" size={20} color={!current ? C.white : C.sub} />
-          {!current && <T size={11} w={600} color={C.white}>Khác</T>}
+          {!current && <T size={12} w={600} color={C.white}>Khác</T>}
         </Pressable>
       </View>
 
@@ -54,18 +54,18 @@ export function BottomNav() {
             </View>
             <ScrollView contentContainerStyle={{ gap: 18, paddingBottom: 8 }}>
               <View style={s.section}>
-                <T size={11} w={700} color={C.muted}>QUẢN TRỊ VIÊN</T>
+                <T size={12} w={700} color={C.muted}>QUẢN TRỊ VIÊN</T>
                 <View style={s.moduleCard}>
                   <Icon name="shield" size={19} color={C.ink} />
                   <View style={{ flex: 1 }}>
                     <T size={13} w={600}>Quản trị viên</T>
-                    <T size={11} color={C.muted}>Module quản trị sẽ được bổ sung sau</T>
+                    <T size={12} color={C.muted}>Module quản trị sẽ được bổ sung sau</T>
                   </View>
                 </View>
               </View>
 
               <View style={s.section}>
-                <T size={11} w={700} color={C.muted}>CÁC MODULE HỆ THỐNG</T>
+                <T size={12} w={700} color={C.muted}>CÁC MODULE HỆ THỐNG</T>
                 <ModuleRow icon="users" label="Người dùng" onPress={() => navigate('/users')} />
                 <ModuleRow icon="building" label="Bộ phận" onPress={() => navigate('/departments')} />
                 <ModuleRow icon="home" label="Trang chủ" onPress={() => navigate('/home')} />

@@ -9,11 +9,11 @@ import { Badge, Card, HomeHeader, Popover, Screen, T, usePopover } from '../comp
 import { ME } from '../data/mock';
 import { useStore } from '../data/store';
 import { PRESETS, rangeText } from '../dates';
-import { C, chartColors, R, tones } from '../theme';
+import { C, caseStatus, chartColors, R, tones } from '../theme';
 
 // Số liệu mẫu của 1 tuần; khoảng ngày khác được quy đổi theo tỷ lệ (giống thiết kế)
 const METRICS = {
-  Case: [['New', 1, chartColors[0]], ['Assigned', 2, chartColors[1]], ['In Progress', 5, chartColors[2]], ['On Hold', 1, chartColors[3]], ['Closed', 5, chartColors[4]], ['Waiting with customer', 3, chartColors[5]], ['Cancelled', 1, chartColors[1]]],
+  Case: [['New', 1, chartColors[0]], ['Assigned', 2, caseStatus.Assigned.dot], ['In Progress', 5, chartColors[2]], ['On Hold', 1, chartColors[3]], ['Closed', 5, chartColors[4]], ['Waiting with customer', 3, caseStatus['Waiting with customer'].dot], ['Cancelled', 1, caseStatus.Cancelled.dot]],
   Task: [['Not Started', 3, chartColors[0]], ['Started', 4, chartColors[2]], ['Completed', 7, chartColors[4]], ['Deferred', 1, chartColors[3]], ['Canceled', 1, chartColors[5]]],
   Call: [['Answered', 14, chartColors[2]], ['Missed', 2, chartColors[1]], ['Abandoned', 1, chartColors[0]]],
 } satisfies Record<string, [string, number, string][]>;
@@ -55,7 +55,7 @@ export default function Home() {
           {STATS.map((x) => (
             <View key={x.label} style={[s.stat, { backgroundColor: x.tone.bg }]}>
               <View style={{ minWidth: 34 }}>
-                {x.today && <T size={11} w={600} color={x.tone.fg}>Hôm nay</T>}
+                {x.today && <T size={12} w={600} color={x.tone.fg}>Hôm nay</T>}
                 <T size={30} w={700} style={{ letterSpacing: -0.5 }}>{x.value}</T>
               </View>
               <T size={12.5} w={500} color={x.tone.fg} style={{ flex: 1 }}>{x.label}</T>

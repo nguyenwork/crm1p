@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { BottomNav } from '../../components/BottomNav';
-import { Avatar, Card, Empty, initials, ListHeader, Screen, SearchBox, T, font } from '../../components/ui';
+import { Avatar, Card, Empty, initials, ListHeader, Screen, SearchBox, T, font, BottomSheet, Button, Fab, SkeletonList } from '../../components/ui';
 import { useStore } from '../../data/store';
 import type { User } from '../../data/mock';
 import { avatarTones, C } from '../../theme';
@@ -12,7 +12,7 @@ const emptyForm: UserForm = { name: '', email: '', phone: '', departmentId: '' }
 
 export default function Users() {
   const { edit } = useLocalSearchParams<{ edit?: string }>();
-  const { users, departments, addUser, updateUser, deleteUser } = useStore();
+  const { loading, users, departments, addUser, updateUser, deleteUser } = useStore();
   const fromDetail = useRef(false);
   const [query, setQuery] = useState('');
   const [form, setForm] = useState<UserForm | null>(null);
@@ -83,10 +83,10 @@ export default function Users() {
         <SearchBox value={query} onChangeText={setQuery} placeholder="Tìm tên, email, bộ phận" />
       </View>
       <FlatList
-        data={list}
+        data={loading ? [] : list}
         keyExtractor={(user) => user.id}
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 130, gap: 10 }}
-        ListEmptyComponent={<Empty text="Không tìm thấy người dùng nào." />}
+        ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Không tìm thấy người dùng nào." />}
         renderItem={({ item: user, index }) => (
           <Card onPress={() => router.push(`/users/${user.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Avatar text={initials(user.name)} tone={avatarTones[index % avatarTones.length]} size={44} />
@@ -102,10 +102,9 @@ export default function Users() {
         )}
       />
       <BottomNav />
+      <Fab label="Thêm người dùng" onPress={openNew} />
 
-      <Modal visible={form !== null} transparent animationType="slide" onRequestClose={closeForm}>
-        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' }}>
-          <View style={{ maxHeight: '90%', backgroundColor: C.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 }}>
+      <BottomSheet visible={form !== null} onClose={closeForm} maxHeight="90%" padding={20}>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14, paddingBottom: 12 }}>
               <T size={20} w={700}>{editingId ? 'Sửa người dùng' : 'Thêm người dùng'}</T>
               <Field label="Họ và tên *" value={form?.name ?? ''} onChangeText={(value) => setField('name', value)} placeholder="Nhập họ và tên" />
@@ -128,21 +127,19 @@ export default function Users() {
                 <View style={{ gap: 10, padding: 12, borderRadius: 12, backgroundColor: C.redSoft }}>
                   <T size={13} color={C.red}>Xóa người dùng này? Thao tác không thể hoàn tác.</T>
                   <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <ActionButton label="Hủy" onPress={() => setConfirmDelete(false)} />
-                    <ActionButton label="Xác nhận xóa" destructive onPress={remove} />
+                    <Button label="Hủy" onPress={() => setConfirmDelete(false)} />
+                    <Button variant="danger" label="Xác nhận xóa" onPress={remove} />
                   </View>
                 </View>
               ) : (
                 <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
-                  {editingId && <ActionButton label="Xóa" destructive onPress={() => setConfirmDelete(true)} />}
-                  <ActionButton label="Hủy" onPress={closeForm} />
-                  <ActionButton label="Lưu" primary onPress={save} />
+                  {editingId && <Button variant="dangerOutline" label="Xóa" onPress={() => setConfirmDelete(true)} />}
+                  <Button label="Hủy" onPress={closeForm} />
+                  <Button variant="primary" label="Lưu" onPress={save} />
                 </View>
               )}
             </ScrollView>
-          </View>
-        </View>
-      </Modal>
+          </BottomSheet>
     </Screen>
   );
 }
@@ -158,10 +155,3 @@ function Field(props: { label: string; value: string; onChangeText: (value: stri
   );
 }
 
-function ActionButton({ label, onPress, primary, destructive }: { label: string; onPress: () => void; primary?: boolean; destructive?: boolean }) {
-  return (
-    <Pressable onPress={onPress} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: primary ? C.mint : destructive ? C.redSoft : C.soft }}>
-      <T size={13.5} w={600} color={primary ? C.greenInk : destructive ? C.red : C.sub}>{label}</T>
-    </Pressable>
-  );
-}

@@ -214,7 +214,7 @@ export default function CustomerDetail() {
               <Badge label={c.type} tone={tones.blue} />
               <T size={12} w={600} color={C.sub}>{c.cif}</T>
             </View>
-            <T size={11} color={C.muted}>Tạo ngày {c.createdAt}</T>
+            <T size={12} color={C.muted}>Tạo ngày {c.createdAt}</T>
           </View>
           <View style={{ gap: 6 }}>
             {c.phone.trim() !== '' && <ContactButton icon="phone" label="Gọi" tone={tones.green} onPress={() => Linking.openURL(`tel:${c.phone.replace(/\s/g, '')}`)} />}
@@ -317,7 +317,7 @@ export default function CustomerDetail() {
               <Card key={entry.id} style={{ gap: 9 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                   <T size={13} w={600}>{entry.user} đã cập nhật</T>
-                  <T size={11} color={C.muted}>{new Date(entry.updatedAt).toLocaleString('vi-VN')}</T>
+                  <T size={12} color={C.muted}>{new Date(entry.updatedAt).toLocaleString('vi-VN')}</T>
                 </View>
                 {entry.changes.map((change, index) => (
                   <View key={`${entry.id}-${index}`} style={{ gap: 3, paddingTop: 7, borderTopWidth: 1, borderColor: C.lineSoft }}>
@@ -378,7 +378,7 @@ function ContactButton({ icon, label, tone, onPress }: { icon: IconName; label: 
     <Pressable accessibilityRole="button" onPress={onPress}
       style={{ width: 82, height: 34, borderRadius: 10, backgroundColor: tone.bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
       <Icon name={icon} size={14} color={tone.fg} />
-      <T size={11} w={600} color={tone.fg}>{label}</T>
+      <T size={12} w={600} color={tone.fg}>{label}</T>
     </Pressable>
   );
 }

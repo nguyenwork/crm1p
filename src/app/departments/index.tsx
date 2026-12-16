@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { BottomNav } from '../../components/BottomNav';
-import { Card, Empty, ListHeader, Screen, SearchBox, T, font } from '../../components/ui';
+import { Card, Empty, ListHeader, Screen, SearchBox, T, font, BottomSheet, Button, Fab, SkeletonList } from '../../components/ui';
 import { useStore } from '../../data/store';
 import type { Department } from '../../data/mock';
 import { C } from '../../theme';
@@ -13,7 +13,7 @@ const emptyForm: DepartmentForm = { name: '', description: '' };
 export default function Departments() {
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const fromDetail = useRef(false);
-  const { departments, users, cases, addDepartment, updateDepartment, deleteDepartment } = useStore();
+  const { loading, departments, users, cases, addDepartment, updateDepartment, deleteDepartment } = useStore();
   const [query, setQuery] = useState('');
   const [form, setForm] = useState<DepartmentForm | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -91,10 +91,10 @@ export default function Departments() {
         <SearchBox value={query} onChangeText={setQuery} placeholder="Tìm tên hoặc mô tả bộ phận" />
       </View>
       <FlatList
-        data={list}
+        data={loading ? [] : list}
         keyExtractor={(department) => department.id}
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 130, gap: 10 }}
-        ListEmptyComponent={<Empty text="Không tìm thấy bộ phận nào." />}
+        ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Không tìm thấy bộ phận nào." />}
         renderItem={({ item: department }) => {
           const memberCount = users.filter((user) => user.departmentId === department.id).length;
           const caseCount = cases.filter((item) => item.departmentId === department.id).length;
@@ -108,10 +108,9 @@ export default function Departments() {
         }}
       />
       <BottomNav />
+      <Fab label="Thêm bộ phận" onPress={openNew} />
 
-      <Modal visible={form !== null} transparent animationType="slide" onRequestClose={closeForm}>
-        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' }}>
-          <View style={{ maxHeight: '90%', backgroundColor: C.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 }}>
+      <BottomSheet visible={form !== null} onClose={closeForm} maxHeight="90%" padding={20}>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14, paddingBottom: 12 }}>
               <T size={20} w={700}>{editingId ? 'Sửa bộ phận' : 'Thêm bộ phận'}</T>
               <View style={{ gap: 7 }}>
@@ -143,29 +142,20 @@ export default function Departments() {
                     </View>
                   )}
                   <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <ActionButton label="Hủy" onPress={() => setConfirmDelete(false)} />
-                    <ActionButton label="Xác nhận xóa" destructive onPress={remove} />
+                    <Button label="Hủy" onPress={() => setConfirmDelete(false)} />
+                    <Button variant="danger" label="Xác nhận xóa" onPress={remove} />
                   </View>
                 </View>
               ) : (
                 <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
-                  {editingId && <ActionButton label="Xóa" destructive onPress={() => { setError(''); setConfirmDelete(true); }} />}
-                  <ActionButton label="Hủy" onPress={closeForm} />
-                  <ActionButton label="Lưu" primary onPress={save} />
+                  {editingId && <Button variant="dangerOutline" label="Xóa" onPress={() => { setError(''); setConfirmDelete(true); }} />}
+                  <Button label="Hủy" onPress={closeForm} />
+                  <Button variant="primary" label="Lưu" onPress={save} />
                 </View>
               )}
             </ScrollView>
-          </View>
-        </View>
-      </Modal>
+          </BottomSheet>
     </Screen>
   );
 }
 
-function ActionButton({ label, onPress, primary, destructive }: { label: string; onPress: () => void; primary?: boolean; destructive?: boolean }) {
-  return (
-    <Pressable onPress={onPress} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: primary ? C.mint : destructive ? C.redSoft : C.soft }}>
-      <T size={13.5} w={600} color={primary ? C.greenInk : destructive ? C.red : C.sub}>{label}</T>
-    </Pressable>
-  );
-}

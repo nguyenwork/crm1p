@@ -10,6 +10,7 @@ import { ME } from '../data/mock';
 import { useStore } from '../data/store';
 import { PRESETS, rangeText } from '../dates';
 import { C, caseStatus, chartColors, R, tones } from '../theme';
+import { GUTTER } from '../layout';
 
 // Số liệu mẫu của 1 tuần; khoảng ngày khác được quy đổi theo tỷ lệ (giống thiết kế)
 const METRICS = {
@@ -122,7 +123,7 @@ export default function Home() {
 }
 
 const s = StyleSheet.create({
-  content: { gap: 16, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 130 },
+  content: { gap: 16, paddingHorizontal: GUTTER, paddingTop: 8, paddingBottom: 130 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   stat: { flexBasis: '45%', flexGrow: 1, minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: R.card },
   panel: { padding: 16, borderWidth: 1, borderColor: C.lineSoft, borderRadius: R.card, backgroundColor: C.white, shadowColor: C.ink, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 1, boxShadow: '0 3px 12px rgba(29,36,29,0.05)' },

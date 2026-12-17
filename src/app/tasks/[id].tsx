@@ -6,6 +6,7 @@ import { ActivityList, BottomBar, CommentInput, DetailHeader, Empty, InfoTable, 
 import { CUSTOMERS, ME, TASK_EXTRA } from '../../data/mock';
 import { useStore } from '../../data/store';
 import { C, priority, taskStatus, tones, type TaskStatus } from '../../theme';
+import { GUTTER } from '../../layout';
 
 const NEXT: Partial<Record<TaskStatus, { to: TaskStatus; label: string }>> = {
   'Not Started': { to: 'Started', label: 'Bắt đầu làm' },
@@ -28,7 +29,7 @@ export default function TaskDetail() {
     <Screen>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <DetailHeader title="Task" fallback="/tasks" />
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingTop: 16, gap: 16 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 24, gap: 16 }}>
           <View style={{ gap: 12 }}>
             <T size={20} w={700} style={{ lineHeight: 26 }}>{item.title}</T>
             <View style={{ flexDirection: 'row', gap: 8 }}>

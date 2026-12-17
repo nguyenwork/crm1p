@@ -9,6 +9,7 @@ import { Empty, ListHeader, Screen, SearchBox, SkeletonList } from '../../compon
 import { useStore } from '../../data/store';
 import { inRange, parseDay, PRESETS, type PresetKey } from '../../dates';
 import { caseStatus, type CaseStatus } from '../../theme';
+import { GUTTER } from '../../layout';
 
 export default function Cases() {
   // /cases?active=1: chỉ các case đang xử lý (nút "Xem tất cả" ở trang chủ)
@@ -31,7 +32,7 @@ export default function Cases() {
   return (
     <Screen>
       <ListHeader title={activeOnly ? 'Case đang xử lý' : 'Case'} subtitle={`${list.length} case`} addLabel="Tạo case mới" />
-      <View style={{ paddingHorizontal: 20, paddingTop: 14, gap: 12 }}>
+      <View style={{ paddingHorizontal: GUTTER, paddingTop: 14, gap: 12 }}>
         <SearchBox value={query} onChangeText={setQuery} placeholder="Tìm tên case, khách hàng, số case" />
         <FilterBar statuses={statuses} selected={selected} onSelected={setSelected} date={date} onDate={setDate}
           dateOptions={['all', 'today', 'yesterday', 'last7', 'month']} datePlaceholder="Thời gian" />
@@ -39,7 +40,7 @@ export default function Cases() {
       <FlatList
         data={loading ? [] : list}
         keyExtractor={(c) => c.num}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 130, gap: 10 }}
+        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 14, paddingBottom: 130, gap: 10 }}
         ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Không có case nào phù hợp." />}
         renderItem={({ item }) => <CaseCard item={item} />}
       />

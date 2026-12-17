@@ -10,6 +10,7 @@ import { getCustomerDocumentStatus } from '../../data/customerDocuments';
 import { useStore } from '../../data/store';
 import { parseDay } from '../../dates';
 import { C, tones } from '../../theme';
+import { GUTTER } from '../../layout';
 
 type DocumentForm = Omit<CustomerDocument, 'id' | 'createdAt' | 'documentType'> & { documentType: IdentityDocumentType | '' };
 const emptyForm: DocumentForm = {
@@ -165,13 +166,13 @@ export default function Documents() {
   return (
     <Screen>
       <ListHeader title="Giấy tờ" subtitle={`${list.length} bản ghi`} addLabel="Thêm giấy tờ" onAdd={openNew} />
-      <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
+      <View style={{ paddingHorizontal: GUTTER, paddingTop: 14 }}>
         <SearchBox value={query} onChangeText={setQuery} placeholder="Tìm khách hàng, CIF, số giấy tờ" />
       </View>
       <FlatList
         data={loading ? [] : list}
         keyExtractor={(document) => document.id}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 130, gap: 10 }}
+        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 14, paddingBottom: 130, gap: 10 }}
         ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Chưa có giấy tờ phù hợp." />}
         renderItem={({ item: document }) => {
           const customer = customers.find((item) => item.id === document.customerId);

@@ -12,6 +12,7 @@ import { getCustomerDocumentStatus, getLatestCustomerDocument } from '../../data
 import { useStore } from '../../data/store';
 import { inRange, parseDay, PRESETS, type PresetKey } from '../../dates';
 import { avatarTones, C, caseStatus, documentStatusDots, taskStatus, tones, type CaseStatus, type TaskStatus } from '../../theme';
+import { GUTTER, LABEL_COL } from '../../layout';
 
 type CustomerTab = 'info' | 'doc' | 'act' | 'case' | 'task';
 type CustomerForm = {
@@ -205,7 +206,7 @@ export default function CustomerDetail() {
   return (
     <Screen>
       <DetailHeader title="Khách hàng" fallback="/customers" />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingTop: 16, paddingBottom: 60, gap: 16 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 60, gap: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderWidth: 1, borderColor: C.line, borderRadius: 16, backgroundColor: C.white }}>
           <Avatar text={initials(c.name)} tone={avatarTones[(+c.id - 1) % 4]} size={56} />
           <View style={{ flex: 1, gap: 5 }}>
@@ -222,13 +223,13 @@ export default function CustomerDetail() {
           </View>
         </View>
 
-        <Tabs value={tab} onChange={setTab} scrollable
+        <Tabs value={tab} onChange={setTab}
           tabs={[
             ['info', 'Thông tin'],
-            ['doc', `Giấy tờ (${customerDocs.length})`],
+            ['doc', 'Giấy tờ', customerDocs.length],
             ['act', 'Hoạt động'],
-            ['case', `Case (${own.length})`],
-            ['task', `Task (${ownTasks.length})`],
+            ['case', 'Case', own.length],
+            ['task', 'Task', ownTasks.length],
           ]} />
 
         {tab === 'info' && (
@@ -252,7 +253,7 @@ export default function CustomerDetail() {
                 const value = field === 'expiryDate' && infoValues[field] === '' && hasDocument ? 'Không thời hạn' : infoValues[field] || '—';
                 return (
                   <View key={field} style={{ minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderTopWidth: index > 0 ? 1 : 0, borderColor: C.lineSoft }}>
-                    <T size={12.5} color={C.muted} style={{ width: 104 }}>{label}</T>
+                    <T size={12.5} color={C.muted} style={{ width: LABEL_COL }}>{label}</T>
                     <T size={13.5} w={500} style={{ flex: 1 }}>{value}</T>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Chỉnh sửa ${label}`} onPress={() => openEditor(field)} hitSlop={8}
                       style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}>

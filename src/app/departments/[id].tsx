@@ -1,13 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, View } from 'react-native';
-import { Avatar, Badge, Card, DetailHeader, Empty, InfoTable, initials, Screen, T } from '../../components/ui';
-import { ActionRow } from '../../components/ActionRow';
+import { Avatar, Badge, Card, DetailActions, DetailHeader, Empty, InfoTable, initials, Screen, T } from '../../components/ui';
 import { useStore } from '../../data/store';
 import { avatarTones, C, caseStatus } from '../../theme';
+import { GUTTER } from '../../layout';
 
 export default function DepartmentDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { departments, users, cases } = useStore();
+  const { departments, users, cases, deleteDepartment } = useStore();
   const department = departments.find((d) => d.id === id);
   if (!department) return <Screen><DetailHeader title="Bộ phận" fallback="/departments" /><Empty text="Không tìm thấy bộ phận." /></Screen>;
 
@@ -17,7 +17,7 @@ export default function DepartmentDetail() {
   return (
     <Screen>
       <DetailHeader title="Bộ phận" fallback="/departments" />
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 16, gap: 16 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 24, gap: 16 }}>
         <T size={20} w={700}>{department.name}</T>
         <InfoTable rows={[
           { label: 'Mô tả', value: department.description || 'Chưa có mô tả.' },
@@ -50,8 +50,14 @@ export default function DepartmentDetail() {
             </Card>
           ))}
         </View>
-        <ActionRow onEdit={() => router.push(`/departments?edit=${department.id}`)} />
       </ScrollView>
+      <DetailActions onEdit={() => router.push(`/departments?edit=${department.id}`)}
+        confirmTitle={`Xóa bộ phận ${department.name}?`}
+        confirmMessage={members.length + related.length > 0 ? 'Bộ phận đang có người dùng hoặc case. Bạn sẽ chọn bộ phận thay thế ở bước tiếp theo.' : 'Không thể hoàn tác.'}
+        onDelete={() => {
+          if (members.length + related.length > 0) router.push(`/departments?edit=${department.id}`);
+          else { deleteDepartment(department.id); router.dismissTo('/departments'); }
+        }} />
     </Screen>
   );
 }

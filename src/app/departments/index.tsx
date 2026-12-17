@@ -6,6 +6,7 @@ import { Card, Empty, ListHeader, Screen, SearchBox, T, font, BottomSheet, Butto
 import { useStore } from '../../data/store';
 import type { Department } from '../../data/mock';
 import { C } from '../../theme';
+import { GUTTER } from '../../layout';
 
 type DepartmentForm = Omit<Department, 'id'>;
 const emptyForm: DepartmentForm = { name: '', description: '' };
@@ -87,13 +88,13 @@ export default function Departments() {
   return (
     <Screen>
       <ListHeader title="Bộ phận" subtitle={`${list.length} bộ phận`} addLabel="Thêm bộ phận" onAdd={openNew} />
-      <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
+      <View style={{ paddingHorizontal: GUTTER, paddingTop: 14 }}>
         <SearchBox value={query} onChangeText={setQuery} placeholder="Tìm tên hoặc mô tả bộ phận" />
       </View>
       <FlatList
         data={loading ? [] : list}
         keyExtractor={(department) => department.id}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 130, gap: 10 }}
+        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 14, paddingBottom: 130, gap: 10 }}
         ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Không tìm thấy bộ phận nào." />}
         renderItem={({ item: department }) => {
           const memberCount = users.filter((user) => user.departmentId === department.id).length;

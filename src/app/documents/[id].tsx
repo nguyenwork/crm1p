@@ -1,14 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, View } from 'react-native';
-import { Badge, DetailHeader, Empty, InfoTable, Screen, T } from '../../components/ui';
-import { ActionRow } from '../../components/ActionRow';
+import { Badge, DetailActions, DetailHeader, Empty, InfoTable, Screen, T } from '../../components/ui';
 import { getCustomerDocumentStatus } from '../../data/customerDocuments';
 import { useStore } from '../../data/store';
 import { C, tones } from '../../theme';
+import { GUTTER } from '../../layout';
 
 export default function DocumentDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { customerDocuments, customers } = useStore();
+  const { customerDocuments, customers, deleteCustomerDocument } = useStore();
   const doc = customerDocuments.find((d) => d.id === id);
   if (!doc) return <Screen><DetailHeader title="Giấy tờ" fallback="/documents" /><Empty text="Không tìm thấy giấy tờ." /></Screen>;
 
@@ -19,7 +19,7 @@ export default function DocumentDetail() {
   return (
     <Screen>
       <DetailHeader title="Giấy tờ" fallback="/documents" />
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 16, gap: 16 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 24, gap: 16 }}>
         <View style={{ gap: 10, alignItems: 'flex-start' }}>
           <T size={20} w={700}>{doc.documentType}</T>
           <Badge label={status} tone={tone} />
@@ -37,8 +37,10 @@ export default function DocumentDetail() {
           { label: 'Liên hệ', value: doc.contactAddress || '—' },
           { label: 'Tệp đính kèm', value: doc.attachmentName ?? 'Chưa có' },
         ]} />
-        <ActionRow onEdit={() => router.push(`/documents?documentId=${doc.id}`)} />
       </ScrollView>
+      <DetailActions onEdit={() => router.push(`/documents?documentId=${doc.id}`)}
+        confirmTitle={`Xóa ${doc.documentType}?`} confirmMessage="Không thể hoàn tác."
+        onDelete={() => { deleteCustomerDocument(doc.id); router.dismissTo('/documents'); }} />
     </Screen>
   );
 }

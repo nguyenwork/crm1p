@@ -8,6 +8,7 @@ import { Empty, ListHeader, Screen, SearchBox, SkeletonList } from '../../compon
 import { useStore } from '../../data/store';
 import { inRange, parseDay, PRESETS, type PresetKey } from '../../dates';
 import { taskStatus, type TaskStatus } from '../../theme';
+import { GUTTER } from '../../layout';
 
 export default function Tasks() {
   const { loading, tasks } = useStore();
@@ -26,7 +27,7 @@ export default function Tasks() {
   return (
     <Screen>
       <ListHeader title="Task" subtitle={`${list.length} task`} addLabel="Tạo task mới" />
-      <View style={{ paddingHorizontal: 20, paddingTop: 14, gap: 12 }}>
+      <View style={{ paddingHorizontal: GUTTER, paddingTop: 14, gap: 12 }}>
         <SearchBox value={query} onChangeText={setQuery} placeholder="Tìm tên task, case, khách hàng" />
         <FilterBar statuses={statuses} selected={selected} onSelected={setSelected} date={date} onDate={setDate}
           dateOptions={['all', 'overdue', 'today', 'tomorrow', 'week', 'month']} datePlaceholder="Hạn" />
@@ -34,7 +35,7 @@ export default function Tasks() {
       <FlatList
         data={loading ? [] : list}
         keyExtractor={(t) => t.id}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 130, gap: 10 }}
+        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 14, paddingBottom: 130, gap: 10 }}
         ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Không có task nào phù hợp." />}
         renderItem={({ item }) => <TaskCard item={item} />}
       />

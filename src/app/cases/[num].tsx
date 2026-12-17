@@ -6,6 +6,7 @@ import { ActivityList, BottomBar, Card, CommentInput, DetailHeader, Empty, InfoT
 import { CASE_EXTRA, CUSTOMERS, ME } from '../../data/mock';
 import { useStore } from '../../data/store';
 import { C, caseStatus, taskStatus, type CaseStatus } from '../../theme';
+import { GUTTER } from '../../layout';
 
 export default function CaseDetail() {
   const { num } = useLocalSearchParams<{ num: string }>();
@@ -25,7 +26,7 @@ export default function CaseDetail() {
     <Screen>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <DetailHeader title={`Case ${item.num}`} fallback="/cases" />
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingTop: 16, gap: 16 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 24, gap: 16 }}>
           <View style={{ gap: 12, alignItems: 'flex-start' }}>
             <T size={20} w={700} style={{ lineHeight: 26 }}>{item.title}</T>
             <View ref={menu.ref} collapsable={false}>
@@ -50,7 +51,7 @@ export default function CaseDetail() {
             { label: 'Email', value: customer?.email ?? '—' },
           ]} />
 
-          <Tabs value={tab} onChange={setTab} tabs={[['desc', 'Mô tả'], ['act', 'Hoạt động'], ['task', `Task · ${related.length}`]]} />
+          <Tabs value={tab} onChange={setTab} tabs={[['desc', 'Mô tả'], ['act', 'Hoạt động'], ['task', 'Task', related.length]]} />
 
           {tab === 'desc' && <T color={C.sub} style={{ lineHeight: 22 }}>{extra?.description ?? 'Chưa có mô tả.'}</T>}
           {tab === 'act' && <ActivityList items={caseActivity(item.num)} />}

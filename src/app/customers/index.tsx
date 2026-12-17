@@ -9,6 +9,7 @@ import { parseDay } from '../../dates';
 import { getLatestCustomerDocument } from '../../data/customerDocuments';
 import { avatarTones, C, tones } from '../../theme';
 import { Icon } from '../../components/Icon';
+import { GUTTER } from '../../layout';
 
 type FieldId = 'name' | 'type' | 'phone' | 'email' | 'birthDate' | 'createdAt' | 'cif' | 'region' | 'documentType' | 'documentNumber' | 'issuingPlace' | 'issueDate' | 'expiryDate' | 'permanentAddress' | 'contactAddress' | 'contact' | 'owner';
 type Operator = 'startsWith' | 'contains' | 'equals' | 'endsWith' | 'like' | 'notContains' | 'notEquals' | 'notLike' | 'empty' | 'notEmpty' | 'before' | 'after' | 'between';
@@ -97,7 +98,7 @@ export default function Customers() {
   return (
     <Screen>
       <ListHeader title="Khách hàng" subtitle={`${list.length} khách hàng`} addLabel="Thêm khách hàng" />
-      <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
+      <View style={{ paddingHorizontal: GUTTER, paddingTop: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ flex: 1 }}>
             <SearchBox value={query} onChangeText={setQuery} placeholder="Tìm tên, số điện thoại, email" />
@@ -109,7 +110,7 @@ export default function Customers() {
       </View>
 
       {criteria.length > 0 && (
-        <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 10 }}>
+        <View style={{ paddingHorizontal: GUTTER, paddingTop: 12, gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <T size={13} w={600} color={C.sub}>{criteria.length} trường lọc</T>
             <Pressable accessibilityRole="button" onPress={() => setCriteria([])}>
@@ -136,7 +137,7 @@ export default function Customers() {
       <FlatList
         data={loading ? [] : list}
         keyExtractor={(customer) => customer.id}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 130, gap: 10 }}
+        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 14, paddingBottom: 130, gap: 10 }}
         ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Không có khách hàng nào phù hợp." />}
         renderItem={({ item: customer, index }) => {
           const open = cases.filter((item) => item.customer === customer.name && item.status !== 'Closed' && item.status !== 'Cancelled').length;

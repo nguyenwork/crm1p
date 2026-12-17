@@ -1,13 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, View } from 'react-native';
-import { Avatar, Card, DetailHeader, Empty, InfoTable, initials, Screen, T, Badge } from '../../components/ui';
-import { ActionRow } from '../../components/ActionRow';
+import { Avatar, Card, DetailActions, DetailHeader, Empty, InfoTable, initials, Screen, T, Badge } from '../../components/ui';
 import { useStore } from '../../data/store';
 import { avatarTones, C, caseStatus } from '../../theme';
+import { GUTTER } from '../../layout';
 
 export default function UserDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { users, departments, cases } = useStore();
+  const { users, departments, cases, deleteUser } = useStore();
   const user = users.find((u) => u.id === id);
   if (!user) return <Screen><DetailHeader title="Người dùng" fallback="/users" /><Empty text="Không tìm thấy người dùng." /></Screen>;
 
@@ -18,7 +18,7 @@ export default function UserDetail() {
   return (
     <Screen>
       <DetailHeader title="Người dùng" fallback="/users" />
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 16, gap: 16 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 24, gap: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <Avatar text={initials(user.name)} tone={tone} size={60} />
           <View style={{ flex: 1, gap: 4 }}>
@@ -44,8 +44,10 @@ export default function UserDetail() {
             </Card>
           ))}
         </View>
-        <ActionRow onEdit={() => router.push(`/users?edit=${user.id}`)} />
       </ScrollView>
+      <DetailActions onEdit={() => router.push(`/users?edit=${user.id}`)}
+        confirmTitle={`Xóa ${user.name}?`} confirmMessage="Người dùng sẽ bị xóa khỏi danh sách. Không thể hoàn tác."
+        onDelete={() => { deleteUser(user.id); router.dismissTo('/users'); }} />
     </Screen>
   );
 }

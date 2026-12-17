@@ -1,3 +1,4 @@
+import { GUTTER, HEADER_GUTTER, LABEL_COL } from '../layout';
 import { router, type Href } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, Easing, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputProps, type TextProps, type ViewStyle, type StyleProp } from 'react-native';
@@ -214,7 +215,7 @@ export function InfoTable({ rows }: { rows: { label: string; value: string; onPr
     <View style={s.table}>
       {rows.map((r, i) => (
         <View key={r.label} style={[s.tableRow, i > 0 && { borderTopWidth: 1, borderColor: C.lineSoft }]}>
-          <T size={12.5} color={C.muted} style={{ width: 104 }}>{r.label}</T>
+          <T size={12.5} color={C.muted} style={{ width: LABEL_COL }}>{r.label}</T>
           <T size={13.5} w={r.onPress ? 600 : 500} color={r.onPress ? C.green : C.ink} onPress={r.onPress} style={{ flex: 1 }}>{r.value}</T>
         </View>
       ))}
@@ -222,21 +223,19 @@ export function InfoTable({ rows }: { rows: { label: string; value: string; onPr
   );
 }
 
-export function Tabs<K extends string>({ tabs, value, onChange, scrollable = false }: { tabs: [K, string][]; value: K; onChange: (k: K) => void; scrollable?: boolean }) {
-  const { width: screenWidth } = useWindowDimensions();
-  const scrollTabWidth = Math.max(96, (screenWidth - 40) / 3);
-  const items = tabs.map(([k, label]) => (
-    <Pressable key={k} accessibilityRole="tab" onPress={() => onChange(k)}
-      style={[s.tab, scrollable && { flex: 0, width: scrollTabWidth, minWidth: scrollTabWidth }, k === value && { borderColor: C.green }]}>
-      <T size={13} w={600} color={k === value ? C.ink : C.muted} numberOfLines={1}>{label}</T>
-    </Pressable>
-  ));
+/** Tab chia đều chiều rộng (flex), không cuộn ngang. Nhãn ngắn; số đếm hiện nhỏ bên cạnh. */
+export function Tabs<K extends string>({ tabs, value, onChange }: { tabs: [K, string, number?][]; value: K; onChange: (k: K) => void }) {
   return (
-    <View style={{ width: '100%', borderBottomWidth: 1, borderColor: C.lineSoft }}>
-      {scrollable
-        ? <ScrollView horizontal style={{ width: '100%', height: 40 }} showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ flexDirection: 'row', width: scrollTabWidth * tabs.length }}>{items}</ScrollView>
-        : <View style={{ flexDirection: 'row' }}>{items}</View>}
+    <View style={{ width: '100%', flexDirection: 'row', borderBottomWidth: 1, borderColor: C.lineSoft }}>
+      {tabs.map(([k, label, count]) => (
+        <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: k === value }} onPress={() => onChange(k)}
+          style={[s.tab, k === value && { borderColor: C.green }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+            <T size={12.5} w={600} color={k === value ? C.ink : C.muted} numberOfLines={1}>{label}</T>
+            {count !== undefined && <T size={12} w={600} color={C.muted}>{count}</T>}
+          </View>
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -290,7 +289,7 @@ export function Popover({ top, onClose, children, width, stickyHeader }: { top: 
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, paddingTop: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: HEADER_GUTTER, paddingTop: 8 },
   round: { width: 38, height: 38, borderRadius: R.button, borderWidth: 1, borderColor: C.line, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', shadowColor: C.ink, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 6, elevation: 1, boxShadow: '0 2px 8px rgba(29,36,29,0.06)' },
   notificationDot: { position: 'absolute', top: 7, right: 7, width: 7, height: 7, borderRadius: R.pill, backgroundColor: C.ink },
   accountMenuItem: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 10, borderRadius: R.control },
@@ -304,7 +303,7 @@ const s = StyleSheet.create({
   tableRow: { flexDirection: 'row', gap: 12, paddingVertical: 11 },
   tab: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderColor: 'transparent' },
   comment: { flex: 1, height: 44, paddingHorizontal: 16, borderWidth: 1, borderColor: C.line, borderRadius: R.pill, fontSize: 14, color: C.ink },
-  bottomBar: { paddingHorizontal: 20, paddingTop: 12, borderTopWidth: 1, borderColor: C.lineSoft, backgroundColor: C.white },
+  bottomBar: { paddingHorizontal: GUTTER, paddingTop: 12, borderTopWidth: 1, borderColor: C.lineSoft, backgroundColor: C.white },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.12)' },
   popover: { position: 'absolute', right: 14, padding: 8, borderWidth: 1, borderColor: C.lineSoft, borderRadius: R.card, backgroundColor: C.white, boxShadow: '0 10px 28px rgba(29,36,29,0.12)' },
 });
@@ -389,5 +388,41 @@ export function BottomSheet({ visible, onClose, children, maxHeight = '90%', pad
         </Animated.View>
       </View>
     </Modal>
+  );
+}
+
+
+// ---- Hộp thoại xác nhận (dùng cho xóa) ----
+export function ConfirmDialog({ visible, title, message, confirmLabel = 'Xóa', onConfirm, onCancel }: { visible: boolean; title: string; message?: string; confirmLabel?: string; onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: GUTTER, backgroundColor: 'rgba(0,0,0,0.35)' }}>
+        <View style={{ backgroundColor: C.white, borderRadius: R.card, padding: 20, gap: 8 }}>
+          <T size={16} w={700}>{title}</T>
+          {message ? <T size={13.5} color={C.sub}>{message}</T> : null}
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+            <Button label="Hủy" onPress={onCancel} />
+            <Button variant="danger" label={confirmLabel} onPress={onConfirm} />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+// ---- Thanh hành động ghim đáy màn chi tiết: Sửa và Xóa là hai nút riêng ----
+export function DetailActions({ onEdit, onDelete, confirmTitle, confirmMessage }: { onEdit: () => void; onDelete: () => void; confirmTitle: string; confirmMessage?: string }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <BottomBar>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button variant="dangerOutline" label="Xóa" onPress={() => setAsking(true)} />
+          <Button variant="primary" label="Sửa" onPress={onEdit} />
+        </View>
+      </BottomBar>
+      <ConfirmDialog visible={asking} title={confirmTitle} message={confirmMessage}
+        onCancel={() => setAsking(false)} onConfirm={() => { setAsking(false); onDelete(); }} />
+    </>
   );
 }

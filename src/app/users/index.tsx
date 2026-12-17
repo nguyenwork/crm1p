@@ -6,6 +6,7 @@ import { Avatar, Card, Empty, initials, ListHeader, Screen, SearchBox, T, font, 
 import { useStore } from '../../data/store';
 import type { User } from '../../data/mock';
 import { avatarTones, C } from '../../theme';
+import { GUTTER } from '../../layout';
 
 type UserForm = Omit<User, 'id'>;
 const emptyForm: UserForm = { name: '', email: '', phone: '', departmentId: '' };
@@ -79,13 +80,13 @@ export default function Users() {
   return (
     <Screen>
       <ListHeader title="Người dùng" subtitle={`${list.length} người dùng`} addLabel="Thêm người dùng" onAdd={openNew} />
-      <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
+      <View style={{ paddingHorizontal: GUTTER, paddingTop: 14 }}>
         <SearchBox value={query} onChangeText={setQuery} placeholder="Tìm tên, email, bộ phận" />
       </View>
       <FlatList
         data={loading ? [] : list}
         keyExtractor={(user) => user.id}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 130, gap: 10 }}
+        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 14, paddingBottom: 130, gap: 10 }}
         ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Không tìm thấy người dùng nào." />}
         renderItem={({ item: user, index }) => (
           <Card onPress={() => router.push(`/users/${user.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

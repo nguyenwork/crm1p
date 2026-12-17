@@ -223,19 +223,26 @@ export function InfoTable({ rows }: { rows: { label: string; value: string; onPr
   );
 }
 
-/** Tab chia đều chiều rộng (flex), không cuộn ngang. Nhãn ngắn; số đếm hiện nhỏ bên cạnh. */
+/**
+ * Tab: tối đa 3 tab hiện cùng lúc trên điện thoại (mỗi tab = 1/3 chiều rộng khung).
+ * Nhiều hơn 3 thì vuốt ngang để xem tiếp, không hiện thanh cuộn. Số đếm nhỏ hơn, trong ngoặc đơn.
+ */
 export function Tabs<K extends string>({ tabs, value, onChange }: { tabs: [K, string, number?][]; value: K; onChange: (k: K) => void }) {
+  const [width, setWidth] = useState(0);
+  const tabWidth = width ? width / Math.min(3, tabs.length) : undefined;
   return (
-    <View style={{ width: '100%', flexDirection: 'row', borderBottomWidth: 1, borderColor: C.lineSoft }}>
-      {tabs.map(([k, label, count]) => (
-        <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: k === value }} onPress={() => onChange(k)}
-          style={[s.tab, k === value && { borderColor: C.green }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-            <T size={12.5} w={600} color={k === value ? C.ink : C.muted} numberOfLines={1}>{label}</T>
-            {count !== undefined && <T size={12} w={600} color={C.muted}>{count}</T>}
-          </View>
-        </Pressable>
-      ))}
+    <View style={{ width: '100%', borderBottomWidth: 1, borderColor: C.lineSoft }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} scrollEnabled={tabs.length > 3}>
+        {tabs.map(([k, label, count]) => (
+          <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: k === value }} onPress={() => onChange(k)}
+            style={[s.tab, { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: tabWidth ?? `${100 / Math.min(3, tabs.length)}%` }, k === value && { borderColor: C.green }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 3 }}>
+              <T size={13} w={600} color={k === value ? C.ink : C.muted} numberOfLines={1}>{label}</T>
+              {count !== undefined && <T size={12} w={500} color={C.muted}>({count})</T>}
+            </View>
+          </Pressable>
+        ))}
+      </ScrollView>
     </View>
   );
 }

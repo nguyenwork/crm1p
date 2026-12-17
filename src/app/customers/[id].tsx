@@ -211,9 +211,9 @@ export default function CustomerDetail() {
           <Avatar text={initials(c.name)} tone={avatarTones[(+c.id - 1) % 4]} size={56} />
           <View style={{ flex: 1, gap: 5 }}>
             <T size={18} w={700}>{c.name}</T>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 7, rowGap: 4 }}>
               <Badge label={c.type} tone={tones.blue} />
-              <T size={12} w={600} color={C.sub}>{c.cif}</T>
+              <T size={12} w={600} color={C.sub} numberOfLines={1} style={{ flexShrink: 0 }}>{c.cif}</T>
             </View>
             <T size={12} color={C.muted}>Tạo ngày {c.createdAt}</T>
           </View>

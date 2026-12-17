@@ -1,8 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { BottomNav } from '../../components/BottomNav';
-import { Card, Empty, ListHeader, Screen, SearchBox, T, font, BottomSheet, Button, Fab, SkeletonList } from '../../components/ui';
+import { matchesCriteria, SearchWithFilter, type Criterion, type FilterField } from '../../components/AdvancedFilter';
+import { Card, Empty, ListHeader, Screen, T, font, BottomSheet, Button, Fab, SkeletonList } from '../../components/ui';
 import { useStore } from '../../data/store';
 import type { Department } from '../../data/mock';
 import { C } from '../../theme';
@@ -11,11 +11,14 @@ import { GUTTER } from '../../layout';
 type DepartmentForm = Omit<Department, 'id'>;
 const emptyForm: DepartmentForm = { name: '', description: '' };
 
+type DepartmentFieldId = 'name' | 'description';
+
 export default function Departments() {
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const fromDetail = useRef(false);
   const { loading, departments, users, cases, addDepartment, updateDepartment, deleteDepartment } = useStore();
   const [query, setQuery] = useState('');
+  const [criteria, setCriteria] = useState<Criterion<DepartmentFieldId>[]>([]);
   const [form, setForm] = useState<DepartmentForm | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [replacementId, setReplacementId] = useState('');
@@ -78,8 +81,16 @@ export default function Departments() {
     closeForm();
   };
 
+  const fields: FilterField<Department, DepartmentFieldId>[] = [
+    { id: 'name', label: 'Tên bộ phận', kind: 'text', getValue: (d) => d.name },
+    { id: 'description', label: 'Mô tả', kind: 'text', getValue: (d) => d.description },
+  ];
+
   const q = query.trim().toLowerCase();
-  const list = departments.filter((department) => `${department.name} ${department.description}`.toLowerCase().includes(q));
+  const list = departments.filter((department) =>
+    `${department.name} ${department.description}`.toLowerCase().includes(q)
+    && matchesCriteria(department, fields, criteria),
+  );
   const linkedUsers = editingId ? users.filter((user) => user.departmentId === editingId).length : 0;
   const linkedCases = editingId ? cases.filter((item) => item.departmentId === editingId).length : 0;
   const hasReferences = linkedUsers + linkedCases > 0;
@@ -88,8 +99,8 @@ export default function Departments() {
   return (
     <Screen>
       <ListHeader title="Bộ phận" subtitle={`${list.length} bộ phận`} addLabel="Thêm bộ phận" onAdd={openNew} />
-      <View style={{ paddingHorizontal: GUTTER, paddingTop: 14 }}>
-        <SearchBox value={query} onChangeText={setQuery} placeholder="Tìm tên hoặc mô tả bộ phận" />
+      <View style={{ paddingHorizontal: GUTTER, paddingTop: 14, gap: 10 }}>
+        <SearchWithFilter query={query} onQueryChange={setQuery} placeholder="Tìm tên hoặc mô tả bộ phận" fields={fields} criteria={criteria} onCriteriaChange={setCriteria} />
       </View>
       <FlatList
         data={loading ? [] : list}
@@ -108,7 +119,6 @@ export default function Departments() {
           );
         }}
       />
-      <BottomNav />
       <Fab label="Thêm bộ phận" onPress={openNew} />
 
       <BottomSheet visible={form !== null} onClose={closeForm} maxHeight="90%" padding={20}>

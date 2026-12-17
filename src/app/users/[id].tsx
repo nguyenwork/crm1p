@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, View } from 'react-native';
-import { Avatar, Card, DetailActions, DetailHeader, Empty, InfoTable, initials, Screen, T, Badge } from '../../components/ui';
+import { Avatar, Badge, BottomBar, Button, Card, DetailHeader, Empty, InfoTable, OverflowDeleteMenu, initials, Screen, T } from '../../components/ui';
 import { useStore } from '../../data/store';
 import { avatarTones, C, caseStatus } from '../../theme';
 import { GUTTER } from '../../layout';
@@ -25,6 +25,11 @@ export default function UserDetail() {
             <T size={20} w={700}>{user.name}</T>
             <T size={13} color={C.muted}>{department?.name ?? 'Chưa có bộ phận'}</T>
           </View>
+          <OverflowDeleteMenu
+            confirmTitle={`Xóa ${user.name}?`}
+            confirmMessage="Người dùng sẽ bị xóa khỏi danh sách. Không thể hoàn tác."
+            onDelete={() => { deleteUser(user.id); router.dismissTo('/users'); }}
+          />
         </View>
         <InfoTable rows={[
           { label: 'Email', value: user.email },
@@ -45,9 +50,11 @@ export default function UserDetail() {
           ))}
         </View>
       </ScrollView>
-      <DetailActions onEdit={() => router.push(`/users?edit=${user.id}`)}
-        confirmTitle={`Xóa ${user.name}?`} confirmMessage="Người dùng sẽ bị xóa khỏi danh sách. Không thể hoàn tác."
-        onDelete={() => { deleteUser(user.id); router.dismissTo('/users'); }} />
+      <BottomBar>
+        <View style={{ flexDirection: 'row' }}>
+          <Button variant="primary" label="Sửa" onPress={() => router.push(`/users?edit=${user.id}`)} />
+        </View>
+      </BottomBar>
     </Screen>
   );
 }

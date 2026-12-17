@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, View } from 'react-native';
-import { Badge, DetailActions, DetailHeader, Empty, InfoTable, Screen, T } from '../../components/ui';
+import { Badge, BottomBar, Button, DetailHeader, Empty, InfoTable, OverflowDeleteMenu, Screen, T } from '../../components/ui';
 import { getCustomerDocumentStatus } from '../../data/customerDocuments';
 import { useStore } from '../../data/store';
 import { C, tones } from '../../theme';
@@ -20,9 +20,16 @@ export default function DocumentDetail() {
     <Screen>
       <DetailHeader title="Giấy tờ" fallback="/documents" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 24, gap: 16 }}>
-        <View style={{ gap: 10, alignItems: 'flex-start' }}>
-          <T size={20} w={700}>{doc.documentType}</T>
-          <Badge label={status} tone={tone} />
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+          <View style={{ flex: 1, gap: 10, alignItems: 'flex-start' }}>
+            <T size={20} w={700}>{doc.documentType}</T>
+            <Badge label={status} tone={tone} />
+          </View>
+          <OverflowDeleteMenu
+            confirmTitle={`Xóa ${doc.documentType}?`}
+            confirmMessage="Không thể hoàn tác."
+            onDelete={() => { deleteCustomerDocument(doc.id); router.dismissTo('/documents'); }}
+          />
         </View>
         <InfoTable rows={[
           { label: 'Khách hàng', value: customer?.name ?? 'Không rõ', onPress: customer && (() => router.push(`/customers/${customer.id}`)) },
@@ -38,9 +45,11 @@ export default function DocumentDetail() {
           { label: 'Tệp đính kèm', value: doc.attachmentName ?? 'Chưa có' },
         ]} />
       </ScrollView>
-      <DetailActions onEdit={() => router.push(`/documents?documentId=${doc.id}`)}
-        confirmTitle={`Xóa ${doc.documentType}?`} confirmMessage="Không thể hoàn tác."
-        onDelete={() => { deleteCustomerDocument(doc.id); router.dismissTo('/documents'); }} />
+      <BottomBar>
+        <View style={{ flexDirection: 'row' }}>
+          <Button variant="primary" label="Sửa" onPress={() => router.push(`/documents?documentId=${doc.id}`)} />
+        </View>
+      </BottomBar>
     </Screen>
   );
 }

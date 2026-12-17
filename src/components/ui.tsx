@@ -1,7 +1,7 @@
 import { GUTTER, HEADER_GUTTER, LABEL_COL } from '../layout';
 import { router, type Href } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Animated, Easing, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputProps, type TextProps, type ViewStyle, type StyleProp } from 'react-native';
+import { Animated, Easing, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextProps, type ViewStyle, type StyleProp } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACTIVE_THEME, avatarTones, C, R, type Tone } from '../theme';
 import { ME, NOTIFICATIONS, type Activity } from '../data/mock';
@@ -41,7 +41,7 @@ export function RoundButton({ icon, label, onPress, filled, disabled }: { icon: 
 
 export function ListHeader({ title, subtitle, addLabel, onAdd }: { title: string; subtitle: string; addLabel: string; onAdd?: () => void }) {
   return (
-    <View style={s.header}>
+    <View style={[s.header, s.pinnedHeader]}>
       <RoundButton icon="back" label="Quay lại" onPress={() => goBack('/home')} />
       <View style={{ flex: 1 }}>
         <T size={16} w={600} numberOfLines={1}>{title}</T>
@@ -59,7 +59,7 @@ export function goBack(fallback: Href) {
 
 export function DetailHeader({ title, fallback }: { title: string; fallback: Href }) {
   return (
-    <View style={s.header}>
+    <View style={[s.header, s.pinnedHeader]}>
       <RoundButton icon="back" label="Quay lại" onPress={() => goBack(fallback)} />
       <View style={{ flex: 1 }}>
         <T size={16} w={600} numberOfLines={1}>{title}</T>
@@ -262,6 +262,105 @@ export function CommentInput({ onSend }: { onSend: (text: string) => void }) {
   );
 }
 
+/** Thanh bình luận kiêm nút Sửa ở đáy màn chi tiết: mặc định hiện Sửa, khi bấm nhập bình luận đổi thành Gửi. */
+export function CommentOrEditBar({ onSend, onEdit, placeholder = 'Viết bình luận…' }: { onSend: (text: string) => void; onEdit: () => void; placeholder?: string }) {
+  const [draft, setDraft] = useState('');
+  const [focused, setFocused] = useState(false);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const isCommentMode = focused || draft.trim().length > 0;
+
+  const send = () => {
+    if (!draft.trim()) return;
+    onSend(draft.trim());
+    setDraft('');
+    setFocused(false);
+    inputRef.current?.blur();
+  };
+
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <TextInput
+        ref={inputRef}
+        value={draft}
+        onChangeText={setDraft}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onSubmitEditing={send}
+        placeholder={placeholder}
+        placeholderTextColor={C.muted}
+        style={[font(), s.comment, focused && { borderColor: C.green }]}
+      />
+      {isCommentMode ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Gửi bình luận"
+          onPress={send}
+          {...(Platform.OS === 'web' ? { onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } : {})}
+          style={{ height: 44, paddingHorizontal: 16, borderRadius: R.pill, backgroundColor: C.mint, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+        >
+          <Icon name="send" size={16} color={C.greenInk} />
+          <T size={13.5} w={600} color={C.greenInk}>Gửi</T>
+        </Pressable>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Sửa"
+          onPress={onEdit}
+          style={{ height: 44, paddingHorizontal: 16, borderRadius: R.pill, backgroundColor: C.mint, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+        >
+          <Icon name="edit" size={16} color={C.greenInk} />
+          <T size={13.5} w={600} color={C.greenInk}>Sửa</T>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** Nút 3 chấm ngang mở menu hành động ẩn (tạm thời chứa nút Xóa + hộp thoại xác nhận). */
+export function OverflowDeleteMenu({ onDelete, confirmTitle, confirmMessage }: { onDelete: () => void; confirmTitle: string; confirmMessage?: string }) {
+  const menu = usePopover();
+  const [asking, setAsking] = useState(false);
+
+  return (
+    <>
+      <View ref={menu.ref} collapsable={false}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Tùy chọn khác"
+          onPress={menu.open}
+          hitSlop={6}
+          style={{ width: 34, height: 34, borderRadius: R.button, backgroundColor: C.soft, borderWidth: 1, borderColor: C.lineSoft, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Icon name="moreHorizontal" size={18} color={C.sub} />
+        </Pressable>
+      </View>
+      <Popover top={menu.top} onClose={menu.close} width={160}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Xóa"
+          onPress={() => {
+            menu.close();
+            setAsking(true);
+          }}
+          style={{ minHeight: 42, paddingHorizontal: 12, borderRadius: R.control, flexDirection: 'row', alignItems: 'center', gap: 8 }}
+        >
+          <T size={13.5} w={600} color={C.red}>Xóa</T>
+        </Pressable>
+      </Popover>
+      <ConfirmDialog
+        visible={asking}
+        title={confirmTitle}
+        message={confirmMessage}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => {
+          setAsking(false);
+          onDelete();
+        }}
+      />
+    </>
+  );
+}
+
 /** Thanh cố định dưới đáy màn hình chi tiết. */
 export function BottomBar({ children }: { children: ReactNode }) {
   const { bottom } = useSafeAreaInsets();
@@ -297,6 +396,15 @@ export function Popover({ top, onClose, children, width, stickyHeader }: { top: 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   header: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: HEADER_GUTTER, paddingTop: 8 },
+  pinnedHeader: {
+    paddingBottom: 12,
+    backgroundColor: 'rgba(247, 246, 243, 0.90)',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(29, 36, 29, 0.08)',
+    zIndex: 10,
+    boxShadow: '0 4px 16px rgba(29, 36, 29, 0.05)',
+    ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(12px)' } as object) : {}),
+  },
   round: { width: 38, height: 38, borderRadius: R.button, borderWidth: 1, borderColor: C.line, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', shadowColor: C.ink, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 6, elevation: 1, boxShadow: '0 2px 8px rgba(29,36,29,0.06)' },
   notificationDot: { position: 'absolute', top: 7, right: 7, width: 7, height: 7, borderRadius: R.pill, backgroundColor: C.ink },
   accountMenuItem: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 10, borderRadius: R.control },
@@ -366,26 +474,33 @@ export function SkeletonList({ count = 5 }: { count?: number }) {
   return <View style={{ gap: 10 }}>{Array.from({ length: count }, (_, i) => <Skeleton key={i} />)}</View>;
 }
 
-// ---- Bottom sheet: trượt lên, kéo xuống hoặc chạm nền để đóng ----
+// ---- Bottom sheet: nền tối mờ tại chỗ (fade), chỉ khung trắng trượt lên nhẹ nhàng ----
 export function BottomSheet({ visible, onClose, children, maxHeight = '90%', padding = 20 }: { visible: boolean; onClose: () => void; children: ReactNode; maxHeight?: `${number}%`; padding?: number }) {
-  const y = useRef(new Animated.Value(0)).current;
-  const { height } = useWindowDimensions();
+  const y = useRef(new Animated.Value(80)).current;
   const close = useRef(onClose);
   close.current = onClose;
+
+  useEffect(() => {
+    if (visible) {
+      y.setValue(80);
+      Animated.timing(y, { toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    }
+  }, [visible, y]);
+
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
     onPanResponderMove: (_, g) => y.setValue(Math.max(0, g.dy)),
     onPanResponderRelease: (_, g) => {
       if (g.dy > 120 || g.vy > 0.9) {
-        Animated.timing(y, { toValue: 900, duration: 160, useNativeDriver: true }).start(() => { y.setValue(0); close.current(); });
+        Animated.timing(y, { toValue: 600, duration: 160, useNativeDriver: true }).start(() => { y.setValue(0); close.current(); });
       } else {
         Animated.spring(y, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
       }
     },
   })).current;
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' }}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.32)' }}>
         <Pressable accessibilityLabel="Đóng" style={StyleSheet.absoluteFill} onPress={onClose} />
         <Animated.View style={{ maxHeight, backgroundColor: C.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, transform: [{ translateY: y }] }}>
           <View {...pan.panHandlers} style={{ height: 28, alignItems: 'center', justifyContent: 'center' }}>
@@ -395,6 +510,82 @@ export function BottomSheet({ visible, onClose, children, maxHeight = '90%', pad
         </Animated.View>
       </View>
     </Modal>
+  );
+}
+
+// ---- Hộp thoại chỉnh sửa 1 trường (nền tối mờ tại chỗ, khung trắng giữa màn hình) ----
+export function EditDialog({ visible, title, onCancel, onSave, saveLabel = 'Lưu thay đổi', error, children }: {
+  visible: boolean;
+  title: string;
+  onCancel: () => void;
+  onSave: () => void;
+  saveLabel?: string;
+  error?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} statusBarTranslucent navigationBarTranslucent>
+      <View style={{ flex: 1, justifyContent: 'center', padding: 20, backgroundColor: 'rgba(0,0,0,0.32)' }}>
+        <Pressable accessibilityLabel="Đóng" style={StyleSheet.absoluteFill} onPress={onCancel} />
+        <View style={{ width: '100%', maxWidth: 440, maxHeight: '84%', alignSelf: 'center', backgroundColor: C.white, borderRadius: 20, padding: 18, gap: 14, boxShadow: '0 14px 36px rgba(29,36,29,0.18)' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <T size={17} w={700} style={{ flex: 1 }}>{title}</T>
+            <Pressable accessibilityRole="button" accessibilityLabel="Đóng" onPress={onCancel} hitSlop={8}
+              style={{ width: 32, height: 32, borderRadius: R.button, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="close" size={16} color={C.sub} />
+            </Pressable>
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
+            {children}
+            {error ? <T size={12.5} color={C.red}>{error}</T> : null}
+          </ScrollView>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button label="Hủy" onPress={onCancel} />
+            <Button variant="primary" label={saveLabel} onPress={onSave} />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+// ---- Bảng thông tin chi tiết: bấm vào giá trị để sửa (không có icon bút), trường khóa hiện icon khóa ----
+export type DetailFieldItem = {
+  key: string;
+  label: string;
+  value: string;
+  editable?: boolean;
+  locked?: boolean;
+  onPress?: () => void;
+  rightAction?: ReactNode;
+};
+
+export function DetailFieldTable({ rows }: { rows: DetailFieldItem[] }) {
+  return (
+    <View style={{ paddingHorizontal: 14, paddingVertical: 2, borderWidth: 1, borderColor: C.line, borderRadius: 16, backgroundColor: C.white }}>
+      {rows.map((r, i) => {
+        const interactive = Boolean(r.onPress);
+        return (
+          <View key={r.key} style={{ minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderTopWidth: i > 0 ? 1 : 0, borderColor: C.lineSoft }}>
+            <T size={12.5} color={C.muted} style={{ width: LABEL_COL }}>{r.label}</T>
+            {interactive ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={r.editable ? `Chỉnh sửa ${r.label}` : r.label} onPress={r.onPress}
+                style={({ pressed }) => [{ flex: 1, paddingVertical: 2, borderRadius: 6 }, pressed && { backgroundColor: C.soft }]}>
+                <T size={13.5} w={500} color={r.editable ? C.ink : C.green}>{r.value || '—'}</T>
+              </Pressable>
+            ) : (
+              <T size={13.5} w={500} color={C.ink} style={{ flex: 1 }}>{r.value || '—'}</T>
+            )}
+            {r.rightAction}
+            {r.locked && (
+              <View accessibilityLabel={`${r.label} chỉ đọc`} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="lock" size={15} color={C.muted} />
+              </View>
+            )}
+          </View>
+        );
+      })}
+    </View>
   );
 }
 

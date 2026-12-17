@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, View } from 'react-native';
-import { Avatar, Badge, Card, DetailActions, DetailHeader, Empty, InfoTable, initials, Screen, T } from '../../components/ui';
+import { Avatar, Badge, BottomBar, Button, Card, DetailHeader, Empty, InfoTable, OverflowDeleteMenu, initials, Screen, T } from '../../components/ui';
 import { useStore } from '../../data/store';
 import { avatarTones, C, caseStatus } from '../../theme';
 import { GUTTER } from '../../layout';
@@ -18,7 +18,17 @@ export default function DepartmentDetail() {
     <Screen>
       <DetailHeader title="Bộ phận" fallback="/departments" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 24, gap: 16 }}>
-        <T size={20} w={700}>{department.name}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <T size={20} w={700} style={{ flex: 1 }}>{department.name}</T>
+          <OverflowDeleteMenu
+            confirmTitle={`Xóa bộ phận ${department.name}?`}
+            confirmMessage={members.length + related.length > 0 ? 'Bộ phận đang có người dùng hoặc case. Bạn sẽ chọn bộ phận thay thế ở bước tiếp theo.' : 'Không thể hoàn tác.'}
+            onDelete={() => {
+              if (members.length + related.length > 0) router.push(`/departments?edit=${department.id}`);
+              else { deleteDepartment(department.id); router.dismissTo('/departments'); }
+            }}
+          />
+        </View>
         <InfoTable rows={[
           { label: 'Mô tả', value: department.description || 'Chưa có mô tả.' },
           { label: 'Người dùng', value: String(members.length) },
@@ -51,13 +61,11 @@ export default function DepartmentDetail() {
           ))}
         </View>
       </ScrollView>
-      <DetailActions onEdit={() => router.push(`/departments?edit=${department.id}`)}
-        confirmTitle={`Xóa bộ phận ${department.name}?`}
-        confirmMessage={members.length + related.length > 0 ? 'Bộ phận đang có người dùng hoặc case. Bạn sẽ chọn bộ phận thay thế ở bước tiếp theo.' : 'Không thể hoàn tác.'}
-        onDelete={() => {
-          if (members.length + related.length > 0) router.push(`/departments?edit=${department.id}`);
-          else { deleteDepartment(department.id); router.dismissTo('/departments'); }
-        }} />
+      <BottomBar>
+        <View style={{ flexDirection: 'row' }}>
+          <Button variant="primary" label="Sửa" onPress={() => router.push(`/departments?edit=${department.id}`)} />
+        </View>
+      </BottomBar>
     </Screen>
   );
 }

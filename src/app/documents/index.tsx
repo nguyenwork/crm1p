@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { BottomNav } from '../../components/BottomNav';
+import { matchesCriteria, SearchWithFilter, type Criterion, type FilterField } from '../../components/AdvancedFilter';
 import { Icon } from '../../components/Icon';
 import { CalendarDateField, SearchableDropdown } from '../../components/FieldControls';
-import { Badge, Card, Empty, ListHeader, Screen, SearchBox, T, font, BottomSheet, Button, Fab, SkeletonList } from '../../components/ui';
+import { Badge, Card, Empty, ListHeader, Screen, T, font, BottomSheet, Button, Fab, SkeletonList } from '../../components/ui';
 import type { Customer, CustomerDocument, CustomerDocumentStatus, IdentityDocumentType } from '../../data/mock';
 import { getCustomerDocumentStatus } from '../../data/customerDocuments';
 import { useStore } from '../../data/store';
@@ -31,10 +31,13 @@ const businessTypes: IdentityDocumentType[] = ['Giấy phép đăng ký kinh doa
 const documentStatuses: CustomerDocumentStatus[] = ['Hết hạn', 'Thay thế', 'Đang hoạt động'];
 const documentTypes = (customer?: Customer) => customer?.type === 'Doanh nghiệp' ? businessTypes : individualTypes;
 
+type DocFieldId = 'customer' | 'cif' | 'documentType' | 'number' | 'issuingPlace' | 'issueDate' | 'expiryDate' | 'status' | 'permanentAddress' | 'contactAddress';
+
 export default function Documents() {
   const { customerId, documentId } = useLocalSearchParams<{ customerId?: string; documentId?: string }>();
   const { loading, customers, customerDocuments, addCustomerDocument, updateCustomerDocument, deleteCustomerDocument } = useStore();
   const [query, setQuery] = useState('');
+  const [criteria, setCriteria] = useState<Criterion<DocFieldId>[]>([]);
   const [form, setForm] = useState<DocumentForm | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -152,11 +155,25 @@ export default function Documents() {
     closeForm();
   };
 
+  const fields: FilterField<CustomerDocument, DocFieldId>[] = [
+    { id: 'customer', label: 'Khách hàng', kind: 'text', getValue: (d) => customers.find((c) => c.id === d.customerId)?.name ?? '' },
+    { id: 'cif', label: 'CIF', kind: 'text', getValue: (d) => customers.find((c) => c.id === d.customerId)?.cif ?? '' },
+    { id: 'documentType', label: 'Loại giấy tờ', kind: 'select', options: [...individualTypes, ...businessTypes], getValue: (d) => d.documentType },
+    { id: 'number', label: 'Số giấy tờ', kind: 'text', getValue: (d) => d.number },
+    { id: 'issuingPlace', label: 'Nơi cấp', kind: 'text', getValue: (d) => d.issuingPlace },
+    { id: 'issueDate', label: 'Ngày cấp', kind: 'date', getValue: (d) => d.issueDate },
+    { id: 'expiryDate', label: 'Ngày hết hạn', kind: 'date', getValue: (d) => d.expiryDate },
+    { id: 'status', label: 'Trạng thái', kind: 'select', options: documentStatuses, getValue: (d) => getCustomerDocumentStatus(d, customerDocuments) },
+    { id: 'permanentAddress', label: 'Địa chỉ thường trú', kind: 'text', getValue: (d) => d.permanentAddress },
+    { id: 'contactAddress', label: 'Địa chỉ liên hệ', kind: 'text', getValue: (d) => d.contactAddress },
+  ];
+
   const q = query.trim().toLowerCase();
   const list = customerDocuments.filter((document) => {
     if (customerId && document.customerId !== customerId) return false;
     const customer = customers.find((item) => item.id === document.customerId);
-    return `${customer?.name ?? ''} ${customer?.cif ?? ''} ${document.documentType} ${document.number}`.toLowerCase().includes(q);
+    return `${customer?.name ?? ''} ${customer?.cif ?? ''} ${document.documentType} ${document.number}`.toLowerCase().includes(q)
+      && matchesCriteria(document, fields, criteria);
   });
   const statusOf = (document: CustomerDocument) => getCustomerDocumentStatus(document, customerDocuments);
   const editingDocument = editingId ? customerDocuments.find((document) => document.id === editingId) : undefined;
@@ -166,8 +183,8 @@ export default function Documents() {
   return (
     <Screen>
       <ListHeader title="Giấy tờ" subtitle={`${list.length} bản ghi`} addLabel="Thêm giấy tờ" onAdd={openNew} />
-      <View style={{ paddingHorizontal: GUTTER, paddingTop: 14 }}>
-        <SearchBox value={query} onChangeText={setQuery} placeholder="Tìm khách hàng, CIF, số giấy tờ" />
+      <View style={{ paddingHorizontal: GUTTER, paddingTop: 14, gap: 10 }}>
+        <SearchWithFilter query={query} onQueryChange={setQuery} placeholder="Tìm khách hàng, CIF, số giấy tờ" fields={fields} criteria={criteria} onCriteriaChange={setCriteria} />
       </View>
       <FlatList
         data={loading ? [] : list}
@@ -192,7 +209,6 @@ export default function Documents() {
           );
         }}
       />
-      <BottomNav />
       <Fab label="Thêm giấy tờ" onPress={openNew} />
 
       <BottomSheet visible={form !== null} onClose={closeForm} maxHeight="92%" padding={16}>

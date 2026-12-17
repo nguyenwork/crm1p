@@ -1,9 +1,17 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CaseStatus, TaskStatus } from '../theme';
-import { CASES, CASE_EXTRA, CUSTOMERS, CUSTOMER_DOCUMENTS, DEPARTMENTS, ME, TASKS, TASK_EXTRA, USERS, type Activity, type Customer, type CustomerDocument, type CustomerFieldChange, type CustomerHistoryEntry, type Department, type User } from './mock';
+import {
+  CASES, CASE_CALLS, CASE_EMAILS, CASE_EXTRA, CUSTOMERS, CUSTOMER_ACTIVITY, CUSTOMER_DOCUMENTS,
+  DEPARTMENTS, ME, SHARED_SUPPORT_EMAIL, TASKS, TASK_EXTRA, USERS,
+  type Activity, type Case, type CaseCallRecord, type CaseEmailRecord, type Customer, type CustomerDocument,
+  type CustomerFieldChange, type CustomerHistoryEntry, type Department, type Task, type User,
+} from './mock';
 import { getLatestCustomerDocument } from './customerDocuments';
 
 const CUSTOMER_FIELD_LABELS: Partial<Record<keyof Customer, string>> = {
+  name: 'Tên khách hàng',
+  type: 'Loại khách hàng',
+  cif: 'Mã CIF',
   phone: 'Điện thoại',
   email: 'Email',
   birthDate: 'Ngày sinh',
@@ -47,6 +55,8 @@ function useStoreValue() {
   const [customers, setCustomers] = useState(CUSTOMERS);
   const [customerDocuments, setCustomerDocuments] = useState(CUSTOMER_DOCUMENTS);
   const [customerHistory, setCustomerHistory] = useState<Record<string, CustomerHistoryEntry[]>>({});
+  const [caseEmails, setCaseEmails] = useState<CaseEmailRecord[]>(CASE_EMAILS);
+  const [caseCalls, setCaseCalls] = useState<CaseCallRecord[]>(CASE_CALLS);
   const [comments, setComments] = useState<Record<string, Activity[]>>({});
   const [notifRead, setNotifRead] = useState(false);
   // Giả lập thời gian tải để hiện skeleton. Khi nối API thật, thay bằng trạng thái tải của request.
@@ -77,8 +87,11 @@ function useStoreValue() {
     customers,
     customerDocuments,
     customerHistory,
+    caseEmails,
+    caseCalls,
     notifRead,
     markNotifRead: () => setNotifRead(true),
+    deleteCustomer: (id: string) => setCustomers((list) => list.filter((customer) => customer.id !== id)),
     updateCustomer: (id: string, changes: Partial<Customer>, relatedChanges: CustomerFieldChange[] = []) => {
       const current = customers.find((customer) => customer.id === id);
       if (!current) return;
@@ -90,6 +103,11 @@ function useStoreValue() {
         return [{ field, oldValue: oldValue == null ? '' : String(oldValue), newValue: newValue == null ? '' : String(newValue) }];
       });
       setCustomers((list) => list.map((customer) => customer.id === id ? { ...customer, ...changes } : customer));
+      if (changes.name && changes.name !== current.name) {
+        const nextName = changes.name;
+        setCases((list) => list.map((item) => item.customer === current.name ? { ...item, customer: nextName } : item));
+        setTasks((list) => list.map((item) => item.customer === current.name ? { ...item, customer: nextName } : item));
+      }
       const uniqueChanges = [...relatedChanges, ...customerChanges].filter((change, index, list) =>
         list.findIndex((item) => item.field === change.field) === index,
       );
@@ -143,10 +161,49 @@ function useStoreValue() {
     },
     setCaseStatus: (num: string, status: CaseStatus) =>
       setCases((list) => list.map((c) => (c.num === num ? { ...c, status } : c))),
+    updateCase: (num: string, changes: Partial<Case>) =>
+      setCases((list) => list.map((c) => (c.num === num ? { ...c, ...changes } : c))),
+    deleteCase: (num: string) => setCases((list) => list.filter((c) => c.num !== num)),
+    logCaseEmail: (parentCaseNum: string, to: string, caseTitle: string) => {
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const sentAt = `${pad(now.getHours())}:${pad(now.getMinutes())} · ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
+      setCaseEmails((list) => [{
+        id: createId('email'),
+        parentCaseNum,
+        from: SHARED_SUPPORT_EMAIL,
+        to,
+        subject: `Trao đổi về Case ${parentCaseNum}: ${caseTitle}`,
+        sentAt,
+        body: `Email được gửi từ Case ${parentCaseNum} (${caseTitle}) tới địa chỉ ${to} bởi ${ME}.`,
+      }, ...list]);
+    },
+    logCaseCall: (parentCaseNum: string, phone: string, callee: string) => {
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const calledAt = `${pad(now.getHours())}:${pad(now.getMinutes())} · ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
+      setCaseCalls((list) => [{
+        id: createId('call'),
+        parentCaseNum,
+        phone,
+        caller: ME,
+        callee,
+        calledAt,
+        duration: 'Đang gọi',
+        status: 'Đã ghi nhận cuộc gọi',
+      }, ...list]);
+    },
     setTaskStatus: (id: string, status: TaskStatus) =>
       setTasks((list) => list.map((t) => (t.id === id ? { ...t, status } : t))),
+    updateTask: (id: string, changes: Partial<Task>) =>
+      setTasks((list) => list.map((t) => (t.id === id ? { ...t, ...changes } : t))),
+    deleteTask: (id: string) => setTasks((list) => list.filter((t) => t.id !== id)),
     addComment: (key: string, text: string) =>
       setComments((all) => ({ ...all, [key]: [{ name: ME, time: 'Vừa xong', text }, ...(all[key] ?? [])] })),
+    customerComments: (customerId: string, customerName: string) => [
+      ...(comments[`customer:${customerId}`] ?? []),
+      ...(CUSTOMER_ACTIVITY[customerName] ?? []),
+    ],
     caseActivity: (num: string) => [...(comments[`case:${num}`] ?? []), ...(CASE_EXTRA[num]?.activity ?? [])],
     taskActivity: (id: string) => [...(comments[`task:${id}`] ?? []), ...(TASK_EXTRA[id]?.activity ?? [])],
   };

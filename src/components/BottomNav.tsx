@@ -1,10 +1,12 @@
 import { router, usePathname } from 'expo-router';
-import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, R } from '../theme';
 import { Icon, type IconName } from './Icon';
 import { T } from './ui';
+
+export const TOP_NAV_ROUTES = ['/home', '/customers', '/cases', '/tasks', '/users', '/departments', '/documents'] as const;
 
 const items: { href: '/home' | '/customers' | '/cases'; icon: IconName; label: string }[] = [
   { href: '/home', icon: 'home', label: 'Trang chủ' },
@@ -12,97 +14,276 @@ const items: { href: '/home' | '/customers' | '/cases'; icon: IconName; label: s
   { href: '/cases', icon: 'case', label: 'Case' },
 ];
 
+type TabKey = '/home' | '/customers' | '/cases' | 'more';
+type LayoutRect = { x: number; width: number };
+
 export function BottomNav() {
   const path = usePathname();
   const { bottom } = useSafeAreaInsets();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [hoveredKey, setHoveredKey] = useState<TabKey | null>(null);
+  const [rects, setRects] = useState<Partial<Record<TabKey, LayoutRect>>>({});
+
   const current = items.find((item) => path === item.href || path.startsWith(`${item.href}/`));
+  const activeKey: TabKey = current ? current.href : 'more';
+  const cursorKey: TabKey = menuOpen ? 'more' : (hoveredKey ?? activeKey);
+
+  const cursorX = useRef(new Animated.Value(0)).current;
+  const cursorW = useRef(new Animated.Value(0)).current;
+  const cursorOpacity = useRef(new Animated.Value(0)).current;
+  const hasMeasured = useRef(false);
+  const menuAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const target = rects[cursorKey];
+    if (!target) return;
+    if (!hasMeasured.current) {
+      hasMeasured.current = true;
+      cursorX.setValue(target.x);
+      cursorW.setValue(target.width);
+      Animated.timing(cursorOpacity, { toValue: 1, duration: 160, useNativeDriver: false }).start();
+    } else {
+      Animated.parallel([
+        Animated.spring(cursorX, { toValue: target.x, tension: 260, friction: 24, useNativeDriver: false }),
+        Animated.spring(cursorW, { toValue: target.width, tension: 260, friction: 24, useNativeDriver: false }),
+        Animated.timing(cursorOpacity, { toValue: 1, duration: 120, useNativeDriver: false }),
+      ]).start();
+    }
+  }, [cursorKey, rects, cursorX, cursorW, cursorOpacity]);
+
+  useEffect(() => {
+    if (menuOpen) {
+      menuAnim.setValue(0);
+      Animated.spring(menuAnim, { toValue: 1, tension: 240, friction: 22, useNativeDriver: true }).start();
+    }
+  }, [menuOpen, menuAnim]);
+
+  const recordLayout = (key: TabKey, x: number, width: number) => {
+    setRects((prev) => {
+      const existing = prev[key];
+      if (existing && Math.abs(existing.x - x) < 0.5 && Math.abs(existing.width - width) < 0.5) return prev;
+      return { ...prev, [key]: { x, width } };
+    });
+  };
+
   const navigate = (href: '/home' | '/customers' | '/cases' | '/tasks' | '/users' | '/departments' | '/documents') => {
     setMenuOpen(false);
-    router.replace(href);
+    if (path !== href) router.replace(href);
   };
+
+  const barBottom = Math.max(bottom, 12) + 4;
+
   return (
     <>
-      <View style={[s.bar, { bottom: Math.max(bottom, 12) + 4 }]}>
-        {items.map((item) => {
-          const active = current?.href === item.href;
-          return (
-            <Pressable key={item.href} accessibilityRole="button" accessibilityLabel={item.label} onPress={() => router.replace(item.href)}
-              style={[s.item, active && s.active]}>
-              <Icon name={item.icon} size={20} color={active ? C.white : C.sub} />
-              {active && <T size={12} w={600} color={C.white}>{item.label}</T>}
-            </Pressable>
-          );
-        })}
-        <Pressable accessibilityRole="button" accessibilityLabel="Mở danh sách module" onPress={() => setMenuOpen(true)}
-          style={[s.item, !current && s.active]}>
-          <Icon name="menu" size={20} color={!current ? C.white : C.sub} />
-          {!current && <T size={12} w={600} color={C.white}>Khác</T>}
-        </Pressable>
+      <View pointerEvents="box-none" style={[s.barWrapper, { bottom: barBottom }]}>
+        <View
+          style={s.bar}
+          {...(Platform.OS === 'web' ? { onMouseLeave: () => setHoveredKey(null) } : {})}
+        >
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              s.cursor,
+              {
+                opacity: cursorOpacity,
+                left: cursorX,
+                width: cursorW,
+              },
+            ]}
+          />
+          {items.map((item) => {
+            const highlighted = cursorKey === item.href;
+            return (
+              <SlideTab
+                key={item.href}
+                icon={item.icon}
+                label={item.label}
+                active={activeKey === item.href}
+                highlighted={highlighted}
+                onHoverIn={() => setHoveredKey(item.href)}
+                onLayout={(x, width) => recordLayout(item.href, x, width)}
+                onPress={() => {
+                  if (path !== item.href) router.replace(item.href);
+                }}
+              />
+            );
+          })}
+          <SlideTab
+            icon="menu"
+            label="Khác"
+            accessibilityLabel="Mở danh sách module"
+            active={activeKey === 'more'}
+            highlighted={cursorKey === 'more'}
+            onHoverIn={() => setHoveredKey('more')}
+            onLayout={(x, width) => recordLayout('more', x, width)}
+            onPress={() => setMenuOpen(true)}
+          />
+        </View>
       </View>
 
-      <Modal visible={menuOpen} transparent animationType="slide" onRequestClose={() => setMenuOpen(false)}>
+      <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)} statusBarTranslucent navigationBarTranslucent>
         <View style={s.modalRoot}>
           <Pressable accessibilityRole="button" accessibilityLabel="Đóng danh sách module" onPress={() => setMenuOpen(false)} style={s.scrim} />
-          <View style={[s.sheet, { paddingBottom: Math.max(bottom, 16) }]}>
-            <View style={s.sheetHandle} />
+          <Animated.View
+            style={[
+              s.menuCard,
+              {
+                bottom: barBottom + 54 + 10,
+                opacity: menuAnim,
+                transform: [
+                  { translateY: menuAnim.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) },
+                  { scale: menuAnim.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1] }) },
+                ],
+              },
+            ]}
+          >
             <View style={s.sheetHeader}>
-              <T size={18} w={700}>Các module</T>
+              <T size={16} w={700}>Các module</T>
               <Pressable accessibilityRole="button" accessibilityLabel="Đóng" onPress={() => setMenuOpen(false)} style={s.closeButton}>
-                <Icon name="close" size={17} color={C.sub} />
+                <Icon name="close" size={16} color={C.sub} />
               </Pressable>
             </View>
-            <ScrollView contentContainerStyle={{ gap: 18, paddingBottom: 8 }}>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: 4 }}>
               <View style={s.section}>
-                <T size={12} w={700} color={C.muted}>QUẢN TRỊ VIÊN</T>
+                <T size={11.5} w={700} color={C.muted}>QUẢN TRỊ VIÊN</T>
                 <View style={s.moduleCard}>
-                  <Icon name="shield" size={19} color={C.ink} />
+                  <Icon name="shield" size={18} color={C.ink} />
                   <View style={{ flex: 1 }}>
                     <T size={13} w={600}>Quản trị viên</T>
-                    <T size={12} color={C.muted}>Module quản trị sẽ được bổ sung sau</T>
+                    <T size={11.5} color={C.muted}>Module quản trị sẽ được bổ sung sau</T>
                   </View>
                 </View>
               </View>
 
               <View style={s.section}>
-                <T size={12} w={700} color={C.muted}>CÁC MODULE HỆ THỐNG</T>
-                <ModuleRow icon="users" label="Người dùng" onPress={() => navigate('/users')} />
-                <ModuleRow icon="building" label="Bộ phận" onPress={() => navigate('/departments')} />
-                <ModuleRow icon="home" label="Trang chủ" onPress={() => navigate('/home')} />
-                <ModuleRow icon="users" label="Khách hàng" onPress={() => navigate('/customers')} />
-                <ModuleRow icon="case" label="Case" onPress={() => navigate('/cases')} />
-                <ModuleRow icon="task" label="Task" onPress={() => navigate('/tasks')} />
-                <ModuleRow icon="document" label="Giấy tờ" onPress={() => navigate('/documents')} />
+                <T size={11.5} w={700} color={C.muted}>CÁC MODULE HỆ THỐNG</T>
+                <ModuleRow icon="users" label="Người dùng" active={path === '/users'} onPress={() => navigate('/users')} />
+                <ModuleRow icon="building" label="Bộ phận" active={path === '/departments'} onPress={() => navigate('/departments')} />
+                <ModuleRow icon="home" label="Trang chủ" active={path === '/home'} onPress={() => navigate('/home')} />
+                <ModuleRow icon="users" label="Khách hàng" active={path === '/customers'} onPress={() => navigate('/customers')} />
+                <ModuleRow icon="case" label="Case" active={path === '/cases'} onPress={() => navigate('/cases')} />
+                <ModuleRow icon="task" label="Task" active={path === '/tasks'} onPress={() => navigate('/tasks')} />
+                <ModuleRow icon="document" label="Giấy tờ" active={path === '/documents'} onPress={() => navigate('/documents')} />
               </View>
             </ScrollView>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
     </>
   );
 }
 
-function ModuleRow({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+function SlideTab({ icon, label, accessibilityLabel, active, highlighted, onHoverIn, onPress, onLayout }: {
+  icon: IconName;
+  label: string;
+  accessibilityLabel?: string;
+  active: boolean;
+  highlighted: boolean;
+  onHoverIn: () => void;
+  onPress: () => void;
+  onLayout: (x: number, width: number) => void;
+}) {
+  const scale = useRef(new Animated.Value(1)).current;
+  const pressIn = () => Animated.spring(scale, { toValue: 0.94, tension: 300, friction: 18, useNativeDriver: true }).start();
+  const pressOut = () => Animated.spring(scale, { toValue: 1, tension: 260, friction: 16, useNativeDriver: true }).start();
+  const fg = highlighted ? C.white : C.ink;
+
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={s.moduleRow}>
-      <Icon name={icon} size={18} color={C.sub} />
-      <T size={13} w={500} style={{ flex: 1 }}>{label}</T>
-      <Icon name="arrow" size={15} color={C.muted} />
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      onPressIn={pressIn}
+      onPressOut={pressOut}
+      onHoverIn={onHoverIn}
+      onLayout={(e) => onLayout(e.nativeEvent.layout.x, e.nativeEvent.layout.width)}
+      style={s.tab}
+    >
+      <Animated.View style={[s.tabInner, { transform: [{ scale }] }]}>
+        <Icon name={icon} size={16} color={fg} />
+        <T size={11.5} w={highlighted || active ? 700 : 500} color={fg} numberOfLines={1}>
+          {label}
+        </T>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function ModuleRow({ icon, label, active, onPress }: { icon: IconName; label: string; active?: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={[s.moduleRow, active && { backgroundColor: C.mintSoft }]}>
+      <Icon name={icon} size={18} color={active ? C.greenDark : C.sub} />
+      <T size={13} w={active ? 700 : 500} color={active ? C.greenDark : C.ink} style={{ flex: 1 }}>{label}</T>
+      <Icon name="arrow" size={15} color={active ? C.greenDark : C.muted} />
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  bar: { position: 'absolute', left: 12, right: 12, height: 56, padding: 6, borderRadius: R.nav, borderWidth: 1, borderColor: C.lineSoft, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', backgroundColor: C.white, shadowColor: C.ink, shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.1, shadowRadius: 14, elevation: 5, boxShadow: '0 5px 18px rgba(29,36,29,0.10)' },
-  item: { height: 42, minWidth: 42, paddingHorizontal: 8, borderRadius: R.button, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  active: { backgroundColor: C.ink, paddingHorizontal: 12 },
-  modalRoot: { flex: 1, justifyContent: 'flex-end' },
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.32)' },
-  sheet: { maxHeight: '78%', paddingHorizontal: 20, paddingTop: 10, borderTopLeftRadius: R.card, borderTopRightRadius: R.card, backgroundColor: C.white },
-  sheetHandle: { width: 36, height: 4, alignSelf: 'center', marginBottom: 12, borderRadius: 2, backgroundColor: C.line },
-  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  closeButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: R.button, backgroundColor: C.soft },
-  section: { gap: 7 },
-  moduleCard: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, borderWidth: 1, borderColor: C.line, borderRadius: R.card },
-  moduleRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, borderRadius: R.control },
+  barWrapper: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  bar: {
+    position: 'relative',
+    maxWidth: '94%',
+    padding: 4,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: C.ink,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: C.white,
+    shadowColor: C.ink,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
+    elevation: 6,
+    boxShadow: '0 8px 24px rgba(29,36,29,0.14)',
+  },
+  cursor: {
+    position: 'absolute',
+    top: 4,
+    bottom: 4,
+    zIndex: 0,
+    borderRadius: 999,
+    backgroundColor: C.ink,
+  },
+  tab: {
+    zIndex: 10,
+    height: 40,
+    paddingHorizontal: 11,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  modalRoot: { flex: 1 },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.28)' },
+  menuCard: {
+    position: 'absolute',
+    right: 14,
+    width: 300,
+    maxWidth: '90%',
+    maxHeight: '72%',
+    padding: 16,
+    borderWidth: 1,
+    borderColor: C.lineSoft,
+    borderRadius: R.card,
+    backgroundColor: C.white,
+    boxShadow: '0 12px 32px rgba(29,36,29,0.18)',
+  },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  closeButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: R.button, backgroundColor: C.soft },
+  section: { gap: 6 },
+  moduleCard: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: C.lineSoft, borderRadius: R.control, backgroundColor: C.soft },
+  moduleRow: { minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, borderRadius: R.control },
 });

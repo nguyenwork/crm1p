@@ -1,8 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { BottomNav } from '../../components/BottomNav';
-import { Avatar, Card, Empty, initials, ListHeader, Screen, SearchBox, T, font, BottomSheet, Button, Fab, SkeletonList } from '../../components/ui';
+import { matchesCriteria, SearchWithFilter, type Criterion, type FilterField } from '../../components/AdvancedFilter';
+import { Avatar, Card, Empty, initials, ListHeader, Screen, T, font, BottomSheet, Button, Fab, SkeletonList } from '../../components/ui';
 import { useStore } from '../../data/store';
 import type { User } from '../../data/mock';
 import { avatarTones, C } from '../../theme';
@@ -11,11 +11,14 @@ import { GUTTER } from '../../layout';
 type UserForm = Omit<User, 'id'>;
 const emptyForm: UserForm = { name: '', email: '', phone: '', departmentId: '' };
 
+type UserFieldId = 'name' | 'email' | 'phone' | 'department';
+
 export default function Users() {
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const { loading, users, departments, addUser, updateUser, deleteUser } = useStore();
   const fromDetail = useRef(false);
   const [query, setQuery] = useState('');
+  const [criteria, setCriteria] = useState<Criterion<UserFieldId>[]>([]);
   const [form, setForm] = useState<UserForm | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -71,17 +74,25 @@ export default function Users() {
     closeForm();
   };
 
+  const fields: FilterField<User, UserFieldId>[] = [
+    { id: 'name', label: 'Họ và tên', kind: 'text', getValue: (u) => u.name },
+    { id: 'email', label: 'Email', kind: 'text', getValue: (u) => u.email },
+    { id: 'phone', label: 'Số điện thoại', kind: 'text', getValue: (u) => u.phone },
+    { id: 'department', label: 'Bộ phận', kind: 'select', options: departments.map((d) => d.name), getValue: (u) => departments.find((d) => d.id === u.departmentId)?.name ?? '' },
+  ];
+
   const q = query.trim().toLowerCase();
   const list = users.filter((user) => {
     const departmentName = departments.find((department) => department.id === user.departmentId)?.name ?? '';
-    return `${user.name} ${user.email} ${user.phone} ${departmentName}`.toLowerCase().includes(q);
+    return `${user.name} ${user.email} ${user.phone} ${departmentName}`.toLowerCase().includes(q)
+      && matchesCriteria(user, fields, criteria);
   });
 
   return (
     <Screen>
       <ListHeader title="Người dùng" subtitle={`${list.length} người dùng`} addLabel="Thêm người dùng" onAdd={openNew} />
-      <View style={{ paddingHorizontal: GUTTER, paddingTop: 14 }}>
-        <SearchBox value={query} onChangeText={setQuery} placeholder="Tìm tên, email, bộ phận" />
+      <View style={{ paddingHorizontal: GUTTER, paddingTop: 14, gap: 10 }}>
+        <SearchWithFilter query={query} onQueryChange={setQuery} placeholder="Tìm tên, email, bộ phận" fields={fields} criteria={criteria} onCriteriaChange={setCriteria} />
       </View>
       <FlatList
         data={loading ? [] : list}
@@ -102,7 +113,6 @@ export default function Users() {
           </Card>
         )}
       />
-      <BottomNav />
       <Fab label="Thêm người dùng" onPress={openNew} />
 
       <BottomSheet visible={form !== null} onClose={closeForm} maxHeight="90%" padding={20}>

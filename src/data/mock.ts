@@ -6,8 +6,56 @@ export const ME = 'Trần Hải Nguyên';
 
 export type Department = { id: string; name: string; description: string };
 export type User = { id: string; name: string; email: string; phone: string; departmentId: string };
-export type Case = { num: string; title: string; customer: string; status: CaseStatus; created: string; by: string; departmentId: string };
-export type Task = { id: string; title: string; status: TaskStatus; prio: keyof typeof priority; due: string; caseNum: string; customer: string; by: string };
+export type Case = {
+  num: string;
+  title: string;
+  customer: string;
+  status: CaseStatus;
+  created: string;
+  by: string;
+  departmentId: string;
+  assignee?: string;
+  source?: string;
+  kind?: string;
+  priority?: keyof typeof priority;
+  product?: string;
+  contactReason?: string;
+  resolution?: string;
+  notes?: string;
+  attachmentName?: string | null;
+};
+export type Task = {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  prio: keyof typeof priority;
+  due: string;
+  caseNum: string;
+  customer: string;
+  by: string;
+  assignee?: string;
+  createdAt?: string;
+  description?: string;
+};
+export type CaseEmailRecord = {
+  id: string;
+  parentCaseNum: string;
+  from: string;
+  to: string;
+  subject: string;
+  sentAt: string;
+  body: string;
+};
+export type CaseCallRecord = {
+  id: string;
+  parentCaseNum: string;
+  phone: string;
+  caller: string;
+  callee: string;
+  calledAt: string;
+  duration: string;
+  status: string;
+};
 export type Customer = {
   id: string;
   name: string;
@@ -95,7 +143,35 @@ const caseRows: [string, string, string, CaseStatus, string, string, string][] =
 ['12288', 'Cập nhật địa chỉ liên hệ', 'Công ty An Phát', 'Closed', '15:15 · 01/12/2026', 'Admin', 'operations'],
 ['12280', 'Yêu cầu hủy dịch vụ gia hạn', 'Khách hàng 8', 'Cancelled', '11:00 · 01/12/2026', 'Lê Văn Hùng', 'customer-service']
 ];
-export const CASES: Case[] = caseRows.map(([num, title, customer, status, created, by, departmentId]) => ({ num, title, customer, status, created, by, departmentId }));
+export const SHARED_SUPPORT_EMAIL = 'cskh@congty.example';
+export const CASE_SOURCES = ['Email', 'Hotline', 'Chat', 'Trực tiếp', 'Cổng khách hàng'] as const;
+export const CASE_KINDS = ['Yêu cầu', 'Khiếu nại', 'Hỗ trợ kỹ thuật', 'Tư vấn'] as const;
+export const CASE_PRODUCTS = ['Tài khoản thanh toán', 'Tiết kiệm', 'Thẻ tín dụng', 'Hợp đồng dịch vụ', 'Cổng khách hàng'] as const;
+
+export const CASES: Case[] = caseRows.map(([num, title, customer, status, created, by, departmentId], i) => {
+  const extra = num === '12345'
+    ? {
+        source: 'Email',
+        kind: 'Yêu cầu',
+        priority: 'High' as const,
+        product: 'Tài khoản thanh toán',
+        contactReason: 'Khách hàng đề nghị thay đổi tài khoản ngân hàng nhận gốc và lãi từ tài khoản cũ sang tài khoản mới.',
+        resolution: 'Đã tiếp nhận giấy đề nghị có chữ ký, đang đối chiếu thông tin chủ tài khoản để cập nhật trên hệ thống.',
+        notes: 'Cần xác nhận lại bản scan CCCD với khách hàng trước khi đóng case.',
+        attachmentName: 'giay-de-nghi-doi-tk.pdf',
+      }
+    : {
+        source: CASE_SOURCES[i % CASE_SOURCES.length],
+        kind: CASE_KINDS[i % CASE_KINDS.length],
+        priority: (['High', 'Normal', 'Low'] as const)[i % 3],
+        product: CASE_PRODUCTS[i % CASE_PRODUCTS.length],
+        contactReason: title,
+        resolution: status === 'Closed' ? 'Đã xử lý xong và thông báo kết quả cho khách hàng.' : '',
+        notes: '',
+        attachmentName: null,
+      };
+  return { num, title, customer, status, created, by, departmentId, assignee: ME, ...extra };
+});
 
 const taskRows: [string, TaskStatus, keyof typeof priority, string, string, string, string][] = [
 ['Gọi lại xác nhận hợp đồng', 'Not Started', 'High', '17:00 · 10/12/2026', 'Case 12338', 'Nhà Phố Xanh', 'Lê Văn Hùng'],
@@ -117,7 +193,19 @@ const taskRows: [string, TaskStatus, keyof typeof priority, string, string, stri
   ['Gọi xác nhận với khách hàng', 'Not Started', 'Normal', '15:00 · 10/12/2026', 'Case 12345', 'Khách hàng 1', 'Lê Văn Hùng'],
 ];
 export const TASKS: Task[] = taskRows.map(([title, status, prio, due, caseRef, customer, by], i) => ({
-  id: String(i + 1), title, status, prio, due, caseNum: caseRef.replace('Case ', ''), customer, by,
+  id: String(i + 1),
+  title,
+  status,
+  prio,
+  due,
+  caseNum: caseRef.replace('Case ', ''),
+  customer,
+  by,
+  assignee: ME,
+  createdAt: i === 0 ? '16:45 · 08/12/2026' : due,
+  description: i === 0
+    ? 'Gọi lại cho khách hàng để xác nhận nội dung hợp đồng điều chỉnh và thống nhất thời gian ký. Ghi lại kết quả cuộc gọi vào case liên quan.'
+    : '',
 }));
 
 export const CUSTOMERS: Customer[] = [
@@ -177,6 +265,49 @@ export const TASK_EXTRA: Record<string, { description: string; createdAt: string
     ],
   },
 };
+
+export const CASE_EMAILS: CaseEmailRecord[] = [
+  {
+    id: 'email-1',
+    parentCaseNum: '12345',
+    from: 'kh1@example.com',
+    to: SHARED_SUPPORT_EMAIL,
+    subject: 'V/v thay đổi tài khoản nhận gốc/lãi - Case 12345',
+    sentAt: '08:15 · 07/12/2026',
+    body: 'Kính gửi bộ phận CSKH 1P, tôi muốn đề nghị thay đổi tài khoản ngân hàng nhận gốc và lãi từ tài khoản cũ sang tài khoản mới tại ngân hàng ACB. Đính kèm giấy đề nghị có chữ ký xác nhận của tôi để bộ phận hỗ trợ kiểm tra và cập nhật sớm.',
+  },
+  {
+    id: 'email-2',
+    parentCaseNum: '12345',
+    from: SHARED_SUPPORT_EMAIL,
+    to: 'kh1@example.com',
+    subject: 'Re: V/v thay đổi tài khoản nhận gốc/lãi - Case 12345',
+    sentAt: '10:50 · 07/12/2026',
+    body: 'Chào Quý khách, 1P CRM đã tiếp nhận yêu cầu thay đổi tài khoản nhận gốc/lãi theo Case 12345. Hiện tại hồ sơ đang được bộ phận Vận hành kiểm tra đối chiếu, vui lòng bổ sung thêm ảnh chụp CCCD còn hiệu lực để hoàn tất xác minh.',
+  },
+  {
+    id: 'email-3',
+    parentCaseNum: '12351',
+    from: 'cskh@anphat.vn',
+    to: SHARED_SUPPORT_EMAIL,
+    subject: 'Không nhận được email xác nhận giao dịch',
+    sentAt: '09:02 · 09/12/2026',
+    body: 'Chào bộ phận hỗ trợ, Công ty An Phát chưa nhận được email xác nhận từ hệ thống sau khi thực hiện giao dịch sáng nay. Nhờ đội ngũ kiểm tra lại log gửi thư giúp chúng tôi.',
+  },
+];
+
+export const CASE_CALLS: CaseCallRecord[] = [
+  {
+    id: 'call-1',
+    parentCaseNum: '12345',
+    phone: '0901 234 567',
+    caller: 'Lê Minh Anh',
+    callee: 'Khách hàng 1',
+    calledAt: '14:20 · 08/12/2026',
+    duration: '03:45',
+    status: 'Đã kết nối',
+  },
+];
 
 export const NOTIFICATIONS = [
   { tag: 'Case', tone: 'green' as const, text: 'Case 12345 đã được giao cho bạn bởi System', time: '5 phút trước' },

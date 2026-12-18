@@ -1,60 +1,41 @@
-import { canCreate } from '../../apps/permissions';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, View } from 'react-native';
-import { matchesCriteria, SearchWithFilter, type Criterion, type FilterField } from '../../components/AdvancedFilter';
+import { type FilterField } from '../../components/AdvancedFilter';
 import { DepartmentFormSheet } from '../../components/forms';
-import { Card, Empty, ListHeader, Screen, T, Fab, SkeletonList } from '../../components/ui';
+import { ListView, type SortOption } from '../../components/listview';
+import { CatalogRow } from '../../components/rows';
+import { type Department } from '../../data/mock';
 import { useStore } from '../../data/store';
-import type { Department } from '../../data/mock';
-import { C } from '../../theme';
-import { GUTTER } from '../../layout';
-
-type DepartmentFieldId = 'name' | 'description';
 
 export default function Departments() {
   const { loading, departments, users, cases } = useStore();
-  const [query, setQuery] = useState('');
-  const [criteria, setCriteria] = useState<Criterion<DepartmentFieldId>[]>([]);
   const [adding, setAdding] = useState(false);
 
-  const fields: FilterField<Department, DepartmentFieldId>[] = [
+  const fields: FilterField<Department, string>[] = [
     { id: 'name', label: 'Tên bộ phận', kind: 'text', getValue: (d) => d.name },
     { id: 'description', label: 'Mô tả', kind: 'text', getValue: (d) => d.description },
   ];
 
-  const q = query.trim().toLowerCase();
-  const list = departments.filter((department) =>
-    `${department.name} ${department.description}`.toLowerCase().includes(q)
-    && matchesCriteria(department, fields, criteria),
-  );
-  return (
-    <Screen>
-      <ListHeader title="Bộ phận" subtitle={`${list.length} bộ phận`} addLabel="Thêm bộ phận" onAdd={() => setAdding(true)} />
-      <View style={{ paddingHorizontal: GUTTER, paddingTop: 14, gap: 10 }}>
-        <SearchWithFilter query={query} onQueryChange={setQuery} placeholder="Tìm tên hoặc mô tả bộ phận" fields={fields} criteria={criteria} onCriteriaChange={setCriteria} />
-      </View>
-      <FlatList
-        data={loading ? [] : list}
-        keyExtractor={(department) => department.id}
-        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 14, paddingBottom: 130, gap: 10 }}
-        ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Không tìm thấy bộ phận nào." />}
-        renderItem={({ item: department }) => {
-          const memberCount = users.filter((user) => user.departmentIds.includes(department.id)).length;
-          const caseCount = cases.filter((item) => item.departmentId === department.id).length;
-          return (
-            <Card onPress={() => router.push(`/departments/${department.id}`)} style={{ gap: 6 }}>
-              <T w={600}>{department.name}</T>
-              <T size={12.5} color={C.muted} style={{ lineHeight: 18 }}>{department.description || 'Chưa có mô tả.'}</T>
-              <T size={12} color={C.sub}>{memberCount} người dùng · {caseCount} case</T>
-            </Card>
-          );
-        }}
-      />
-      {canCreate('departments') && <Fab label="Thêm bộ phận" onPress={() => setAdding(true)} />}
+  const sorts: SortOption<Department>[] = [
+    { key: 'name', label: 'Tên A–Z', compare: (a, b) => a.name.localeCompare(b.name, 'vi') },
+  ];
 
-      <DepartmentFormSheet visible={adding} onClose={() => setAdding(false)} />
-    </Screen>
+  return (
+    <ListView
+      app="departments"
+      items={departments}
+      loading={loading}
+      keyOf={(d) => d.id}
+      searchText={(d) => `${d.name} ${d.description}`}
+      fields={fields}
+      sorts={sorts}
+      renderRow={(d) => (
+        <CatalogRow name={d.name} description={d.description}
+          meta={`${users.filter((u) => u.departmentIds.includes(d.id)).length} người dùng · ${cases.filter((c) => c.departmentId === d.id).length} case`}
+          onPress={() => router.push(`/departments/${d.id}`)} />
+      )}
+      onAdd={() => setAdding(true)}
+      sheet={<DepartmentFormSheet visible={adding} onClose={() => setAdding(false)} />}
+    />
   );
 }
-

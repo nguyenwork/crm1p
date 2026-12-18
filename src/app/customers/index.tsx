@@ -1,29 +1,23 @@
-import { canCreate } from '../../apps/permissions';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, View } from 'react-native';
-import { matchesCriteria, SearchWithFilter, type Criterion, type FilterField } from '../../components/AdvancedFilter';
-import { Avatar, Badge, Card, Empty, initials, ListHeader, Screen, SkeletonList, T, Fab } from '../../components/ui';
+import { type FilterField } from '../../components/AdvancedFilter';
+import { CustomerFormSheet } from '../../components/forms';
+import { ListView, type SortOption } from '../../components/listview';
+import { ProfileRow } from '../../components/rows';
 import { getLatestCustomerDocument } from '../../data/customerDocuments';
 import { CUSTOMER_EXTRA, type Customer } from '../../data/mock';
 import { useStore } from '../../data/store';
-import { CustomerFormSheet } from '../../components/forms';
-import { GUTTER } from '../../layout';
-import { avatarTones, C, tones } from '../../theme';
+import { C, tones } from '../../theme';
 
-type FieldId =
-  | 'name' | 'type' | 'phone' | 'email' | 'birthDate' | 'createdAt' | 'cif' | 'region'
-  | 'documentType' | 'documentNumber' | 'issuingPlace' | 'issueDate' | 'expiryDate'
-  | 'permanentAddress' | 'contactAddress' | 'contact' | 'owner';
+const OPEN = 'Có case mở';
+const NONE = 'Không có case mở';
 
 export default function Customers() {
   const { loading, customers, cases, customerDocuments } = useStore();
   const [adding, setAdding] = useState(false);
-  const [query, setQuery] = useState('');
-  const [criteria, setCriteria] = useState<Criterion<FieldId>[]>([]);
-  const q = query.trim().toLowerCase();
+  const openCount = (c: Customer) => cases.filter((i) => i.customer === c.name && i.status !== 'Closed' && i.status !== 'Cancelled').length;
 
-  const fields: FilterField<Customer, FieldId>[] = [
+  const fields: FilterField<Customer, string>[] = [
     { id: 'name', label: 'Tên khách hàng', kind: 'text', getValue: (customer) => customer.name },
     { id: 'type', label: 'Loại khách hàng', kind: 'select', options: ['Doanh nghiệp', 'Cá nhân'], getValue: (customer) => customer.type },
     { id: 'cif', label: 'CIF', kind: 'text', getValue: (customer) => customer.cif },
@@ -43,46 +37,31 @@ export default function Customers() {
     { id: 'owner', label: 'Phụ trách', kind: 'text', getValue: (customer) => CUSTOMER_EXTRA[customer.name]?.owner ?? null },
   ];
 
-  const list = customers.filter((customer) =>
-    `${customer.name} ${customer.phone} ${customer.email}`.toLowerCase().includes(q)
-    && matchesCriteria(customer, fields, criteria),
-  );
+  const sorts: SortOption<Customer>[] = [
+    { key: 'name', label: 'Tên A–Z', compare: (a, b) => a.name.localeCompare(b.name, 'vi') },
+    { key: 'open', label: 'Nhiều case mở', compare: (a, b) => openCount(b) - openCount(a) },
+  ];
 
   return (
-    <Screen>
-      <ListHeader title="Khách hàng" subtitle={`${list.length} khách hàng`} addLabel="Thêm khách hàng" />
-      <View style={{ paddingHorizontal: GUTTER, paddingTop: 14, gap: 10 }}>
-        <SearchWithFilter
-          query={query}
-          onQueryChange={setQuery}
-          placeholder="Tìm tên, số điện thoại, email"
-          fields={fields}
-          criteria={criteria}
-          onCriteriaChange={setCriteria}
-        />
-      </View>
-
-      <FlatList
-        data={loading ? [] : list}
-        keyExtractor={(customer) => customer.id}
-        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 14, paddingBottom: 130, gap: 10 }}
-        ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Không có khách hàng nào phù hợp." />}
-        renderItem={({ item: customer, index }) => {
-          const open = cases.filter((item) => item.customer === customer.name && item.status !== 'Closed' && item.status !== 'Cancelled').length;
-          return (
-            <Card onPress={() => router.push(`/customers/${customer.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
-              <Avatar text={initials(customer.name)} tone={avatarTones[index % avatarTones.length]} size={44} />
-              <View style={{ flex: 1 }}>
-                <T w={600} numberOfLines={1}>{customer.name}</T>
-                <T size={12.5} color={C.muted}>{customer.phone}</T>
-              </View>
-              <Badge label={open ? `${open} case đang mở` : 'Không có case mở'} tone={open ? tones.orange : { bg: C.soft, fg: C.muted }} />
-            </Card>
-          );
-        }}
-      />
-      {canCreate('customers') && <Fab label="Thêm khách hàng" onPress={() => setAdding(true)} />}
-      <CustomerFormSheet visible={adding} onClose={() => setAdding(false)} />
-    </Screen>
+    <ListView
+      app="customers"
+      items={customers}
+      loading={loading}
+      keyOf={(c) => c.id}
+      searchText={(c) => `${c.name} ${c.phone} ${c.email}`}
+      fields={fields}
+      quick={{ options: [{ key: OPEN }, { key: NONE }], keyOf: (c) => (openCount(c) ? OPEN : NONE) }}
+      sorts={sorts}
+      renderRow={(c, index) => {
+        const open = openCount(c);
+        return (
+          <ProfileRow name={c.name} index={index} subline={c.phone}
+            badge={{ label: open ? `${open} case đang mở` : NONE, tone: open ? tones.orange : { bg: C.soft, fg: C.muted } }}
+            onPress={() => router.push(`/customers/${c.id}`)} />
+        );
+      }}
+      onAdd={() => setAdding(true)}
+      sheet={<CustomerFormSheet visible={adding} onClose={() => setAdding(false)} />}
+    />
   );
 }

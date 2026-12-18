@@ -1,15 +1,13 @@
-import { canCreate } from '../../apps/permissions';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, View } from 'react-native';
-import { matchesCriteria, SearchWithFilter, type Criterion, type FilterField } from '../../components/AdvancedFilter';
+import { type FilterField } from '../../components/AdvancedFilter';
 import { DocumentFormSheet } from '../../components/forms';
-import { Badge, Card, Empty, ListHeader, Screen, T, Fab, SkeletonList } from '../../components/ui';
+import { ListView, type SortOption } from '../../components/listview';
+import { RecordRow } from '../../components/rows';
 import type { CustomerDocument, CustomerDocumentStatus, IdentityDocumentType } from '../../data/mock';
 import { getCustomerDocumentStatus } from '../../data/customerDocuments';
 import { useStore } from '../../data/store';
-import { C, tones } from '../../theme';
-import { GUTTER } from '../../layout';
+import { tones } from '../../theme';
 
 const individualTypes: IdentityDocumentType[] = ['Hộ chiếu', 'Chứng minh thư', 'Căn cước công dân'];
 const businessTypes: IdentityDocumentType[] = ['Giấy phép đăng ký kinh doanh'];
@@ -19,11 +17,12 @@ type DocFieldId = 'customer' | 'cif' | 'documentType' | 'number' | 'issuingPlace
 export default function Documents() {
   const { customerId } = useLocalSearchParams<{ customerId?: string }>();
   const { loading, customers, customerDocuments } = useStore();
-  const [query, setQuery] = useState('');
-  const [criteria, setCriteria] = useState<Criterion<DocFieldId>[]>([]);
   const [adding, setAdding] = useState(false);
+  const statusOf = (d: CustomerDocument) => getCustomerDocumentStatus(d, customerDocuments);
+  const ownerOf = (d: CustomerDocument) => customers.find((c) => c.id === d.customerId)?.name ?? 'Không rõ khách hàng';
+  const items = customerId ? customerDocuments.filter((d) => d.customerId === customerId) : customerDocuments;
 
-  const fields: FilterField<CustomerDocument, DocFieldId>[] = [
+  const fields: FilterField<CustomerDocument, string>[] = [
     { id: 'customer', label: 'Khách hàng', kind: 'text', getValue: (d) => customers.find((c) => c.id === d.customerId)?.name ?? '' },
         { id: 'documentType', label: 'Loại giấy tờ', kind: 'select', options: [...individualTypes, ...businessTypes], getValue: (d) => d.documentType },
     { id: 'number', label: 'Số giấy tờ', kind: 'text', getValue: (d) => d.number },
@@ -35,47 +34,33 @@ export default function Documents() {
     { id: 'contactAddress', label: 'Địa chỉ liên hệ', kind: 'text', getValue: (d) => d.contactAddress },
   ];
 
-  const q = query.trim().toLowerCase();
-  const list = customerDocuments.filter((document) => {
-    if (customerId && document.customerId !== customerId) return false;
-    const customer = customers.find((item) => item.id === document.customerId);
-    return `${customer?.name ?? ''} ${document.documentType} ${document.number}`.toLowerCase().includes(q)
-      && matchesCriteria(document, fields, criteria);
-  });
-  const statusOf = (document: CustomerDocument) => getCustomerDocumentStatus(document, customerDocuments);
+  const sorts: SortOption<CustomerDocument>[] = [
+    { key: 'owner', label: 'Khách hàng A–Z', compare: (a, b) => ownerOf(a).localeCompare(ownerOf(b), 'vi') },
+    { key: 'type', label: 'Loại giấy tờ', compare: (a, b) => a.documentType.localeCompare(b.documentType, 'vi') },
+  ];
 
   return (
-    <Screen>
-      <ListHeader title="Giấy tờ" subtitle={`${list.length} bản ghi`} addLabel="Thêm giấy tờ" onAdd={() => setAdding(true)} />
-      <View style={{ paddingHorizontal: GUTTER, paddingTop: 14, gap: 10 }}>
-        <SearchWithFilter query={query} onQueryChange={setQuery} placeholder="Tìm khách hàng, số giấy tờ" fields={fields} criteria={criteria} onCriteriaChange={setCriteria} />
-      </View>
-      <FlatList
-        data={loading ? [] : list}
-        keyExtractor={(document) => document.id}
-        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 14, paddingBottom: 130, gap: 10 }}
-        ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Chưa có giấy tờ phù hợp." />}
-        renderItem={({ item: document }) => {
-          const customer = customers.find((item) => item.id === document.customerId);
-          const status = statusOf(document);
-          const tone = status === 'Đang hoạt động' ? tones.green : status === 'Hết hạn' ? tones.red : tones.gray;
-          return (
-            <Card onPress={() => router.push(`/documents/${document.id}`)} style={{ gap: 5 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <T w={600} style={{ flex: 1 }} numberOfLines={1}>{document.documentType}</T>
-                <Badge label={status} tone={tone} />
-              </View>
-              <T size={12.5} color={C.sub}>{customer?.name ?? 'Không rõ khách hàng'}</T>
-              <T size={12.5} color={C.muted}>Số giấy tờ: {document.number}</T>
-              <T size={12} color={C.muted}>Ngày cấp: {document.issueDate}{document.expiryDate ? ` · Hết hạn: ${document.expiryDate}` : ' · Không thời hạn'}</T>
-              <T size={12} color={C.muted}>{document.attachmentName ? `Tệp: ${document.attachmentName}` : 'Chưa có ảnh đính kèm'}</T>
-            </Card>
-          );
-        }}
-      />
-      {canCreate('documents') && <Fab label="Thêm giấy tờ" onPress={() => setAdding(true)} />}
-
-      <DocumentFormSheet visible={adding} defaultCustomerId={customerId} onClose={() => setAdding(false)} />
-    </Screen>
+    <ListView
+      app="documents"
+      items={items}
+      loading={loading}
+      keyOf={(d) => d.id}
+      searchText={(d) => `${ownerOf(d)} ${d.documentType} ${d.number}`}
+      fields={fields}
+      quick={{ options: documentStatuses.map((key) => ({ key })), keyOf: statusOf }}
+      sorts={sorts}
+      renderRow={(d) => {
+        const status = statusOf(d);
+        const tone = status === 'Đang hoạt động' ? tones.green : status === 'Hết hạn' ? tones.red : tones.gray;
+        return (
+          <RecordRow type={d.documentType} badge={{ label: status, tone }} owner={ownerOf(d)} number={d.number}
+            dates={`Ngày cấp: ${d.issueDate}${d.expiryDate ? ` · Hết hạn: ${d.expiryDate}` : ' · Không thời hạn'}`}
+            note={d.attachmentName ? `Tệp: ${d.attachmentName}` : 'Chưa có ảnh đính kèm'}
+            onPress={() => router.push(`/documents/${d.id}`)} />
+        );
+      }}
+      onAdd={() => setAdding(true)}
+      sheet={<DocumentFormSheet visible={adding} defaultCustomerId={customerId} onClose={() => setAdding(false)} />}
+    />
   );
 }

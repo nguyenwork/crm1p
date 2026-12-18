@@ -1,6 +1,18 @@
 // Loại app và khai báo app. Xem docs/APP_TYPES.md.
 export type AppType = 'profile' | 'workItem' | 'record' | 'catalog' | 'setting';
 
+/** Khai báo khung danh sách của app (xem docs/APP_TYPES.md, mục Khung danh sách). */
+export type ListDef = {
+  /** Đơn vị đếm ở dòng phụ đề: "12 case". */
+  unit: string;
+  searchPlaceholder: string;
+  emptyText: string;
+  /** Nhãn truy cập của nút + (nút chỉ có icon). */
+  addLabel: string;
+  /** Tên bộ lọc nhanh (chip) nếu app có, ví dụ "Trạng thái". */
+  quickLabel?: string;
+};
+
 export type AppDef = {
   id: string;
   /** Loại app quyết định khung mặc định của màn danh sách/chi tiết. */
@@ -20,4 +32,5 @@ export type AppDef = {
   relations?: string[];
   /** Hiện nút + ở danh sách. Sau này thay bằng kiểm tra quyền. */
   create: boolean;
+  list: ListDef;
 };

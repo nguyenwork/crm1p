@@ -86,11 +86,31 @@ export const customerApp = {
 ```
 Ngoại lệ chỉ cần ghi đè một phần (ví dụ thêm khung riêng) trong `src/app/<app>/custom.tsx` và ghi vào `docs/EXCEPTIONS.md`.
 
+## Khung danh sách (`ListView`)
+Tham khảo EspoCRM (List view: Primary filter, search, Field filter) và ERPNext (List View: filter, sort, đếm kết quả, đổi chế độ xem). Thứ tự cố định cho mọi app:
+1. Header (tên app + tổng số).
+2. Ô tìm kiếm + nút bộ lọc nâng cao (lọc theo trường, khai báo bằng `fields`).
+3. Hàng chip lọc nhanh một lựa chọn, có số đếm (Primary filter), ví dụ trạng thái. Bấm lại chip để bỏ chọn.
+4. Dòng "N kết quả" + lọc ngày (chỉ Phiếu việc) + sắp xếp.
+5. Các dòng theo loại app. 6. Nút + (qua `canCreate`).
+
+Khai báo: phần tĩnh (đơn vị đếm, placeholder tìm kiếm, text rỗng, nhãn nút +) nằm ở `list` trong `registry.ts`; phần cần dữ liệu (`fields`, `quick`, `date`, `sorts`, `renderRow`) truyền vào `ListView` ở `src/app/<app>/index.tsx`. Số đếm trên chip tính sau tìm kiếm, bộ lọc nâng cao và lọc ngày.
+
+| Loại | Dòng | Chip lọc nhanh | Lọc ngày |
+|---|---|---|---|
+| Hồ sơ | Avatar + tên + dòng phụ (SĐT/email) + badge | Khách hàng: có/không case mở; Người dùng: hoạt động/ngừng | Không |
+| Phiếu việc | Tiêu đề + mã/ưu tiên + badge + khách hàng + ngày/người tạo | Trạng thái | Có (Case: ngày tạo; Task: hạn, có "Quá hạn") |
+| Chứng từ | Loại + badge hiệu lực + chủ sở hữu + số + ngày | Hiệu lực | Không |
+| Danh mục | Tên + mô tả + số liệu liên quan | Không | Không |
+
+Hướng phát triển (chưa làm): lưu bộ lọc thành preset theo người dùng; chế độ Kanban theo trạng thái cho Phiếu việc; chọn nhiều để thao tác hàng loạt.
+
 ## Đã triển khai trong code
 - `src/apps/types.ts`: kiểu `AppType`, `AppDef`.
 - `src/apps/registry.ts`: khai báo từng app (loại, route, trường tiêu đề, có contact/bình luận không, quan hệ, có nút + không).
 - `src/apps/permissions.ts`: `canCreate / canEdit / canDelete`, chỗ duy nhất để gắn phân quyền sau này (hiện đọc từ khai báo).
 - `src/components/layouts.tsx`: `ProfileDetail`, `WorkItemDetail`, `RecordDetail`, `CatalogDetail`. Thứ tự khung cố định ở đây; app chỉ đưa nội dung vào.
+- `src/components/listview.tsx`: `ListView`, khung danh sách chung (xem mục Khung danh sách). `src/components/rows.tsx`: `ProfileRow`, `WorkItemRow`, `RecordRow`, `CatalogRow`.
 - Đã dùng: Khách hàng, Người dùng (Hồ sơ); Case, Task (Phiếu việc); Giấy tờ (Chứng từ); Bộ phận (Danh mục). Loại Cài đặt chưa có app nào nên chưa có khung.
 
 ### Thêm app mới
@@ -102,5 +122,6 @@ Ngoại lệ chỉ cần ghi đè một phần (ví dụ thêm khung riêng) tro
 1. (Xong) Chốt tên loại và thứ tự khung.
 2. (Xong) Tách 4 khung chung và chuyển các app hiện có sang dùng.
 3. (Xong một phần) File khai báo app; Fab đã đọc `canCreate`. Còn lại: Sửa/Xóa đọc `canEdit/canDelete`.
-4. Danh sách: tách khung dùng chung theo loại (hiện mỗi danh sách còn tự dựng).
-5. Khi thêm app mới: chọn loại, thêm khai báo, chỉ viết phần riêng.
+4. (Xong) Danh sách: `ListView` dùng chung + dòng theo loại + khai báo `list` trong registry.
+5. (Hoãn) Bộ lọc đã lưu theo người dùng, chế độ Kanban cho Phiếu việc, chọn nhiều để thao tác hàng loạt (xem Khung danh sách).
+6. Khi thêm app mới: chọn loại, thêm khai báo, chỉ viết phần riêng.

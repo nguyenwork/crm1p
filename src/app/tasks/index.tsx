@@ -1,3 +1,4 @@
+import { canCreate } from '../../apps/permissions';
 import { useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { matchesCriteria, SearchWithFilter, type Criterion, type FilterField } from '../../components/AdvancedFilter';
@@ -66,7 +67,7 @@ export default function Tasks() {
         ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Không có task nào phù hợp." />}
         renderItem={({ item }) => <TaskCard item={item} />}
       />
-      <Fab label="Tạo task mới" onPress={() => setAdding(true)} />
+      {canCreate('tasks') && <Fab label="Tạo task mới" onPress={() => setAdding(true)} />}
       <TaskFormSheet visible={adding} onClose={() => setAdding(false)} />
     </Screen>
   );

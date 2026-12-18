@@ -1,3 +1,4 @@
+import { canCreate } from '../../apps/permissions';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, View } from 'react-native';
@@ -50,7 +51,7 @@ export default function Departments() {
           );
         }}
       />
-      <Fab label="Thêm bộ phận" onPress={() => setAdding(true)} />
+      {canCreate('departments') && <Fab label="Thêm bộ phận" onPress={() => setAdding(true)} />}
 
       <DepartmentFormSheet visible={adding} onClose={() => setAdding(false)} />
     </Screen>

@@ -1,3 +1,5 @@
+import { WorkItemDetail } from '../../components/layouts';
+import { getApp } from '../../apps/registry';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
@@ -178,164 +180,48 @@ export default function CaseDetail() {
   const emailValue = customer?.email?.trim() ?? '';
 
   return (
-    <Screen>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <DetailHeader title={`Case ${item.num}`} fallback="/cases" />
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 28, gap: 14 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Chỉnh sửa tiêu đề case" onPress={() => openFieldEditor('title')}>
-            <T size={20} w={700} style={{ lineHeight: 26 }}>{item.title}</T>
+    <WorkItemDetail
+      app={getApp('cases')}
+      headerTitle={`Case ${item.num}`}
+      title={
+        <Pressable accessibilityRole="button" accessibilityLabel="Chỉnh sửa tiêu đề case" onPress={() => openFieldEditor('title')}>
+          <T size={20} w={700} style={{ lineHeight: 26 }}>{item.title}</T>
+        </Pressable>
+      }
+      createdAt={item.created}
+      createdBy={item.by}
+      statusSlot={
+        <View ref={statusMenu.ref} collapsable={false}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Đổi trạng thái case" onPress={statusMenu.open}
+            style={{ height: 34, paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: tone.bg, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <T size={12.5} w={600} color={tone.fg}>{item.status}</T>
+            <Icon name="down" size={14} color={tone.fg} />
           </Pressable>
-
-          {/* Khung nhỏ bên dưới tên case: Thời gian tạo (trái) & Tạo bởi (phải) */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: C.lineSoft, borderRadius: 12, backgroundColor: C.white }}>
-            <View style={{ gap: 2 }}>
-              <T size={11.5} color={C.muted}>Thời gian tạo</T>
-              <T size={13} w={600}>{item.created}</T>
-            </View>
-            <View style={{ alignItems: 'flex-end', gap: 2 }}>
-              <T size={11.5} color={C.muted}>Tạo bởi</T>
-              <T size={13} w={600}>{item.by}</T>
-            </View>
-          </View>
-
-          {/* Khung Trạng thái (trái) & Người xử lý (phải, click để chọn người dùng) */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: C.line, borderRadius: 14, backgroundColor: C.white }}>
-            <View style={{ gap: 4, alignItems: 'flex-start' }}>
-              <View ref={statusMenu.ref} collapsable={false}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Đổi trạng thái case" onPress={statusMenu.open}
-                  style={{ height: 34, paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: tone.bg, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <T size={12.5} w={600} color={tone.fg}>{item.status}</T>
-                  <Icon name="down" size={14} color={tone.fg} />
-                </Pressable>
-              </View>
-            </View>
-
-            <View style={{ gap: 4, alignItems: 'flex-end', flex: 1 }}>
-              <View ref={assigneeMenu.ref} collapsable={false}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Chọn người xử lý" onPress={assigneeMenu.open}
-                  style={{ height: 34, paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: C.soft, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <T size={12.5} w={600} color={C.ink} numberOfLines={1}>{currentAssignee}</T>
-                  <Icon name="down" size={14} color={C.sub} />
-                </Pressable>
-              </View>
-            </View>
-          </View>
-
-          <ActionRow
-            phone={phoneValue} email={emailValue} onCall={handleCall} onEmail={handleSendEmail}
-            menu={{
-              confirmTitle: `Xóa Case ${item.num}?`,
-              confirmMessage: 'Case sẽ bị xóa khỏi danh sách. Thao tác không thể hoàn tác.',
-              onDelete: () => { deleteCase(item.num); router.dismissTo('/cases'); },
-            }}
-          />
-
-          {/* Một khung trường duy nhất: trường quan hệ (Khách hàng) chỉ là một dòng có nút sửa */}
-          <DetailFieldTable rows={[
-            {
-              key: 'customer',
-              label: 'Khách hàng',
-              value: item.customer,
-              onPress: customer ? () => router.push(`/customers/${customer.id}`) : undefined,
-              locked: !customer,
-              rightAction: <RelationEditButton onPress={openRelink} label="Đổi khách hàng" />,
-            },
-            {
-              key: 'phone',
-              label: 'SĐT',
-              value: phoneValue || '—',
-            },
-            {
-              key: 'email',
-              label: 'Email',
-              value: emailValue || '—',
-            },
-            { key: 'department', label: 'Bộ phận', value: department?.name ?? 'Chưa phân công', editable: true, onPress: () => openFieldEditor('departmentId') },
-            { key: 'source', label: 'Nguồn tiếp nhận', value: item.source || '—', editable: true, onPress: () => openFieldEditor('source') },
-            { key: 'kind', label: 'Loại', value: item.kind || '—', editable: true, onPress: () => openFieldEditor('kind') },
-            { key: 'priority', label: 'Mức độ ưu tiên', value: item.priority ? priority[item.priority].label : '—', editable: true, onPress: () => openFieldEditor('priority') },
-            { key: 'product', label: 'Sản phẩm', value: item.product || '—', editable: true, onPress: () => openFieldEditor('product') },
-            { key: 'contactReason', label: 'Lý do liên hệ', value: item.contactReason || '—', editable: true, onPress: () => openFieldEditor('contactReason') },
-            { key: 'resolution', label: 'Nội dung xử lý', value: item.resolution || '—', editable: true, onPress: () => openFieldEditor('resolution') },
-            { key: 'notes', label: 'Ghi chú', value: item.notes || '—', editable: true, onPress: () => openFieldEditor('notes') },
-            { key: 'attachmentName', label: 'File đính kèm', value: item.attachmentName || 'Chưa có', editable: true, onPress: () => openFieldEditor('attachmentName') },
-          ]} />
-
-          <Tabs
-            value={tab}
-            onChange={setTab}
-            tabs={[
-              ['act', 'Hoạt động'],
-              ['email', 'Email', emails.length],
-              ['call', 'Call', calls.length],
-              ['task', 'Task', related.length],
-            ]}
-          />
-
-          {tab === 'act' && <ActivityList items={caseActivity(item.num)} />}
-
-          {tab === 'email' && (
-            <View style={{ gap: 10 }}>
-              {emails.length === 0 ? (
-                <Empty text="Chưa có email nào được ghi nhận cho case này." />
-              ) : (
-                emails.map((email) => (
-                  <Card key={email.id} onPress={() => setPreviewEmail(email)} style={{ gap: 6 }}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <T size={13} w={700} numberOfLines={1} style={{ flex: 1 }}>{email.subject}</T>
-                      <T size={11.5} color={C.muted}>{email.sentAt}</T>
-                    </View>
-                    <T size={12} color={C.sub} numberOfLines={1}>Từ: {email.from}</T>
-                    <T size={12} color={C.sub} numberOfLines={1}>Đến: {email.to}</T>
-                    <T size={12.5} color={C.muted} numberOfLines={2} style={{ lineHeight: 18, marginTop: 2 }}>{email.body}</T>
-                  </Card>
-                ))
-              )}
-            </View>
-          )}
-
-          {tab === 'call' && (
-            <View style={{ gap: 10 }}>
-              {calls.length === 0 ? (
-                <Empty text="Chưa có cuộc gọi nào được ghi nhận từ case này." />
-              ) : (
-                calls.map((call) => (
-                  <Card key={call.id} style={{ gap: 5 }}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <T size={13.5} w={700}>{call.phone}</T>
-                      <Badge label={call.status} tone={tones.green} />
-                    </View>
-                    <T size={12} color={C.sub}>Người gọi: {call.caller} → {call.callee}</T>
-                    <T size={12} color={C.muted}>Thời gian: {call.calledAt} · Thời lượng: {call.duration}</T>
-                  </Card>
-                ))
-              )}
-            </View>
-          )}
-
-          {tab === 'task' && (
-            <View style={{ gap: 10 }}>
-              {related.length === 0 && <Empty text="Chưa có task." />}
-              {related.map((t) => (
-                <Card key={t.id} onPress={() => router.push(`/tasks/${t.id}`)}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <T w={600} numberOfLines={1} style={{ flex: 1 }}>{t.title}</T>
-                    <Badge label={t.status} tone={taskStatus[t.status].tone} />
-                  </View>
-                  <T size={12} color={C.muted} style={{ marginTop: 6 }}>Hạn: {t.due}</T>
-                </Card>
-              ))}
-            </View>
-          )}
-        </ScrollView>
-
-        <BottomBar>
+        </View>
+      }
+      assigneeSlot={
+        <View ref={assigneeMenu.ref} collapsable={false}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Chọn người xử lý" onPress={assigneeMenu.open}
+            style={{ height: 34, paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: C.soft, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <T size={12.5} w={600} color={C.ink} numberOfLines={1}>{currentAssignee}</T>
+            <Icon name="down" size={14} color={C.sub} />
+          </Pressable>
+        </View>
+      }
+      contact={{ phone: phoneValue, email: emailValue, onCall: handleCall, onEmail: handleSendEmail }}
+      menu={{
+        confirmTitle: `Xóa Case ${item.num}?`,
+        confirmMessage: 'Case sẽ bị xóa khỏi danh sách. Thao tác không thể hoàn tác.',
+        onDelete: () => { deleteCase(item.num); router.dismissTo(getApp('cases').route); },
+      }}
+      bottom={
           <CommentOrEditBar
             onEdit={openFullEditor}
             onSend={(text) => { addComment(`case:${item.num}`, text); setTab('act'); }}
           />
-        </BottomBar>
-      </KeyboardAvoidingView>
+}
+      overlays={
+        <>
 
       <Popover top={statusMenu.top} onClose={statusMenu.close} width={240}>
         {(Object.keys(caseStatus) as CaseStatus[]).map((s) => (
@@ -498,7 +384,107 @@ export default function CaseDetail() {
           </View>
         </View>
       </Modal>
-    </Screen>
+        </>
+      }
+    >
+          {/* Một khung trường duy nhất: trường quan hệ (Khách hàng) chỉ là một dòng có nút sửa */}
+          <DetailFieldTable rows={[
+            {
+              key: 'customer',
+              label: 'Khách hàng',
+              value: item.customer,
+              onPress: customer ? () => router.push(`/customers/${customer.id}`) : undefined,
+              locked: !customer,
+              rightAction: <RelationEditButton onPress={openRelink} label="Đổi khách hàng" />,
+            },
+            {
+              key: 'phone',
+              label: 'SĐT',
+              value: phoneValue || '—',
+            },
+            {
+              key: 'email',
+              label: 'Email',
+              value: emailValue || '—',
+            },
+            { key: 'department', label: 'Bộ phận', value: department?.name ?? 'Chưa phân công', editable: true, onPress: () => openFieldEditor('departmentId') },
+            { key: 'source', label: 'Nguồn tiếp nhận', value: item.source || '—', editable: true, onPress: () => openFieldEditor('source') },
+            { key: 'kind', label: 'Loại', value: item.kind || '—', editable: true, onPress: () => openFieldEditor('kind') },
+            { key: 'priority', label: 'Mức độ ưu tiên', value: item.priority ? priority[item.priority].label : '—', editable: true, onPress: () => openFieldEditor('priority') },
+            { key: 'product', label: 'Sản phẩm', value: item.product || '—', editable: true, onPress: () => openFieldEditor('product') },
+            { key: 'contactReason', label: 'Lý do liên hệ', value: item.contactReason || '—', editable: true, onPress: () => openFieldEditor('contactReason') },
+            { key: 'resolution', label: 'Nội dung xử lý', value: item.resolution || '—', editable: true, onPress: () => openFieldEditor('resolution') },
+            { key: 'notes', label: 'Ghi chú', value: item.notes || '—', editable: true, onPress: () => openFieldEditor('notes') },
+            { key: 'attachmentName', label: 'File đính kèm', value: item.attachmentName || 'Chưa có', editable: true, onPress: () => openFieldEditor('attachmentName') },
+          ]} />
+
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              ['act', 'Hoạt động'],
+              ['email', 'Email', emails.length],
+              ['call', 'Call', calls.length],
+              ['task', 'Task', related.length],
+            ]}
+          />
+
+          {tab === 'act' && <ActivityList items={caseActivity(item.num)} />}
+
+          {tab === 'email' && (
+            <View style={{ gap: 10 }}>
+              {emails.length === 0 ? (
+                <Empty text="Chưa có email nào được ghi nhận cho case này." />
+              ) : (
+                emails.map((email) => (
+                  <Card key={email.id} onPress={() => setPreviewEmail(email)} style={{ gap: 6 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <T size={13} w={700} numberOfLines={1} style={{ flex: 1 }}>{email.subject}</T>
+                      <T size={11.5} color={C.muted}>{email.sentAt}</T>
+                    </View>
+                    <T size={12} color={C.sub} numberOfLines={1}>Từ: {email.from}</T>
+                    <T size={12} color={C.sub} numberOfLines={1}>Đến: {email.to}</T>
+                    <T size={12.5} color={C.muted} numberOfLines={2} style={{ lineHeight: 18, marginTop: 2 }}>{email.body}</T>
+                  </Card>
+                ))
+              )}
+            </View>
+          )}
+
+          {tab === 'call' && (
+            <View style={{ gap: 10 }}>
+              {calls.length === 0 ? (
+                <Empty text="Chưa có cuộc gọi nào được ghi nhận từ case này." />
+              ) : (
+                calls.map((call) => (
+                  <Card key={call.id} style={{ gap: 5 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <T size={13.5} w={700}>{call.phone}</T>
+                      <Badge label={call.status} tone={tones.green} />
+                    </View>
+                    <T size={12} color={C.sub}>Người gọi: {call.caller} → {call.callee}</T>
+                    <T size={12} color={C.muted}>Thời gian: {call.calledAt} · Thời lượng: {call.duration}</T>
+                  </Card>
+                ))
+              )}
+            </View>
+          )}
+
+          {tab === 'task' && (
+            <View style={{ gap: 10 }}>
+              {related.length === 0 && <Empty text="Chưa có task." />}
+              {related.map((t) => (
+                <Card key={t.id} onPress={() => router.push(`/tasks/${t.id}`)}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <T w={600} numberOfLines={1} style={{ flex: 1 }}>{t.title}</T>
+                    <Badge label={t.status} tone={taskStatus[t.status].tone} />
+                  </View>
+                  <T size={12} color={C.muted} style={{ marginTop: 6 }}>Hạn: {t.due}</T>
+                </Card>
+              ))}
+            </View>
+          )}
+    </WorkItemDetail>
   );
 }
 

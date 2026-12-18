@@ -1,3 +1,5 @@
+import { ProfileDetail } from '../../components/layouts';
+import { getApp } from '../../apps/registry';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
@@ -312,11 +314,9 @@ export default function CustomerDetail() {
   const hasDocument = Boolean(latestDocument || c.documentType);
 
   return (
-    <Screen>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <DetailHeader title="Khách hàng" fallback="/customers" />
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 32, gap: 16 }}>
-          <View style={{ padding: 14, borderWidth: 1, borderColor: C.line, borderRadius: 16, backgroundColor: C.white, gap: 10 }}>
+    <ProfileDetail
+      app={getApp('customers')}
+      identity={
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Avatar text={initials(c.name)} tone={avatarTones[Math.max(0, (+c.id - 1)) % 4]} size={56} />
               <View style={{ flex: 1, gap: 5 }}>
@@ -334,18 +334,118 @@ export default function CustomerDetail() {
                 <T size={12} color={C.muted}>Tạo ngày {c.createdAt}</T>
               </View>
             </View>
-            <ActionRow
-              phone={c.phone} email={c.email}
-              onCall={() => Linking.openURL(`tel:${c.phone.replace(/\s/g, '')}`)}
-              onEmail={() => Linking.openURL(`mailto:${c.email}`)}
-              menu={{
-                confirmTitle: `Xóa khách hàng ${c.name}?`,
-                confirmMessage: 'Khách hàng sẽ bị xóa khỏi danh sách. Thao tác không thể hoàn tác.',
-                onDelete: () => { deleteCustomer(c.id); router.dismissTo('/customers'); },
-              }}
-            />
-          </View>
+      }
+      contact={{
+        phone: c.phone, email: c.email,
+        onCall: () => Linking.openURL(`tel:${c.phone.replace(/\s/g, '')}`),
+        onEmail: () => Linking.openURL(`mailto:${c.email}`),
+      }}
+      menu={{
+        confirmTitle: `Xóa khách hàng ${c.name}?`,
+        confirmMessage: 'Khách hàng sẽ bị xóa khỏi danh sách. Thao tác không thể hoàn tác.',
+        onDelete: () => { deleteCustomer(c.id); router.dismissTo(getApp('customers').route); },
+      }}
+      bottom={
+          <CommentOrEditBar
+            onEdit={openFullEditor}
+            onSend={(text) => { addComment(`customer:${c.id}`, text); setTab('act'); }}
+          />
+}
+      overlays={
+        <>
 
+      <EditDialog
+        visible={form !== null && editingField !== null}
+        title={`Chỉnh sửa ${editingField ? CUSTOMER_FIELD_LABELS[editingField] : 'thông tin'}`}
+        onCancel={closeEditor}
+        onSave={saveSingleField}
+        error={formError}
+      >
+        {editingField === 'type' ? (
+          <View style={{ gap: 8 }}>
+            <T size={13} w={600}>Loại khách hàng</T>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {(['Cá nhân', 'Doanh nghiệp'] as const).map((option) => (
+                <Chip key={option} label={option} active={editorValue === option} onPress={() => updateEditorValue(option)} />
+              ))}
+            </View>
+          </View>
+        ) : editingField === 'region' ? (
+          <View style={{ gap: 7 }}>
+            <T size={13} w={600}>Tìm tỉnh/thành phố</T>
+            <SearchableDropdown value={editorValue} placeholder="Chọn tỉnh/thành phố" searchPlaceholder="Tìm tỉnh/thành phố"
+              options={VIETNAM_REGIONS.map((region) => ({ value: region, label: region }))} onChange={updateEditorValue} />
+          </View>
+        ) : editingField === 'documentType' ? (
+          <View style={{ gap: 7 }}>
+            <T size={13} w={600}>Chọn loại giấy tờ</T>
+            <SearchableDropdown value={editorValue} placeholder="Chọn loại giấy tờ" searchPlaceholder="Tìm loại giấy tờ"
+              options={(c.type === 'Doanh nghiệp' ? businessTypes : individualTypes).map((type) => ({ value: type, label: type }))}
+              onChange={updateEditorValue} />
+          </View>
+        ) : editingField && ['birthDate', 'issueDate', 'expiryDate'].includes(editingField) ? (
+          <View style={{ gap: 7 }}>
+            <T size={13} w={600}>{CUSTOMER_FIELD_LABELS[editingField]}</T>
+            <CalendarDateField value={editorValue} onChangeText={updateEditorValue} />
+          </View>
+        ) : editingField ? (
+          <FormField label={CUSTOMER_FIELD_LABELS[editingField]} value={editorValue} onChangeText={updateEditorValue} />
+        ) : null}
+      </EditDialog>
+
+      <BottomSheet visible={form !== null && editingAll} onClose={closeEditor} maxHeight="92%" padding={18}>
+        <View style={{ gap: 10, paddingBottom: 12, borderBottomWidth: 1, borderColor: C.lineSoft }}>
+          <T size={19} w={700}>Chỉnh sửa khách hàng</T>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button label="Hủy" onPress={closeEditor} />
+            <Button variant="primary" label="Lưu" onPress={saveAllFields} />
+          </View>
+        </View>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14, paddingTop: 14, paddingBottom: 20 }}>
+          <FormField label="Tên khách hàng *" value={form?.name ?? ''} onChangeText={(v) => setFormField('name', v)} />
+          <View style={{ gap: 7 }}>
+            <T size={13} w={600}>Loại khách hàng</T>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {(['Cá nhân', 'Doanh nghiệp'] as const).map((option) => (
+                <Chip key={option} label={option} active={form?.type === option} onPress={() => setFormField('type', option)} />
+              ))}
+            </View>
+          </View>
+          <FormField label="Mã CIF *" value={form?.cif ?? ''} onChangeText={(v) => setFormField('cif', v)} />
+          <FormField label="Email" value={form?.email ?? ''} onChangeText={(v) => setFormField('email', v)} />
+          <View style={{ gap: 7 }}>
+            <T size={13} w={600}>Ngày sinh</T>
+            <CalendarDateField value={form?.birthDate ?? ''} onChangeText={(v) => setFormField('birthDate', v)} />
+          </View>
+          <View style={{ gap: 7 }}>
+            <T size={13} w={600}>Khu vực</T>
+            <SearchableDropdown value={form?.region ?? ''} placeholder="Chọn tỉnh/thành phố" searchPlaceholder="Tìm tỉnh/thành phố"
+              options={VIETNAM_REGIONS.map((region) => ({ value: region, label: region }))} onChange={(v) => setFormField('region', v)} />
+          </View>
+          <View style={{ gap: 7 }}>
+            <T size={13} w={600}>Loại giấy tờ</T>
+            <SearchableDropdown value={form?.documentType ?? ''} placeholder="Chọn loại giấy tờ" searchPlaceholder="Tìm loại giấy tờ"
+              options={((form?.type ?? c.type) === 'Doanh nghiệp' ? businessTypes : individualTypes).map((type) => ({ value: type, label: type }))}
+              onChange={(v) => setFormField('documentType', v as IdentityDocumentType)} />
+          </View>
+          <FormField label="Số giấy tờ" value={form?.documentNumber ?? ''} onChangeText={(v) => setFormField('documentNumber', v)} />
+          <FormField label="Nơi cấp" value={form?.issuingPlace ?? ''} onChangeText={(v) => setFormField('issuingPlace', v)} />
+          <View style={{ gap: 7 }}>
+            <T size={13} w={600}>Ngày cấp</T>
+            <CalendarDateField value={form?.issueDate ?? ''} onChangeText={(v) => setFormField('issueDate', v)} />
+          </View>
+          <View style={{ gap: 7 }}>
+            <T size={13} w={600}>Ngày hết hạn</T>
+            <CalendarDateField value={form?.expiryDate ?? ''} onChangeText={(v) => setFormField('expiryDate', v)} />
+          </View>
+          <FormField label="Địa chỉ thường trú" value={form?.permanentAddress ?? ''} onChangeText={(v) => setFormField('permanentAddress', v)} />
+          <FormField label="Địa chỉ liên hệ" value={form?.contactAddress ?? ''} onChangeText={(v) => setFormField('contactAddress', v)} />
+          {formError !== '' && <T size={12.5} color={C.red}>{formError}</T>}
+        </ScrollView>
+      </BottomSheet>
+        </>
+      }
+    >
           <Tabs value={tab} onChange={setTab}
             tabs={[
               ['info', 'Thông tin'],
@@ -450,106 +550,7 @@ export default function CustomerDetail() {
               ))}
             </View>
           )}
-        </ScrollView>
-
-        <BottomBar>
-          <CommentOrEditBar
-            onEdit={openFullEditor}
-            onSend={(text) => { addComment(`customer:${c.id}`, text); setTab('act'); }}
-          />
-        </BottomBar>
-      </KeyboardAvoidingView>
-
-      <EditDialog
-        visible={form !== null && editingField !== null}
-        title={`Chỉnh sửa ${editingField ? CUSTOMER_FIELD_LABELS[editingField] : 'thông tin'}`}
-        onCancel={closeEditor}
-        onSave={saveSingleField}
-        error={formError}
-      >
-        {editingField === 'type' ? (
-          <View style={{ gap: 8 }}>
-            <T size={13} w={600}>Loại khách hàng</T>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {(['Cá nhân', 'Doanh nghiệp'] as const).map((option) => (
-                <Chip key={option} label={option} active={editorValue === option} onPress={() => updateEditorValue(option)} />
-              ))}
-            </View>
-          </View>
-        ) : editingField === 'region' ? (
-          <View style={{ gap: 7 }}>
-            <T size={13} w={600}>Tìm tỉnh/thành phố</T>
-            <SearchableDropdown value={editorValue} placeholder="Chọn tỉnh/thành phố" searchPlaceholder="Tìm tỉnh/thành phố"
-              options={VIETNAM_REGIONS.map((region) => ({ value: region, label: region }))} onChange={updateEditorValue} />
-          </View>
-        ) : editingField === 'documentType' ? (
-          <View style={{ gap: 7 }}>
-            <T size={13} w={600}>Chọn loại giấy tờ</T>
-            <SearchableDropdown value={editorValue} placeholder="Chọn loại giấy tờ" searchPlaceholder="Tìm loại giấy tờ"
-              options={(c.type === 'Doanh nghiệp' ? businessTypes : individualTypes).map((type) => ({ value: type, label: type }))}
-              onChange={updateEditorValue} />
-          </View>
-        ) : editingField && ['birthDate', 'issueDate', 'expiryDate'].includes(editingField) ? (
-          <View style={{ gap: 7 }}>
-            <T size={13} w={600}>{CUSTOMER_FIELD_LABELS[editingField]}</T>
-            <CalendarDateField value={editorValue} onChangeText={updateEditorValue} />
-          </View>
-        ) : editingField ? (
-          <FormField label={CUSTOMER_FIELD_LABELS[editingField]} value={editorValue} onChangeText={updateEditorValue} />
-        ) : null}
-      </EditDialog>
-
-      <BottomSheet visible={form !== null && editingAll} onClose={closeEditor} maxHeight="92%" padding={18}>
-        <View style={{ gap: 10, paddingBottom: 12, borderBottomWidth: 1, borderColor: C.lineSoft }}>
-          <T size={19} w={700}>Chỉnh sửa khách hàng</T>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button label="Hủy" onPress={closeEditor} />
-            <Button variant="primary" label="Lưu" onPress={saveAllFields} />
-          </View>
-        </View>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14, paddingTop: 14, paddingBottom: 20 }}>
-          <FormField label="Tên khách hàng *" value={form?.name ?? ''} onChangeText={(v) => setFormField('name', v)} />
-          <View style={{ gap: 7 }}>
-            <T size={13} w={600}>Loại khách hàng</T>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {(['Cá nhân', 'Doanh nghiệp'] as const).map((option) => (
-                <Chip key={option} label={option} active={form?.type === option} onPress={() => setFormField('type', option)} />
-              ))}
-            </View>
-          </View>
-          <FormField label="Mã CIF *" value={form?.cif ?? ''} onChangeText={(v) => setFormField('cif', v)} />
-          <FormField label="Email" value={form?.email ?? ''} onChangeText={(v) => setFormField('email', v)} />
-          <View style={{ gap: 7 }}>
-            <T size={13} w={600}>Ngày sinh</T>
-            <CalendarDateField value={form?.birthDate ?? ''} onChangeText={(v) => setFormField('birthDate', v)} />
-          </View>
-          <View style={{ gap: 7 }}>
-            <T size={13} w={600}>Khu vực</T>
-            <SearchableDropdown value={form?.region ?? ''} placeholder="Chọn tỉnh/thành phố" searchPlaceholder="Tìm tỉnh/thành phố"
-              options={VIETNAM_REGIONS.map((region) => ({ value: region, label: region }))} onChange={(v) => setFormField('region', v)} />
-          </View>
-          <View style={{ gap: 7 }}>
-            <T size={13} w={600}>Loại giấy tờ</T>
-            <SearchableDropdown value={form?.documentType ?? ''} placeholder="Chọn loại giấy tờ" searchPlaceholder="Tìm loại giấy tờ"
-              options={((form?.type ?? c.type) === 'Doanh nghiệp' ? businessTypes : individualTypes).map((type) => ({ value: type, label: type }))}
-              onChange={(v) => setFormField('documentType', v as IdentityDocumentType)} />
-          </View>
-          <FormField label="Số giấy tờ" value={form?.documentNumber ?? ''} onChangeText={(v) => setFormField('documentNumber', v)} />
-          <FormField label="Nơi cấp" value={form?.issuingPlace ?? ''} onChangeText={(v) => setFormField('issuingPlace', v)} />
-          <View style={{ gap: 7 }}>
-            <T size={13} w={600}>Ngày cấp</T>
-            <CalendarDateField value={form?.issueDate ?? ''} onChangeText={(v) => setFormField('issueDate', v)} />
-          </View>
-          <View style={{ gap: 7 }}>
-            <T size={13} w={600}>Ngày hết hạn</T>
-            <CalendarDateField value={form?.expiryDate ?? ''} onChangeText={(v) => setFormField('expiryDate', v)} />
-          </View>
-          <FormField label="Địa chỉ thường trú" value={form?.permanentAddress ?? ''} onChangeText={(v) => setFormField('permanentAddress', v)} />
-          <FormField label="Địa chỉ liên hệ" value={form?.contactAddress ?? ''} onChangeText={(v) => setFormField('contactAddress', v)} />
-          {formError !== '' && <T size={12.5} color={C.red}>{formError}</T>}
-        </ScrollView>
-      </BottomSheet>
-    </Screen>
+    </ProfileDetail>
   );
 }
 

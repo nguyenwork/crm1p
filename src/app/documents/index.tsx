@@ -1,3 +1,4 @@
+import { canCreate } from '../../apps/permissions';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, View } from 'react-native';
@@ -72,7 +73,7 @@ export default function Documents() {
           );
         }}
       />
-      <Fab label="Thêm giấy tờ" onPress={() => setAdding(true)} />
+      {canCreate('documents') && <Fab label="Thêm giấy tờ" onPress={() => setAdding(true)} />}
 
       <DocumentFormSheet visible={adding} defaultCustomerId={customerId} onClose={() => setAdding(false)} />
     </Screen>

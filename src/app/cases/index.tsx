@@ -1,3 +1,4 @@
+import { canCreate } from '../../apps/permissions';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, View } from 'react-native';
@@ -78,7 +79,7 @@ export default function Cases() {
         ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Không có case nào phù hợp." />}
         renderItem={({ item }) => <CaseCard item={item} />}
       />
-      <Fab label="Tạo case mới" onPress={() => setAdding(true)} />
+      {canCreate('cases') && <Fab label="Tạo case mới" onPress={() => setAdding(true)} />}
       <CaseFormSheet visible={adding} onClose={() => setAdding(false)} />
     </Screen>
   );

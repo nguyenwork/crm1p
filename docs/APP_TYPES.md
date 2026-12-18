@@ -48,7 +48,7 @@ Loại "Sự kiện" (Email, Cuộc gọi ghi nhận) không có màn riêng: l�
 ### 3. Chứng từ (Record)
 - Trường mặc định: Loại, Số hiệu (có kiểm tra định dạng), Nơi cấp, Ngày cấp, Ngày hiệu lực/hết hạn, Trạng thái hiệu lực, Tệp đính kèm, trường quan hệ chủ sở hữu (Khách hàng).
 - Danh sách: Loại + badge hiệu lực, chủ sở hữu, số hiệu, ngày cấp/hết hạn.
-- Chi tiết, thứ tự khung: (1) Loại + badge hiệu lực; (2) khung trường chính, trường quan hệ Khách hàng bấm để mở; (3) khung phụ (địa chỉ, tệp); (4) Tab Lịch sử nếu cần. Không có hàng Gọi/Email, chỉ có nút ⋯ cạnh tiêu đề (Xóa). Không có ô bình luận; thanh dưới chỉ có Sửa.
+- Chi tiết, thứ tự khung: (1) Loại + badge hiệu lực, nút ⋯ cùng hàng; (2) khung trường chính, trường quan hệ Khách hàng bấm để mở; (3) khung phụ (địa chỉ, tệp); (4) Tab Lịch sử nếu cần. Không có hàng Gọi/Email, chỉ có nút ⋯ cạnh tiêu đề (Xóa). Không có ô bình luận; thanh dưới chỉ có Sửa.
 - Chỉ ghi theo trạng thái: giấy tờ cũ chuyển "Thay thế" thay vì sửa đè, dạng Submittable nhẹ.
 
 ### 4. Danh mục (Catalog)
@@ -86,8 +86,21 @@ export const customerApp = {
 ```
 Ngoại lệ chỉ cần ghi đè một phần (ví dụ thêm khung riêng) trong `src/app/<app>/custom.tsx` và ghi vào `docs/EXCEPTIONS.md`.
 
+## Đã triển khai trong code
+- `src/apps/types.ts`: kiểu `AppType`, `AppDef`.
+- `src/apps/registry.ts`: khai báo từng app (loại, route, trường tiêu đề, có contact/bình luận không, quan hệ, có nút + không).
+- `src/apps/permissions.ts`: `canCreate / canEdit / canDelete`, chỗ duy nhất để gắn phân quyền sau này (hiện đọc từ khai báo).
+- `src/components/layouts.tsx`: `ProfileDetail`, `WorkItemDetail`, `RecordDetail`, `CatalogDetail`. Thứ tự khung cố định ở đây; app chỉ đưa nội dung vào.
+- Đã dùng: Khách hàng, Người dùng (Hồ sơ); Case, Task (Phiếu việc); Giấy tờ (Chứng từ); Bộ phận (Danh mục). Loại Cài đặt chưa có app nào nên chưa có khung.
+
+### Thêm app mới
+1. Thêm một dòng vào `APPS` trong `registry.ts`, chọn `type`.
+2. Tạo `src/app/<app>/index.tsx` (danh sách, nút + theo `canCreate`) và `[id].tsx` (bọc bằng khung của loại app).
+3. Form thêm/sửa đặt trong `components/forms.tsx`.
+
 ## Lộ trình đề xuất
-1. Chốt tên loại và thứ tự khung trong tài liệu này (bước hiện tại).
-2. Tách 4 khung chung: `ProfileDetail`, `WorkItemDetail`, `RecordDetail`, `CatalogDetail`; chuyển Khách hàng/Người dùng, Case/Task, Giấy tờ, Bộ phận sang dùng.
-3. Thêm file khai báo app, chuyển phân quyền (Fab, Sửa, Xóa) đọc từ khai báo.
-4. Khi thêm app mới: chọn loại, tạo file khai báo, chỉ viết phần riêng.
+1. (Xong) Chốt tên loại và thứ tự khung.
+2. (Xong) Tách 4 khung chung và chuyển các app hiện có sang dùng.
+3. (Xong một phần) File khai báo app; Fab đã đọc `canCreate`. Còn lại: Sửa/Xóa đọc `canEdit/canDelete`.
+4. Danh sách: tách khung dùng chung theo loại (hiện mỗi danh sách còn tự dựng).
+5. Khi thêm app mới: chọn loại, thêm khai báo, chỉ viết phần riêng.

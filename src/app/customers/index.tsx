@@ -1,3 +1,4 @@
+import { canCreate } from '../../apps/permissions';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, View } from 'react-native';
@@ -80,7 +81,7 @@ export default function Customers() {
           );
         }}
       />
-      <Fab label="Thêm khách hàng" onPress={() => setAdding(true)} />
+      {canCreate('customers') && <Fab label="Thêm khách hàng" onPress={() => setAdding(true)} />}
       <CustomerFormSheet visible={adding} onClose={() => setAdding(false)} />
     </Screen>
   );

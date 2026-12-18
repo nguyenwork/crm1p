@@ -1,3 +1,4 @@
+import { canCreate } from '../../apps/permissions';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, View } from 'react-native';
@@ -58,7 +59,7 @@ export default function Users() {
           </Card>
         )}
       />
-      <Fab label="Thêm người dùng" onPress={() => setAdding(true)} />
+      {canCreate('users') && <Fab label="Thêm người dùng" onPress={() => setAdding(true)} />}
 
       <UserFormSheet visible={adding} onClose={() => setAdding(false)} />
     </Screen>

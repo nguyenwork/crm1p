@@ -180,7 +180,7 @@ export default function CaseDetail() {
   return (
     <Screen>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <DetailHeader title="Case" fallback="/cases" />
+        <DetailHeader title={`Case ${item.num}`} fallback="/cases" />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 28, gap: 14 }}>
           <Pressable accessibilityRole="button" accessibilityLabel="Chỉnh sửa tiêu đề case" onPress={() => openFieldEditor('title')}>
             <T size={20} w={700} style={{ lineHeight: 26 }}>{item.title}</T>

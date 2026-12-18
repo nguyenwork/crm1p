@@ -1,0 +1,92 @@
+# Loại app (App Types): bản nháp để thống nhất
+
+Thuật ngữ: **app** = một nghiệp vụ có màn danh sách + chi tiết (Khách hàng, Case, Task, Giấy tờ, Người dùng, Bộ phận...). **Loại app** = khuôn mẫu quyết định trường mặc định, thứ tự khung, nút và tab mặc định. **Bản ghi** = một dòng dữ liệu của app. **Trường quan hệ** = trường liên kết sang app khác (1-n).
+
+## Tham khảo
+- EspoCRM chia entity thành 5 loại khi tạo: Base (Tên, Người phụ trách, Teams, Mô tả), Base Plus (Base + panel Activities, History, Tasks), Event (Date Start/End, Duration, Parent, Status, hiện trên lịch), Person (họ tên, email, phone, địa chỉ + Activities/History/Tasks), Company (email, phone, địa chỉ + Activities/History/Tasks). Loại quyết định trường và panel mặc định; layout từng màn chỉnh thêm bằng Layout Manager.
+- ERPNext/Frappe dùng một khái niệm DocType, kèm các cờ: Submittable (Nháp → Đã gửi → Đã hủy, đã gửi thì không sửa), Single (một bản ghi duy nhất, dùng cho cài đặt), Child Table (bảng con nằm trong bản ghi cha), Tree, Virtual; mỗi DocType có Title Field, kiểu đặt tên (naming series như `LMS.#####`) và phân quyền theo vai trò. Cách phân loại Master (đối tượng) và Transaction (sự kiện/chứng từ) cũng rất hữu ích.
+- Áp dụng cho 1P CRM: lấy ý "loại quyết định khung mặc định" từ EspoCRM, lấy ý "cờ hành vi" (trạng thái vòng đời, đặt tên, quyền) từ ERPNext.
+
+## 5 loại app đề xuất
+| Loại | Tên gốc | App hiện có / dự kiến | Gần với |
+|---|---|---|---|
+| Hồ sơ | Profile | Khách hàng, Người dùng, (Đối tác, Nhà cung cấp) | Person + Company |
+| Phiếu việc | Work item | Case, Task, (Yêu cầu, Lịch hẹn) | Base Plus + Event |
+| Chứng từ | Record | Giấy tờ, (Hợp đồng, Hóa đơn) | Transaction/Submittable |
+| Danh mục | Catalog | Bộ phận, Sản phẩm, Nguồn tiếp nhận | Master / Base |
+| Cài đặt | Setting | Cấu hình hệ thống, Phân quyền | Single |
+
+Loại "Sự kiện" (Email, Cuộc gọi ghi nhận) không có màn riêng: là bản ghi con hiển thị trong tab của bản ghi cha (giống Child Table).
+
+### 1. Hồ sơ (Profile)
+- Trường mặc định: Họ tên/Tên, Điện thoại, Email, Địa chỉ, Trạng thái (Hoạt động/Ngừng), Ngày tạo.
+- Loại phụ (như Person/Company): `Cá nhân` hoặc `Doanh nghiệp` (Khách hàng); Người dùng luôn là cá nhân.
+- Danh sách: Avatar + Tên + dòng phụ (SĐT hoặc chức vụ) + badge số việc đang mở/trạng thái.
+- Chi tiết, thứ tự khung:
+  1. Khung định danh: avatar, tên, badge loại/trạng thái, mã định danh (CIF/tên đăng nhập), ngày tạo.
+  2. Hàng hành động: [Gọi] [Email] [⋯].
+  3. Tabs: Thông tin | Hoạt động | các tab quan hệ (Giấy tờ, Case, Task...), tối đa 3 hiện cùng lúc.
+  4. Thanh dưới ghim: Sửa (hoặc ô bình luận + Sửa).
+- Có Gọi/Email: bắt buộc nếu có SĐT/email; ⋯ chứa Xóa (Người dùng: ưu tiên tắt "Hoạt động").
+
+### 2. Phiếu việc (Work item)
+- Trường mặc định: Tiêu đề, Trạng thái, Người xử lý, Mức ưu tiên, Hạn (Task) hoặc Nguồn/Loại (Case), Tạo bởi, Thời gian tạo, trường quan hệ (Khách hàng, Case liên quan, Bộ phận).
+- Danh sách: tiêu đề + mã + badge trạng thái + dòng phụ (khách hàng) + thời gian/Tạo bởi; có FilterBar trạng thái + ngày.
+- Chi tiết, thứ tự khung:
+  1. Tiêu đề (bấm để sửa).
+  2. Khung nhỏ: Thời gian tạo | Tạo bởi.
+  3. Khung Trạng thái | Người xử lý (chỉ giá trị, bấm để đổi).
+  4. (Task) khung nổi bật Hạn hoàn thành.
+  5. Khung trường quan hệ (Khách hàng, Case liên quan) có nút sửa icon; SĐT/Email của khách chỉ đọc.
+  6. Hàng hành động: [Gọi] [Email] [⋯] hướng tới khách hàng liên quan.
+  7. Khung trường chi tiết (nhóm theo nghĩa).
+  8. Tabs: Hoạt động | Email | Call | Task...
+  9. Thanh dưới: ô bình luận + Sửa.
+- Có vòng đời trạng thái chuẩn (Case: New → Assigned → In Progress → ... → Closed; Task: Not Started → Started → Completed).
+
+### 3. Chứng từ (Record)
+- Trường mặc định: Loại, Số hiệu (có kiểm tra định dạng), Nơi cấp, Ngày cấp, Ngày hiệu lực/hết hạn, Trạng thái hiệu lực, Tệp đính kèm, trường quan hệ chủ sở hữu (Khách hàng).
+- Danh sách: Loại + badge hiệu lực, chủ sở hữu, số hiệu, ngày cấp/hết hạn.
+- Chi tiết, thứ tự khung: (1) Loại + badge hiệu lực; (2) khung trường chính, trường quan hệ Khách hàng bấm để mở; (3) khung phụ (địa chỉ, tệp); (4) Tab Lịch sử nếu cần. Không có hàng Gọi/Email, chỉ có nút ⋯ cạnh tiêu đề (Xóa). Không có ô bình luận; thanh dưới chỉ có Sửa.
+- Chỉ ghi theo trạng thái: giấy tờ cũ chuyển "Thay thế" thay vì sửa đè, dạng Submittable nhẹ.
+
+### 4. Danh mục (Catalog)
+- Trường mặc định: Tên, Mô tả, Trạng thái. Có thể có các trường riêng nhỏ.
+- Danh sách: thẻ gọn (tên, mô tả, số lượng liên quan).
+- Chi tiết: tên + ⋯; khung trường (mô tả, số lượng liên quan như "Số lượng case"); danh sách bản ghi con/thành viên với thêm/bỏ (Bộ phận ↔ Người dùng); thanh dưới Sửa. Xóa bản ghi đang được dùng phải chọn bản ghi thay thế.
+
+### 5. Cài đặt (Setting)
+- Một bản ghi duy nhất, không có danh sách, không Fab, không Xóa. Màn hình dạng các nhóm trường, nút Lưu ghim dưới.
+
+## Hành vi mặc định theo loại
+| | Hồ sơ | Phiếu việc | Chứng từ | Danh mục | Cài đặt |
+|---|---|---|---|---|---|
+| Gọi/Email | Có | Có (tới khách) | Không | Không | Không |
+| Thanh dưới | Sửa | Bình luận + Sửa | Sửa | Sửa | Lưu |
+| Tabs | Có | Có | Tùy chọn | Không | Không |
+| Hoạt động/bình luận | Có | Có | Không | Không | Không |
+| Trạng thái vòng đời | Hoạt động/Ngừng | Nhiều bước | Hiệu lực | Hoạt động/Ngừng | Không |
+| Fab thêm ở danh sách | Có | Có | Có | Có | Không |
+| Xóa | Có, qua ⋯ + xác nhận | Có | Có | Có, thay thế nếu đang dùng | Không |
+
+## Khai báo cho mỗi app (định hướng, giống DocType)
+Mỗi app có một file khai báo nhỏ, màn hình đọc từ đó để dựng khung mặc định theo loại:
+```ts
+export const customerApp = {
+  id: 'customers',
+  type: 'profile',            // profile | workItem | record | catalog | setting
+  label: 'Khách hàng',
+  titleField: 'name',         // như Title Field của ERPNext
+  idField: 'cif',             // mã hiển thị cạnh tên
+  contact: { phone: 'phone', email: 'email' },   // quyết định hàng Gọi/Email
+  relations: [{ app: 'cases', tab: 'Case' }, { app: 'tasks', tab: 'Task' }],
+  create: true,               // hiện Fab (sau này theo quyền)
+};
+```
+Ngoại lệ chỉ cần ghi đè một phần (ví dụ thêm khung riêng) trong `src/app/<app>/custom.tsx` và ghi vào `docs/EXCEPTIONS.md`.
+
+## Lộ trình đề xuất
+1. Chốt tên loại và thứ tự khung trong tài liệu này (bước hiện tại).
+2. Tách 4 khung chung: `ProfileDetail`, `WorkItemDetail`, `RecordDetail`, `CatalogDetail`; chuyển Khách hàng/Người dùng, Case/Task, Giấy tờ, Bộ phận sang dùng.
+3. Thêm file khai báo app, chuyển phân quyền (Fab, Sửa, Xóa) đọc từ khai báo.
+4. Khi thêm app mới: chọn loại, tạo file khai báo, chỉ viết phần riêng.

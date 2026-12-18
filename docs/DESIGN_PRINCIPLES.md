@@ -1,12 +1,13 @@
 # Nguyên tắc thiết kế 1P CRM (bản nháp để thống nhất)
+Thuật ngữ: Khách hàng, Case, Task, Giấy tờ, Người dùng, Bộ phận... gọi là **app**; mỗi app thuộc một **loại app** (xem `docs/APP_TYPES.md`), loại app quyết định thứ tự khung và nút mặc định của màn danh sách/chi tiết.
 
-Mục tiêu: mọi module mới (danh sách + chi tiết) chỉ cần "lắp" từ các thành phần có sẵn, nhìn và hoạt động giống nhau.
-Ngoại lệ được phép, nhưng phải đặt trong file riêng của module (xem mục 9).
+Mục tiêu: mọi app mới (danh sách + chi tiết) chỉ cần "lắp" từ các thành phần có sẵn, nhìn và hoạt động giống nhau.
+Ngoại lệ được phép, nhưng phải đặt trong file riêng của app (xem mục 9).
 
 ## 1. Cấu trúc module
-- Mỗi module là một thư mục `src/app/<module>/`: `index.tsx` (danh sách) và `[id].tsx` (chi tiết).
-- Form thêm/sửa đặt trong `src/components/forms.tsx` (hoặc `src/modules/<module>/forms.tsx` khi lớn), dùng chung cho danh sách (thêm) và chi tiết (sửa tại chỗ).
-- Không điều hướng sang màn danh sách để sửa. Sửa/xóa luôn xảy ra ngay trên màn chi tiết; sau khi xóa mới `router.dismissTo('/<module>')`.
+- Mỗi app là một thư mục `src/app/<app>/`: `index.tsx` (danh sách) và `[id].tsx` (chi tiết).
+- Form thêm/sửa đặt trong `src/components/forms.tsx` (hoặc `src/modules/<app>/forms.tsx` khi lớn), dùng chung cho danh sách (thêm) và chi tiết (sửa tại chỗ).
+- Không điều hướng sang màn danh sách để sửa. Sửa/xóa luôn xảy ra ngay trên màn chi tiết; sau khi xóa mới `router.dismissTo('/<app>')`.
 - Mọi thành phần giao diện lấy từ `src/components/ui.tsx`; màu, bo góc, cỡ chữ lấy từ `theme.ts`; lề từ `layout.ts`. Không viết màu/số cứng trong màn hình.
 
 ## 2. Token
@@ -29,9 +30,9 @@ Thứ tự từ trên xuống:
 ## 4. Màn chi tiết (thứ tự khung trong body)
 1. `DetailHeader`: nút quay lại + tên loại bản ghi ("Case", "Task", "Khách hàng"...). Không lặp mã/tên bản ghi ở đây.
 2. Khung định danh:
-   - Bản ghi công việc (Case, Task): tiêu đề (bấm để sửa) → khung nhỏ "Thời gian tạo / Tạo bởi" → khung "Trạng thái / Người xử lý" chỉ có giá trị, không nhãn.
-   - Bản ghi đối tượng (Khách hàng, Người dùng): avatar + tên + badge loại/trạng thái.
-3. Hàng hành động: [Gọi] [Email] [⋯]. Gọi/Email giãn đều, ⋯ cố định 34×34 chứa thao tác phụ (Xóa...). Module không có liên hệ thì chỉ có ⋯.
+   - Loại "Phiếu việc" (Case, Task): tiêu đề (bấm để sửa) → khung nhỏ "Thời gian tạo / Tạo bởi" → khung "Trạng thái / Người xử lý" chỉ có giá trị, không nhãn.
+   - Loại "Hồ sơ" (Khách hàng, Người dùng): avatar + tên + badge loại/trạng thái.
+3. Hàng hành động: [Gọi] [Email] [⋯]. Gọi/Email giãn đều, ⋯ cố định 34×34 chứa thao tác phụ (Xóa...). App không có liên hệ thì chỉ có ⋯.
 4. Khung trường chính (`DetailFieldTable`): nhãn trái (36%), giá trị phải, căn trái.
 5. Các khung trường phụ khác (nhóm theo nghĩa).
 6. `Tabs` (tối đa 3 tab hiện cùng lúc, vuốt ngang, không thanh cuộn, số đếm nhỏ trong ngoặc): Hoạt động, Email, Call, Task...
@@ -59,15 +60,15 @@ Dạng viên thuốc giống thanh điều hướng.
 - Dữ liệu định danh có chuẩn (CIF 9 số, CCCD 12 số, CMND 9 số, hộ chiếu chữ + 7 số, MST 10 số) phải kiểm tra khi lưu.
 
 ## 8. Điều hướng và dashboard
-- Thanh điều hướng dưới (SlideTabs): tối đa 4 mục (Trang chủ, Khách hàng, Case, Khác); module còn lại vào "Khác".
+- Thanh điều hướng dưới (SlideTabs): tối đa 4 mục (Trang chủ, Khách hàng, Case, Khác); app còn lại vào "Khác".
 - Trang chủ/dashboard: lời chào → thẻ KPI (số lớn + nhãn, có xu hướng) → biểu đồ → danh sách việc cần xử lý. Mỗi thẻ KPI bấm vào ra danh sách đã lọc.
 - Màn rộng (gập, iPad, laptop): giới hạn bề rộng nội dung, sau đó chuyển danh sách + chi tiết thành 2 cột.
 
 ## 9. Ngoại lệ có kiểm soát
-- Module cần giao diện riêng: tạo `src/app/<module>/custom.tsx` hoặc `src/modules/<module>/` chứa thành phần riêng, vẫn dùng token và nút chung.
-- Mọi ngoại lệ ghi một dòng vào `docs/EXCEPTIONS.md` (module, lý do) để sau này xem xét đưa lên thành phần chung.
+- App cần giao diện riêng: tạo `src/app/<app>/custom.tsx` hoặc `src/modules/<app>/` chứa thành phần riêng, vẫn dùng token và nút chung.
+- Mọi ngoại lệ ghi một dòng vào `docs/EXCEPTIONS.md` (app, lý do) để sau này xem xét đưa lên thành phần chung.
 
-## 10. Checklist khi thêm module mới
+## 10. Checklist khi thêm app mới
 - [ ] Có `index.tsx` + `[id].tsx` đúng thứ tự khung ở mục 3 và 4
 - [ ] Form dùng chung cho thêm (list) và sửa (detail)
 - [ ] Fab chỉ có dấu +, ẩn khi không có quyền tạo

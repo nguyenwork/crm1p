@@ -221,7 +221,16 @@ export default function CaseDetail() {
             </View>
           </View>
 
-          {/* Khung đầu tiên: Khách hàng, SĐT (+ nút Gọi), Email (+ nút Gửi) */}
+          <ActionRow
+            phone={phoneValue} email={emailValue} onCall={handleCall} onEmail={handleSendEmail}
+            menu={{
+              confirmTitle: `Xóa Case ${item.num}?`,
+              confirmMessage: 'Case sẽ bị xóa khỏi danh sách. Thao tác không thể hoàn tác.',
+              onDelete: () => { deleteCase(item.num); router.dismissTo('/cases'); },
+            }}
+          />
+
+          {/* Một khung trường duy nhất: trường quan hệ (Khách hàng) chỉ là một dòng có nút sửa */}
           <DetailFieldTable rows={[
             {
               key: 'customer',
@@ -241,19 +250,6 @@ export default function CaseDetail() {
               label: 'Email',
               value: emailValue || '—',
             },
-          ]} />
-
-          <ActionRow
-            phone={phoneValue} email={emailValue} onCall={handleCall} onEmail={handleSendEmail}
-            menu={{
-              confirmTitle: `Xóa Case ${item.num}?`,
-              confirmMessage: 'Case sẽ bị xóa khỏi danh sách. Thao tác không thể hoàn tác.',
-              onDelete: () => { deleteCase(item.num); router.dismissTo('/cases'); },
-            }}
-          />
-
-          {/* Khung tiếp theo: Bộ phận, Nguồn tiếp nhận, Loại, Mức độ ưu tiên, Sản phẩm, Lý do liên hệ, Nội dung xử lý, Ghi chú, File đính kèm */}
-          <DetailFieldTable rows={[
             { key: 'department', label: 'Bộ phận', value: department?.name ?? 'Chưa phân công', editable: true, onPress: () => openFieldEditor('departmentId') },
             { key: 'source', label: 'Nguồn tiếp nhận', value: item.source || '—', editable: true, onPress: () => openFieldEditor('source') },
             { key: 'kind', label: 'Loại', value: item.kind || '—', editable: true, onPress: () => openFieldEditor('kind') },

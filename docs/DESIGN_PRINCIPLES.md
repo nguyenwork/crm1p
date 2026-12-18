@@ -38,7 +38,7 @@ Thứ tự từ trên xuống:
 6. `Tabs` (tối đa 3 tab hiện cùng lúc, vuốt ngang, không thanh cuộn, số đếm nhỏ trong ngoặc): Hoạt động, Email, Call, Task...
 7. Thanh dưới ghim cố định (`BottomBar`): nút "Sửa" chính; với bản ghi có hoạt động thì là ô bình luận + nút Sửa/Gửi.
 - Sửa nhanh từng trường: chạm giá trị → `EditDialog`. Sửa toàn bộ: bấm Sửa → form.
-- Trường quan hệ (1-n: Khách hàng, Case liên quan, Bộ phận...): chạm giá trị mở bản ghi liên quan; bên cạnh có nút sửa dạng icon bút chì (`RelationEditButton`) để đổi liên kết.
+- Trường quan hệ (1-n: Khách hàng, Case liên quan, Bộ phận...) chỉ là một dòng trong khung trường chung, không tách khung riêng: chạm giá trị mở bản ghi liên quan; bên cạnh có nút sửa dạng icon bút chì (`RelationEditButton`) để đổi liên kết.
 - Trường khóa (không cho sửa) hiện icon khóa.
 
 ## 5. Nút

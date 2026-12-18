@@ -2,12 +2,14 @@
 
 Thuật ngữ: **app** = một nghiệp vụ có màn danh sách + chi tiết (Khách hàng, Case, Task, Giấy tờ, Người dùng, Bộ phận...). **Loại app** = khuôn mẫu quyết định trường mặc định, thứ tự khung, nút và tab mặc định. **Bản ghi** = một dòng dữ liệu của app. **Trường quan hệ** = trường liên kết sang app khác (1-n).
 
+Quyết định đã chốt: tên loại bằng tiếng Việt; Khách hàng là một app loại Hồ sơ với trường "Loại khách hàng" (Cá nhân/Doanh nghiệp); Phiếu việc (Case và Task) đều có Gọi/Email tới khách hàng liên quan; trường quan hệ không tách khung riêng.
+
 ## Tham khảo
 - EspoCRM chia entity thành 5 loại khi tạo: Base (Tên, Người phụ trách, Teams, Mô tả), Base Plus (Base + panel Activities, History, Tasks), Event (Date Start/End, Duration, Parent, Status, hiện trên lịch), Person (họ tên, email, phone, địa chỉ + Activities/History/Tasks), Company (email, phone, địa chỉ + Activities/History/Tasks). Loại quyết định trường và panel mặc định; layout từng màn chỉnh thêm bằng Layout Manager.
 - ERPNext/Frappe dùng một khái niệm DocType, kèm các cờ: Submittable (Nháp → Đã gửi → Đã hủy, đã gửi thì không sửa), Single (một bản ghi duy nhất, dùng cho cài đặt), Child Table (bảng con nằm trong bản ghi cha), Tree, Virtual; mỗi DocType có Title Field, kiểu đặt tên (naming series như `LMS.#####`) và phân quyền theo vai trò. Cách phân loại Master (đối tượng) và Transaction (sự kiện/chứng từ) cũng rất hữu ích.
 - Áp dụng cho 1P CRM: lấy ý "loại quyết định khung mặc định" từ EspoCRM, lấy ý "cờ hành vi" (trạng thái vòng đời, đặt tên, quyền) từ ERPNext.
 
-## 5 loại app đề xuất
+## 5 loại app (đã chốt tên tiếng Việt)
 | Loại | Tên gốc | App hiện có / dự kiến | Gần với |
 |---|---|---|---|
 | Hồ sơ | Profile | Khách hàng, Người dùng, (Đối tác, Nhà cung cấp) | Person + Company |
@@ -32,16 +34,15 @@ Loại "Sự kiện" (Email, Cuộc gọi ghi nhận) không có màn riêng: l�
 ### 2. Phiếu việc (Work item)
 - Trường mặc định: Tiêu đề, Trạng thái, Người xử lý, Mức ưu tiên, Hạn (Task) hoặc Nguồn/Loại (Case), Tạo bởi, Thời gian tạo, trường quan hệ (Khách hàng, Case liên quan, Bộ phận).
 - Danh sách: tiêu đề + mã + badge trạng thái + dòng phụ (khách hàng) + thời gian/Tạo bởi; có FilterBar trạng thái + ngày.
-- Chi tiết, thứ tự khung:
+- Chi tiết, thứ tự khung (đã chốt):
   1. Tiêu đề (bấm để sửa).
   2. Khung nhỏ: Thời gian tạo | Tạo bởi.
   3. Khung Trạng thái | Người xử lý (chỉ giá trị, bấm để đổi).
   4. (Task) khung nổi bật Hạn hoàn thành.
-  5. Khung trường quan hệ (Khách hàng, Case liên quan) có nút sửa icon; SĐT/Email của khách chỉ đọc.
-  6. Hàng hành động: [Gọi] [Email] [⋯] hướng tới khách hàng liên quan.
-  7. Khung trường chi tiết (nhóm theo nghĩa).
-  8. Tabs: Hoạt động | Email | Call | Task...
-  9. Thanh dưới: ô bình luận + Sửa.
+  5. Hàng hành động: [Gọi] [Email] [⋯] hướng tới khách hàng của bản ghi.
+  6. Khung trường: tất cả trường nằm chung các khung theo nhóm nghĩa. Trường quan hệ (Khách hàng, Case liên quan, Bộ phận...) chỉ là một dòng như trường khác, có nút sửa icon bên cạnh; không tách khung riêng cho trường quan hệ. SĐT/Email của khách là dòng chỉ đọc ngay dưới trường Khách hàng.
+  7. Tabs: Hoạt động | Email | Call | Task...
+  8. Thanh dưới: ô bình luận + Sửa.
 - Có vòng đời trạng thái chuẩn (Case: New → Assigned → In Progress → ... → Closed; Task: Not Started → Started → Completed).
 
 ### 3. Chứng từ (Record)

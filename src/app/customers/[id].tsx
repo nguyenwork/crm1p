@@ -8,7 +8,7 @@ import { FilterBar } from '../../components/FilterBar';
 import type { DateValue } from '../../components/DateFilter';
 import {
   ActivityList, Avatar, Badge, BottomBar, BottomSheet, Button, Card, Chip, CommentOrEditBar,
-  DetailFieldTable, DetailHeader, EditDialog, Empty, OverflowDeleteMenu, initials, Screen, SearchBox, T, Tabs, font,
+  ActionRow, DetailFieldTable, DetailHeader, EditDialog, Empty, initials, Screen, SearchBox, T, Tabs, font,
 } from '../../components/ui';
 import { VIETNAM_REGIONS, type Customer, type IdentityDocumentType } from '../../data/mock';
 import { getCustomerDocumentStatus, getLatestCustomerDocument } from '../../data/customerDocuments';
@@ -333,18 +333,17 @@ export default function CustomerDetail() {
                 </View>
                 <T size={12} color={C.muted}>Tạo ngày {c.createdAt}</T>
               </View>
-              <OverflowDeleteMenu
-                confirmTitle={`Xóa khách hàng ${c.name}?`}
-                confirmMessage="Khách hàng sẽ bị xóa khỏi danh sách. Thao tác không thể hoàn tác."
-                onDelete={() => { deleteCustomer(c.id); router.dismissTo('/customers'); }}
-              />
             </View>
-            {(c.phone.trim() !== '' || c.email.trim() !== '') && (
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {c.phone.trim() !== '' && <ContactButton icon="phone" label="Gọi" tone={tones.green} onPress={() => Linking.openURL(`tel:${c.phone.replace(/\s/g, '')}`)} />}
-                {c.email.trim() !== '' && <ContactButton icon="mail" label="Email" tone={tones.blue} onPress={() => Linking.openURL(`mailto:${c.email}`)} />}
-              </View>
-            )}
+            <ActionRow
+              phone={c.phone} email={c.email}
+              onCall={() => Linking.openURL(`tel:${c.phone.replace(/\s/g, '')}`)}
+              onEmail={() => Linking.openURL(`mailto:${c.email}`)}
+              menu={{
+                confirmTitle: `Xóa khách hàng ${c.name}?`,
+                confirmMessage: 'Khách hàng sẽ bị xóa khỏi danh sách. Thao tác không thể hoàn tác.',
+                onDelete: () => { deleteCustomer(c.id); router.dismissTo('/customers'); },
+              }}
+            />
           </View>
 
           <Tabs value={tab} onChange={setTab}
@@ -551,16 +550,6 @@ export default function CustomerDetail() {
         </ScrollView>
       </BottomSheet>
     </Screen>
-  );
-}
-
-function ContactButton({ icon, label, tone, onPress }: { icon: IconName; label: string; tone: { bg: string; fg: string }; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress}
-      style={{ width: 82, height: 34, borderRadius: 10, backgroundColor: tone.bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
-      <Icon name={icon} size={14} color={tone.fg} />
-      <T size={12} w={600} color={tone.fg}>{label}</T>
-    </Pressable>
   );
 }
 

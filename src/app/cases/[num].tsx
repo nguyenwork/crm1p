@@ -5,7 +5,7 @@ import { SearchableDropdown } from '../../components/FieldControls';
 import { Icon, type IconName } from '../../components/Icon';
 import {
   ActivityList, Badge, BottomBar, BottomSheet, Button, Card, Chip, CommentOrEditBar,
-  DetailFieldTable, DetailHeader, EditDialog, Empty, OverflowDeleteMenu, Popover, Screen, T, Tabs, font, usePopover,
+  ActionRow, DetailFieldTable, DetailHeader, EditDialog, Empty, Popover, Screen, T, Tabs, font, usePopover,
 } from '../../components/ui';
 import { CASE_KINDS, CASE_PRODUCTS, CASE_SOURCES, ME, type Case, type CaseEmailRecord } from '../../data/mock';
 import { useStore } from '../../data/store';
@@ -49,13 +49,15 @@ export default function CaseDetail() {
   const { num } = useLocalSearchParams<{ num: string }>();
   const {
     cases, customers, tasks, departments, users, caseEmails, caseCalls,
-    setCaseStatus, updateCase, deleteCase, logCaseEmail, logCaseCall, addComment, caseActivity,
+    setCaseStatus, updateCase, updateTask, deleteCase, logCaseEmail, logCaseCall, addComment, caseActivity,
   } = useStore();
   const [tab, setTab] = useState<CaseTab>('act');
   const [form, setForm] = useState<CaseForm | null>(null);
   const [editingField, setEditingField] = useState<CaseEditField | null>(null);
   const [editingAll, setEditingAll] = useState(false);
   const [formError, setFormError] = useState('');
+  const [relinking, setRelinking] = useState(false);
+  const [relinkId, setRelinkId] = useState('');
   const [previewEmail, setPreviewEmail] = useState<CaseEmailRecord | null>(null);
   const statusMenu = usePopover();
   const assigneeMenu = usePopover();
@@ -149,6 +151,15 @@ export default function CaseDetail() {
     closeEditor();
   };
 
+  const openRelink = () => { setRelinkId(customer?.id ?? ''); setRelinking(true); };
+  const saveRelink = () => {
+    const next = customers.find((c) => c.id === relinkId);
+    if (!next) return;
+    updateCase(item.num, { customer: next.name });
+    tasks.filter((t) => t.caseNum === item.num).forEach((t) => updateTask(t.id, { customer: next.name }));
+    setRelinking(false);
+  };
+
   const handleCall = () => {
     const phone = customer?.phone?.trim();
     if (!phone) return;
@@ -171,16 +182,9 @@ export default function CaseDetail() {
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <DetailHeader title={`Case ${item.num}`} fallback="/cases" />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 28, gap: 14 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Chỉnh sửa tiêu đề case" onPress={() => openFieldEditor('title')} style={{ flex: 1 }}>
-              <T size={20} w={700} style={{ lineHeight: 26 }}>{item.title}</T>
-            </Pressable>
-            <OverflowDeleteMenu
-              confirmTitle={`Xóa Case ${item.num}?`}
-              confirmMessage="Case sẽ bị xóa khỏi danh sách. Thao tác không thể hoàn tác."
-              onDelete={() => { deleteCase(item.num); router.dismissTo('/cases'); }}
-            />
-          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Chỉnh sửa tiêu đề case" onPress={() => openFieldEditor('title')}>
+            <T size={20} w={700} style={{ lineHeight: 26 }}>{item.title}</T>
+          </Pressable>
 
           {/* Khung nhỏ bên dưới tên case: Thời gian tạo (trái) & Tạo bởi (phải) */}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: C.lineSoft, borderRadius: 12, backgroundColor: C.white }}>
@@ -197,7 +201,6 @@ export default function CaseDetail() {
           {/* Khung Trạng thái (trái) & Người xử lý (phải, click để chọn người dùng) */}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: C.line, borderRadius: 14, backgroundColor: C.white }}>
             <View style={{ gap: 4, alignItems: 'flex-start' }}>
-              <T size={11.5} color={C.muted}>Trạng thái</T>
               <View ref={statusMenu.ref} collapsable={false}>
                 <Pressable accessibilityRole="button" accessibilityLabel="Đổi trạng thái case" onPress={statusMenu.open}
                   style={{ height: 34, paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: tone.bg, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -208,7 +211,6 @@ export default function CaseDetail() {
             </View>
 
             <View style={{ gap: 4, alignItems: 'flex-end', flex: 1 }}>
-              <T size={11.5} color={C.muted}>Người xử lý</T>
               <View ref={assigneeMenu.ref} collapsable={false}>
                 <Pressable accessibilityRole="button" accessibilityLabel="Chọn người xử lý" onPress={assigneeMenu.open}
                   style={{ height: 34, paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: C.soft, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -227,20 +229,28 @@ export default function CaseDetail() {
               value: item.customer,
               onPress: customer ? () => router.push(`/customers/${customer.id}`) : undefined,
               locked: !customer,
+              rightAction: <InlineActionButton icon="edit" label="Sửa" tone={{ bg: C.soft, fg: C.ink }} onPress={openRelink} />,
             },
             {
               key: 'phone',
               label: 'SĐT',
               value: phoneValue || '—',
-              rightAction: phoneValue ? <InlineActionButton icon="phone" label="Gọi" tone={tones.green} onPress={handleCall} /> : undefined,
             },
             {
               key: 'email',
               label: 'Email',
               value: emailValue || '—',
-              rightAction: emailValue ? <InlineActionButton icon="send" label="Gửi" tone={tones.blue} onPress={handleSendEmail} /> : undefined,
             },
           ]} />
+
+          <ActionRow
+            phone={phoneValue} email={emailValue} onCall={handleCall} onEmail={handleSendEmail}
+            menu={{
+              confirmTitle: `Xóa Case ${item.num}?`,
+              confirmMessage: 'Case sẽ bị xóa khỏi danh sách. Thao tác không thể hoàn tác.',
+              onDelete: () => { deleteCase(item.num); router.dismissTo('/cases'); },
+            }}
+          />
 
           {/* Khung tiếp theo: Bộ phận, Nguồn tiếp nhận, Loại, Mức độ ưu tiên, Sản phẩm, Lý do liên hệ, Nội dung xử lý, Ghi chú, File đính kèm */}
           <DetailFieldTable rows={[
@@ -347,12 +357,19 @@ export default function CaseDetail() {
             style={{ minHeight: 42, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: u.name === currentAssignee ? C.mintSoft : 'transparent' }}>
             <View style={{ flex: 1 }}>
               <T size={13} w={u.name === currentAssignee ? 700 : 500}>{u.name}</T>
-              <T size={11.5} color={C.muted}>{departments.find((d) => d.id === u.departmentId)?.name ?? ''}</T>
+              <T size={11.5} color={C.muted}>{u.position}</T>
             </View>
             {u.name === currentAssignee && <Icon name="check" size={16} color={C.green} />}
           </Pressable>
         ))}
       </Popover>
+
+      {/* Gắn case với khách hàng khác */}
+      <EditDialog visible={relinking} title="Đổi khách hàng của case" onCancel={() => setRelinking(false)} onSave={saveRelink}>
+        <SearchableDropdown value={relinkId} placeholder="Chọn khách hàng" searchPlaceholder="Tìm theo tên hoặc số điện thoại"
+          options={customers.map((c) => ({ value: c.id, label: `${c.name} · ${c.phone}`, searchText: `${c.name} ${c.phone} ${c.cif}` }))}
+          onChange={setRelinkId} />
+      </EditDialog>
 
       {/* Chỉnh sửa từng trường */}
       <EditDialog

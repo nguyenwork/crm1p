@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { CalendarDateField, SearchableDropdown } from '../../components/FieldControls';
 import { Icon } from '../../components/Icon';
 import {
   ActivityList, BottomBar, BottomSheet, Button, Chip, CommentOrEditBar,
-  DetailFieldTable, DetailHeader, EditDialog, Empty, OverflowDeleteMenu, Popover, Screen, T, Tabs, font, usePopover,
+  ActionRow, DetailFieldTable, DetailHeader, EditDialog, Empty, Popover, Screen, T, Tabs, font, usePopover,
 } from '../../components/ui';
 import { ME, type Task } from '../../data/mock';
 import { useStore } from '../../data/store';
@@ -122,16 +122,9 @@ export default function TaskDetail() {
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <DetailHeader title="Task" fallback="/tasks" />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 28, gap: 14 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Chỉnh sửa tiêu đề task" onPress={() => openFieldEditor('title')} style={{ flex: 1 }}>
-              <T size={20} w={700} style={{ lineHeight: 26 }}>{item.title}</T>
-            </Pressable>
-            <OverflowDeleteMenu
-              confirmTitle={`Xóa Task "${item.title}"?`}
-              confirmMessage="Task sẽ bị xóa khỏi danh sách. Thao tác không thể hoàn tác."
-              onDelete={() => { deleteTask(item.id); router.dismissTo('/tasks'); }}
-            />
-          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Chỉnh sửa tiêu đề task" onPress={() => openFieldEditor('title')}>
+            <T size={20} w={700} style={{ lineHeight: 26 }}>{item.title}</T>
+          </Pressable>
 
           {/* Khung nhỏ bên dưới tên task: Thời gian tạo (trái) & Tạo bởi (phải) */}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: C.lineSoft, borderRadius: 12, backgroundColor: C.white }}>
@@ -148,7 +141,6 @@ export default function TaskDetail() {
           {/* Khung Trạng thái (trái) & Người xử lý (phải, click để chọn người dùng) */}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: C.line, borderRadius: 14, backgroundColor: C.white }}>
             <View style={{ gap: 4, alignItems: 'flex-start' }}>
-              <T size={11.5} color={C.muted}>Trạng thái</T>
               <View ref={statusMenu.ref} collapsable={false}>
                 <Pressable accessibilityRole="button" accessibilityLabel="Đổi trạng thái task" onPress={statusMenu.open}
                   style={{ height: 34, paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: tone.bg, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -159,7 +151,6 @@ export default function TaskDetail() {
             </View>
 
             <View style={{ gap: 4, alignItems: 'flex-end', flex: 1 }}>
-              <T size={11.5} color={C.muted}>Người xử lý</T>
               <View ref={assigneeMenu.ref} collapsable={false}>
                 <Pressable accessibilityRole="button" accessibilityLabel="Chọn người xử lý" onPress={assigneeMenu.open}
                   style={{ height: 34, paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: C.soft, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -187,6 +178,17 @@ export default function TaskDetail() {
             { key: 'prio', label: 'Mức độ ưu tiên', value: priority[item.prio].label, editable: true, onPress: () => openFieldEditor('prio') },
             { key: 'due', label: 'Hạn hoàn thành', value: item.due, editable: true, onPress: () => openFieldEditor('due') },
           ]} />
+
+          <ActionRow
+            phone={customer?.phone} email={customer?.email}
+            onCall={() => Linking.openURL(`tel:${customer!.phone.replace(/\s/g, '')}`)}
+            onEmail={() => Linking.openURL(`mailto:${customer!.email}`)}
+            menu={{
+              confirmTitle: `Xóa Task "${item.title}"?`,
+              confirmMessage: 'Task sẽ bị xóa khỏi danh sách. Thao tác không thể hoàn tác.',
+              onDelete: () => { deleteTask(item.id); router.dismissTo('/tasks'); },
+            }}
+          />
 
           <Tabs value={tab} onChange={setTab} tabs={[['desc', 'Mô tả'], ['act', 'Hoạt động']]} />
 
@@ -222,7 +224,7 @@ export default function TaskDetail() {
             style={{ minHeight: 42, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: u.name === currentAssignee ? C.mintSoft : 'transparent' }}>
             <View style={{ flex: 1 }}>
               <T size={13} w={u.name === currentAssignee ? 700 : 500}>{u.name}</T>
-              <T size={11.5} color={C.muted}>{departments.find((d) => d.id === u.departmentId)?.name ?? ''}</T>
+              <T size={11.5} color={C.muted}>{u.position}</T>
             </View>
             {u.name === currentAssignee && <Icon name="check" size={16} color={C.green} />}
           </Pressable>

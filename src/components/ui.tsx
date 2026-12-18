@@ -1,9 +1,9 @@
 import { GUTTER, HEADER_GUTTER, LABEL_COL } from '../layout';
 import { router, type Href } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
 import { Animated, Easing, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextProps, type ViewStyle, type StyleProp } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ACTIVE_THEME, avatarTones, C, R, type Tone } from '../theme';
+import { ACTIVE_THEME, avatarTones, C, R, tones, type Tone } from '../theme';
 import { ME, NOTIFICATIONS, type Activity } from '../data/mock';
 import { Icon, type IconName } from './Icon';
 import { useStore } from '../data/store';
@@ -296,20 +296,20 @@ export function CommentOrEditBar({ onSend, onEdit, placeholder = 'Viết bình l
           accessibilityLabel="Gửi bình luận"
           onPress={send}
           {...(Platform.OS === 'web' ? { onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } : {})}
-          style={{ height: 44, paddingHorizontal: 16, borderRadius: R.pill, backgroundColor: C.mint, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+          style={{ height: 44, paddingHorizontal: 16, borderRadius: R.pill, backgroundColor: C.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
         >
-          <Icon name="send" size={16} color={C.greenInk} />
-          <T size={13.5} w={600} color={C.greenInk}>Gửi</T>
+          <Icon name="send" size={16} color={C.white} />
+          <T size={13.5} w={600} color={C.white}>Gửi</T>
         </Pressable>
       ) : (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Sửa"
           onPress={onEdit}
-          style={{ height: 44, paddingHorizontal: 16, borderRadius: R.pill, backgroundColor: C.mint, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+          style={{ height: 44, paddingHorizontal: 16, borderRadius: R.pill, backgroundColor: C.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
         >
-          <Icon name="edit" size={16} color={C.greenInk} />
-          <T size={13.5} w={600} color={C.greenInk}>Sửa</T>
+          <Icon name="edit" size={16} color={C.white} />
+          <T size={13.5} w={600} color={C.white}>Sửa</T>
         </Pressable>
       )}
     </View>
@@ -427,18 +427,43 @@ const s = StyleSheet.create({
 // ---- Nút: 3 mức nhấn mạnh (chính / phụ / nguy hiểm) ----
 export function Button({ label, onPress, variant = 'secondary', style }: { label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger' | 'dangerOutline'; style?: StyleProp<ViewStyle> }) {
   const { scale, onPressIn, onPressOut } = usePressScale(0.97);
+  // Kiểu "navbar": viên thuốc, viền đậm 1.5, nút chính nền đen (giống tab đang chọn của thanh điều hướng).
   const look = {
-    primary: { bg: C.mint, fg: C.greenInk, border: C.mint },
-    secondary: { bg: C.white, fg: C.ink, border: C.line },
+    primary: { bg: C.ink, fg: C.white, border: C.ink },
+    secondary: { bg: C.white, fg: C.ink, border: C.ink },
     danger: { bg: C.red, fg: '#FFFFFF', border: C.red },
     dangerOutline: { bg: C.white, fg: C.red, border: C.red },
   }[variant];
   return (
     <Pressable accessibilityRole="button" onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut} style={[{ flex: 1 }, style]}>
-      <Animated.View style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: R.button, borderWidth: 1, backgroundColor: look.bg, borderColor: look.border, transform: [{ scale }] }}>
+      <Animated.View style={{ height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 999, borderWidth: 1.5, backgroundColor: look.bg, borderColor: look.border, transform: [{ scale }] }}>
         <T size={14} w={600} color={look.fg}>{label}</T>
       </Animated.View>
     </Pressable>
+  );
+}
+
+// ---- Hàng nút Gọi / Email / ⋯ của màn chi tiết: Gọi & Email giãn đều, nút ⋯ giữ cỡ cũ ----
+export function ContactButton({ icon, label, tone, onPress }: { icon: IconName; label: string; tone: { bg: string; fg: string }; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress}
+      style={{ flex: 1, height: 34, borderRadius: 10, backgroundColor: tone.bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
+      <Icon name={icon} size={14} color={tone.fg} />
+      <T size={12} w={600} color={tone.fg}>{label}</T>
+    </Pressable>
+  );
+}
+export function ActionRow({ phone, email, onCall, onEmail, menu }: {
+  phone?: string; email?: string; onCall?: () => void; onEmail?: () => void;
+  menu: ComponentProps<typeof OverflowDeleteMenu>;
+}) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      {Boolean(phone?.trim()) && onCall && <ContactButton icon="phone" label="Gọi" tone={tones.green} onPress={onCall} />}
+      {Boolean(email?.trim()) && onEmail && <ContactButton icon="mail" label="Email" tone={tones.blue} onPress={onEmail} />}
+      {!(phone?.trim() && onCall) && !(email?.trim() && onEmail) && <View style={{ flex: 1 }} />}
+      <OverflowDeleteMenu {...menu} />
+    </View>
   );
 }
 
@@ -449,9 +474,9 @@ export function Fab({ label, onPress }: { label: string; onPress: () => void }) 
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut}
       style={{ position: 'absolute', right: 20, bottom: Math.max(bottom, 12) + 4 + 56 + 14 }}>
-      <Animated.View style={{ height: 56, minWidth: 56, paddingHorizontal: 18, borderRadius: 28, backgroundColor: C.mint, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, boxShadow: '0 6px 18px rgba(29,36,29,0.25)', elevation: 6, transform: [{ scale }] }}>
-        <Icon name="plus" size={22} color={C.greenInk} />
-        <T size={14} w={600} color={C.greenInk}>Thêm</T>
+      <Animated.View style={{ height: 56, minWidth: 56, paddingHorizontal: 18, borderRadius: 28, backgroundColor: C.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, boxShadow: '0 6px 18px rgba(29,36,29,0.25)', elevation: 6, transform: [{ scale }] }}>
+        <Icon name="plus" size={22} color={C.white} />
+        <T size={14} w={600} color={C.white}>Thêm</T>
       </Animated.View>
     </Pressable>
   );

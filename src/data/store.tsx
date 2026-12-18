@@ -142,20 +142,29 @@ function useStoreValue() {
       }
     },
     addUser: (user: Omit<User, 'id'>) => setUsers((list) => [...list, { ...user, id: createId('user') }]),
-    updateUser: (id: string, changes: Omit<User, 'id'>) =>
+    updateUser: (id: string, changes: Partial<Omit<User, 'id'>>) =>
       setUsers((list) => list.map((user) => (user.id === id ? { ...user, ...changes } : user))),
     deleteUser: (id: string) => setUsers((list) => list.filter((user) => user.id !== id)),
+    addDepartmentMember: (departmentId: string, userId: string) =>
+      setUsers((list) => list.map((user) => user.id === userId && !user.departmentIds.includes(departmentId)
+        ? { ...user, departmentIds: [...user.departmentIds, departmentId] } : user)),
+    removeDepartmentMember: (departmentId: string, userId: string) =>
+      setUsers((list) => list.map((user) => user.id === userId
+        ? { ...user, departmentIds: user.departmentIds.filter((item) => item !== departmentId) } : user)),
     addDepartment: (department: Omit<Department, 'id'>) =>
       setDepartments((list) => [...list, { ...department, id: createId('department') }]),
     updateDepartment: (id: string, changes: Omit<Department, 'id'>) =>
       setDepartments((list) => list.map((department) => (department.id === id ? { ...department, ...changes } : department))),
     deleteDepartment: (id: string, replacementId?: string) => {
-      const inUse = users.some((user) => user.departmentId === id) || cases.some((item) => item.departmentId === id);
+      const inUse = users.some((user) => user.departmentIds.includes(id)) || cases.some((item) => item.departmentId === id);
       if (inUse && (!replacementId || replacementId === id || !departments.some((department) => department.id === replacementId))) return false;
       if (replacementId) {
-        setUsers((list) => list.map((user) => user.departmentId === id ? { ...user, departmentId: replacementId } : user));
+        setUsers((list) => list.map((user) => user.departmentIds.includes(id)
+          ? { ...user, departmentIds: Array.from(new Set(user.departmentIds.map((item) => item === id ? replacementId : item))) } : user));
         setCases((list) => list.map((item) => item.departmentId === id ? { ...item, departmentId: replacementId } : item));
       }
+      setUsers((list) => list.map((user) => user.departmentIds.includes(id)
+        ? { ...user, departmentIds: user.departmentIds.filter((item) => item !== id) } : user));
       setDepartments((list) => list.filter((department) => department.id !== id));
       return true;
     },

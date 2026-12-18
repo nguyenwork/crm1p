@@ -5,7 +5,7 @@ import { SearchableDropdown } from '../../components/FieldControls';
 import { Icon, type IconName } from '../../components/Icon';
 import {
   ActivityList, Badge, BottomBar, BottomSheet, Button, Card, Chip, CommentOrEditBar,
-  ActionRow, DetailFieldTable, DetailHeader, EditDialog, Empty, Popover, Screen, T, Tabs, font, usePopover,
+  ActionRow, RelationEditButton, DetailFieldTable, DetailHeader, EditDialog, Empty, Popover, Screen, T, Tabs, font, usePopover,
 } from '../../components/ui';
 import { CASE_KINDS, CASE_PRODUCTS, CASE_SOURCES, ME, type Case, type CaseEmailRecord } from '../../data/mock';
 import { useStore } from '../../data/store';
@@ -180,7 +180,7 @@ export default function CaseDetail() {
   return (
     <Screen>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <DetailHeader title={`Case ${item.num}`} fallback="/cases" />
+        <DetailHeader title="Case" fallback="/cases" />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 28, gap: 14 }}>
           <Pressable accessibilityRole="button" accessibilityLabel="Chỉnh sửa tiêu đề case" onPress={() => openFieldEditor('title')}>
             <T size={20} w={700} style={{ lineHeight: 26 }}>{item.title}</T>
@@ -229,7 +229,7 @@ export default function CaseDetail() {
               value: item.customer,
               onPress: customer ? () => router.push(`/customers/${customer.id}`) : undefined,
               locked: !customer,
-              rightAction: <InlineActionButton icon="edit" label="Sửa" tone={{ bg: C.soft, fg: C.ink }} onPress={openRelink} />,
+              rightAction: <RelationEditButton onPress={openRelink} label="Đổi khách hàng" />,
             },
             {
               key: 'phone',
@@ -503,16 +503,6 @@ export default function CaseDetail() {
         </View>
       </Modal>
     </Screen>
-  );
-}
-
-function InlineActionButton({ icon, label, tone, onPress }: { icon: IconName; label: string; tone: { bg: string; fg: string }; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress}
-      style={{ height: 30, paddingHorizontal: 10, borderRadius: 9, backgroundColor: tone.bg, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-      <Icon name={icon} size={13} color={tone.fg} />
-      <T size={12} w={600} color={tone.fg}>{label}</T>
-    </Pressable>
   );
 }
 

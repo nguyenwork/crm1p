@@ -4,10 +4,11 @@ import { matchesCriteria, SearchWithFilter, type Criterion, type FilterField } f
 import { isOverdue, TaskCard } from '../../components/cards';
 import type { DateValue } from '../../components/DateFilter';
 import { FilterBar } from '../../components/FilterBar';
-import { Empty, ListHeader, Screen, SkeletonList } from '../../components/ui';
+import { Empty, Fab, ListHeader, Screen, SkeletonList } from '../../components/ui';
 import type { Task } from '../../data/mock';
 import { useStore } from '../../data/store';
 import { inRange, parseDay, PRESETS, type PresetKey } from '../../dates';
+import { TaskFormSheet } from '../../components/forms';
 import { GUTTER } from '../../layout';
 import { priority, taskStatus, type TaskStatus } from '../../theme';
 
@@ -15,6 +16,7 @@ type TaskFieldId = 'title' | 'status' | 'prio' | 'due' | 'caseNum' | 'customer' 
 
 export default function Tasks() {
   const { loading, tasks } = useStore();
+  const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState('');
   const [criteria, setCriteria] = useState<Criterion<TaskFieldId>[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -64,6 +66,8 @@ export default function Tasks() {
         ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Không có task nào phù hợp." />}
         renderItem={({ item }) => <TaskCard item={item} />}
       />
+      <Fab label="Tạo task mới" onPress={() => setAdding(true)} />
+      <TaskFormSheet visible={adding} onClose={() => setAdding(false)} />
     </Screen>
   );
 }

@@ -5,7 +5,7 @@ import { CalendarDateField, SearchableDropdown } from '../../components/FieldCon
 import { Icon } from '../../components/Icon';
 import {
   ActivityList, BottomBar, BottomSheet, Button, Chip, CommentOrEditBar,
-  ActionRow, DetailFieldTable, DetailHeader, EditDialog, Empty, Popover, Screen, T, Tabs, font, usePopover,
+  ActionRow, RelationEditButton, DetailFieldTable, DetailHeader, EditDialog, Empty, Popover, Screen, T, Tabs, font, usePopover,
 } from '../../components/ui';
 import { ME, type Task } from '../../data/mock';
 import { useStore } from '../../data/store';
@@ -32,12 +32,14 @@ const TASK_FIELD_LABELS: Record<TaskEditField, string> = {
 
 export default function TaskDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tasks, customers, users, departments, setTaskStatus, updateTask, deleteTask, addComment, taskActivity } = useStore();
+  const { tasks, cases, customers, users, departments, setTaskStatus, updateTask, deleteTask, addComment, taskActivity } = useStore();
   const [tab, setTab] = useState<'desc' | 'act'>('desc');
   const [form, setForm] = useState<TaskForm | null>(null);
   const [editingField, setEditingField] = useState<TaskEditField | null>(null);
   const [editingAll, setEditingAll] = useState(false);
   const [formError, setFormError] = useState('');
+  const [relation, setRelation] = useState<'case' | 'customer' | null>(null);
+  const [relationId, setRelationId] = useState('');
   const statusMenu = usePopover();
   const assigneeMenu = usePopover();
 
@@ -47,6 +49,21 @@ export default function TaskDetail() {
   const customer = customers.find((c) => c.name === item.customer);
   const { tone } = taskStatus[item.status];
   const currentAssignee = item.assignee || ME;
+
+  const openRelation = (kind: 'case' | 'customer') => {
+    setRelationId(kind === 'case' ? item.caseNum : customer?.id ?? '');
+    setRelation(kind);
+  };
+  const saveRelation = () => {
+    if (relation === 'case') {
+      const c = cases.find((x) => x.num === relationId);
+      if (c) updateTask(item.id, { caseNum: c.num, customer: c.customer });
+    } else {
+      const c = customers.find((x) => x.id === relationId);
+      if (c) updateTask(item.id, { customer: c.name });
+    }
+    setRelation(null);
+  };
 
   const baseForm = (): TaskForm => ({
     title: item.title,
@@ -173,8 +190,8 @@ export default function TaskDetail() {
           </Pressable>
 
           <DetailFieldTable rows={[
-            { key: 'case', label: 'Liên quan', value: `Case ${item.caseNum}`, onPress: () => router.push(`/cases/${item.caseNum}`) },
-            { key: 'customer', label: 'Khách hàng', value: item.customer, onPress: customer ? () => router.push(`/customers/${customer.id}`) : undefined, locked: !customer },
+            { key: 'case', label: 'Liên quan', value: `Case ${item.caseNum}`, onPress: () => router.push(`/cases/${item.caseNum}`), rightAction: <RelationEditButton onPress={() => openRelation('case')} label="Đổi case liên quan" /> },
+            { key: 'customer', label: 'Khách hàng', value: item.customer, onPress: customer ? () => router.push(`/customers/${customer.id}`) : undefined, locked: !customer, rightAction: <RelationEditButton onPress={() => openRelation('customer')} label="Đổi khách hàng" /> },
             { key: 'prio', label: 'Mức độ ưu tiên', value: priority[item.prio].label, editable: true, onPress: () => openFieldEditor('prio') },
             { key: 'due', label: 'Hạn hoàn thành', value: item.due, editable: true, onPress: () => openFieldEditor('due') },
           ]} />
@@ -230,6 +247,18 @@ export default function TaskDetail() {
           </Pressable>
         ))}
       </Popover>
+
+      <EditDialog visible={relation !== null} title={relation === 'case' ? 'Đổi case liên quan' : 'Đổi khách hàng'} onCancel={() => setRelation(null)} onSave={saveRelation}>
+        {relation === 'case' ? (
+          <SearchableDropdown value={relationId} placeholder="Chọn case" searchPlaceholder="Tìm theo số case hoặc tiêu đề"
+            options={cases.map((c) => ({ value: c.num, label: `Case ${c.num} · ${c.title}`, searchText: `${c.num} ${c.title} ${c.customer}` }))}
+            onChange={setRelationId} />
+        ) : (
+          <SearchableDropdown value={relationId} placeholder="Chọn khách hàng" searchPlaceholder="Tìm theo tên hoặc số điện thoại"
+            options={customers.map((c) => ({ value: c.id, label: `${c.name} · ${c.phone}`, searchText: `${c.name} ${c.phone}` }))}
+            onChange={setRelationId} />
+        )}
+      </EditDialog>
 
       <EditDialog
         visible={form !== null && editingField !== null}

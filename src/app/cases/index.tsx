@@ -5,10 +5,11 @@ import { matchesCriteria, SearchWithFilter, type Criterion, type FilterField } f
 import { CaseCard } from '../../components/cards';
 import type { DateValue } from '../../components/DateFilter';
 import { FilterBar } from '../../components/FilterBar';
-import { Empty, ListHeader, Screen, SkeletonList } from '../../components/ui';
+import { Empty, Fab, ListHeader, Screen, SkeletonList } from '../../components/ui';
 import { CASE_KINDS, CASE_PRODUCTS, CASE_SOURCES, type Case } from '../../data/mock';
 import { useStore } from '../../data/store';
 import { inRange, parseDay, PRESETS, type PresetKey } from '../../dates';
+import { CaseFormSheet } from '../../components/forms';
 import { GUTTER } from '../../layout';
 import { caseStatus, priority, type CaseStatus } from '../../theme';
 
@@ -20,6 +21,7 @@ export default function Cases() {
   // /cases?active=1: chỉ các case đang xử lý (nút "Xem tất cả" ở trang chủ)
   const activeOnly = useLocalSearchParams<{ active?: string }>().active === '1';
   const { loading, cases, departments } = useStore();
+  const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState('');
   const [criteria, setCriteria] = useState<Criterion<CaseFieldId>[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -76,6 +78,8 @@ export default function Cases() {
         ListEmptyComponent={loading ? <SkeletonList /> : <Empty text="Không có case nào phù hợp." />}
         renderItem={({ item }) => <CaseCard item={item} />}
       />
+      <Fab label="Tạo case mới" onPress={() => setAdding(true)} />
+      <CaseFormSheet visible={adding} onClose={() => setAdding(false)} />
     </Screen>
   );
 }

@@ -2,10 +2,11 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { matchesCriteria, SearchWithFilter, type Criterion, type FilterField } from '../../components/AdvancedFilter';
-import { Avatar, Badge, Card, Empty, initials, ListHeader, Screen, SkeletonList, T } from '../../components/ui';
+import { Avatar, Badge, Card, Empty, initials, ListHeader, Screen, SkeletonList, T, Fab } from '../../components/ui';
 import { getLatestCustomerDocument } from '../../data/customerDocuments';
 import { CUSTOMER_EXTRA, type Customer } from '../../data/mock';
 import { useStore } from '../../data/store';
+import { CustomerFormSheet } from '../../components/forms';
 import { GUTTER } from '../../layout';
 import { avatarTones, C, tones } from '../../theme';
 
@@ -16,6 +17,7 @@ type FieldId =
 
 export default function Customers() {
   const { loading, customers, cases, customerDocuments } = useStore();
+  const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState('');
   const [criteria, setCriteria] = useState<Criterion<FieldId>[]>([]);
   const q = query.trim().toLowerCase();
@@ -78,6 +80,8 @@ export default function Customers() {
           );
         }}
       />
+      <Fab label="Thêm khách hàng" onPress={() => setAdding(true)} />
+      <CustomerFormSheet visible={adding} onClose={() => setAdding(false)} />
     </Screen>
   );
 }

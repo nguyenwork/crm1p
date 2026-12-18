@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import type { CaseStatus, TaskStatus } from '../theme';
 import {
   CASES, CASE_CALLS, CASE_EMAILS, CASE_EXTRA, CUSTOMERS, CUSTOMER_ACTIVITY, CUSTOMER_DOCUMENTS,
-  DEPARTMENTS, ME, SHARED_SUPPORT_EMAIL, TASKS, TASK_EXTRA, USERS,
+  DEPARTMENTS, ME, SHARED_SUPPORT_EMAIL, TASKS, TODAY, TASK_EXTRA, USERS,
   type Activity, type Case, type CaseCallRecord, type CaseEmailRecord, type Customer, type CustomerDocument,
   type CustomerFieldChange, type CustomerHistoryEntry, type Department, type Task, type User,
 } from './mock';
@@ -46,6 +46,9 @@ const compareDocuments = (before?: CustomerDocument, after?: CustomerDocument, c
         : after?.[key] ?? '';
     return oldValue === newValue ? [] : [{ field, oldValue, newValue }];
   });
+
+const fmtDay = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+const nowClock = () => { const n = new Date(); return `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`; };
 
 function useStoreValue() {
   const [cases, setCases] = useState(CASES);
@@ -91,6 +94,24 @@ function useStoreValue() {
     caseCalls,
     notifRead,
     markNotifRead: () => setNotifRead(true),
+    addCustomer: (customer: Omit<Customer, 'id' | 'createdAt'>) => {
+      const id = createId('customer');
+      const d = TODAY;
+      const createdAt = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+      setCustomers((list) => [{ ...customer, id, createdAt }, ...list]);
+      return id;
+    },
+    addCase: (values: Pick<Case, 'title' | 'customer' | 'departmentId' | 'source' | 'kind' | 'priority' | 'product' | 'contactReason'>) => {
+      const next = String(Math.max(12300, ...cases.map((c) => Number(c.num) || 0)) + 1);
+      const created = `${nowClock()} · ${fmtDay(TODAY)}`;
+      setCases((list) => [{ ...values, num: next, status: 'New', created, by: ME, assignee: ME, resolution: '', notes: '', attachmentName: null }, ...list]);
+      return next;
+    },
+    addTask: (values: Pick<Task, 'title' | 'prio' | 'due' | 'caseNum' | 'customer' | 'description'>) => {
+      const id = createId('task');
+      setTasks((list) => [{ ...values, id, status: 'Not Started', by: ME, assignee: ME, createdAt: `${nowClock()} · ${fmtDay(TODAY)}` }, ...list]);
+      return id;
+    },
     deleteCustomer: (id: string) => setCustomers((list) => list.filter((customer) => customer.id !== id)),
     updateCustomer: (id: string, changes: Partial<Customer>, relatedChanges: CustomerFieldChange[] = []) => {
       const current = customers.find((customer) => customer.id === id);

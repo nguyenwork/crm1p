@@ -6,12 +6,12 @@ import { CalendarDateField, SearchableDropdown } from './FieldControls';
 import { Icon } from './Icon';
 import { Badge, BottomSheet, Button, Chip, T, font } from './ui';
 import {
-  ACCESS_ROLES, type AccessRole, type Customer, type CustomerDocument, type CustomerDocumentStatus,
+  ACCESS_ROLES, CASE_KINDS, CASE_PRODUCTS, CASE_SOURCES, VIETNAM_REGIONS, type AccessRole, type Customer, type CustomerDocument, type CustomerDocumentStatus,
   type Department, type IdentityDocumentType, type User,
 } from '../data/mock';
 import { useStore } from '../data/store';
 import { parseDay } from '../dates';
-import { C, tones } from '../theme';
+import { C, priority, tones } from '../theme';
 
 function Field(props: { label: string; value: string; onChangeText: (value: string) => void } & ComponentProps<typeof TextInput>) {
   const { label, ...inputProps } = props;
@@ -301,6 +301,179 @@ export function DocumentFormSheet({ visible, document, defaultCustomerId, onClos
             onChange={(value) => { const st = documentStatuses.find((x) => x === value); if (st) set('status', st); }} />
           <View style={{ alignSelf: 'flex-start' }}><Badge label={form.status} tone={previewTone} /></View>
         </View>
+        {error !== '' && <T size={12.5} color={C.red}>{error}</T>}
+      </ScrollView>
+      <SheetFooter onCancel={onClose} onSave={save} />
+    </BottomSheet>
+  );
+}
+
+// ======================= KHÁCH HÀNG (thêm) =======================
+const randomCif = () => String(Math.floor(100000000 + Math.random() * 900000000));
+
+export function CustomerFormSheet({ visible, onClose, onSaved }: { visible: boolean; onClose: () => void; onSaved?: (id: string) => void }) {
+  const { customers, addCustomer } = useStore();
+  const blank = () => ({ name: '', type: 'Cá nhân' as Customer['type'], phone: '', email: '', cif: randomCif(), birthDate: '', region: '', address: '' });
+  const [f, setF] = useState(blank);
+  const [error, setError] = useState('');
+  useEffect(() => { if (visible) { setF(blank()); setError(''); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = <K extends keyof ReturnType<typeof blank>>(k: K, v: ReturnType<typeof blank>[K]) => setF((x) => ({ ...x, [k]: v }));
+
+  const save = () => {
+    const name = f.name.trim();
+    if (!name || !f.phone.trim()) return setError('Vui lòng nhập tên và số điện thoại.');
+    if (!/^\d{9}$/.test(f.cif.trim())) return setError('Mã CIF gồm đúng 9 chữ số.');
+    if (customers.some((c) => c.cif === f.cif.trim())) return setError('Mã CIF này đã tồn tại.');
+    if (f.birthDate.trim() && !parseDay(f.birthDate.trim())) return setError('Ngày sinh phải theo định dạng dd/mm/yyyy.');
+    const id = addCustomer({
+      name, type: f.type, phone: f.phone.trim(), email: f.email.trim(), cif: f.cif.trim(),
+      birthDate: f.type === 'Cá nhân' ? f.birthDate.trim() || null : null,
+      region: f.region, permanentAddress: f.address.trim(), contactAddress: f.address.trim(),
+    });
+    onSaved?.(id);
+    onClose();
+  };
+
+  return (
+    <BottomSheet visible={visible} onClose={onClose} maxHeight="92%" padding={20}>
+      <T size={20} w={700} style={{ marginBottom: 12 }}>Thêm khách hàng</T>
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 14, paddingBottom: 14 }}>
+        <View style={{ gap: 8 }}>
+          <T size={13} w={600}>Loại khách hàng</T>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {(['Cá nhân', 'Doanh nghiệp'] as const).map((t) => <Chip key={t} label={t} active={f.type === t} onPress={() => set('type', t)} />)}
+          </View>
+        </View>
+        <Field label="Tên khách hàng *" value={f.name} onChangeText={(v) => set('name', v)} />
+        <Field label="Số điện thoại *" value={f.phone} onChangeText={(v) => set('phone', v)} keyboardType="phone-pad" />
+        <Field label="Email" value={f.email} onChangeText={(v) => set('email', v)} keyboardType="email-address" autoCapitalize="none" />
+        <Field label="Mã CIF (9 chữ số)" value={f.cif} onChangeText={(v) => set('cif', v.replace(/\D/g, '').slice(0, 9))} keyboardType="number-pad" />
+        {f.type === 'Cá nhân' && (
+          <View style={{ gap: 7 }}>
+            <T size={13} w={600}>Ngày sinh</T>
+            <CalendarDateField value={f.birthDate} onChangeText={(v) => set('birthDate', v)} />
+          </View>
+        )}
+        <View style={{ gap: 7 }}>
+          <T size={13} w={600}>Khu vực</T>
+          <SearchableDropdown value={f.region} placeholder="Chọn khu vực" searchPlaceholder="Tìm tỉnh/thành"
+            options={VIETNAM_REGIONS.map((r) => ({ value: r, label: r }))} onChange={(v) => set('region', v)} />
+        </View>
+        <Field label="Địa chỉ" value={f.address} onChangeText={(v) => set('address', v)} />
+        {error !== '' && <T size={12.5} color={C.red}>{error}</T>}
+      </ScrollView>
+      <SheetFooter onCancel={onClose} onSave={save} />
+    </BottomSheet>
+  );
+}
+
+// ======================= CASE (thêm) =======================
+export function CaseFormSheet({ visible, onClose, onSaved }: { visible: boolean; onClose: () => void; onSaved?: (num: string) => void }) {
+  const { customers, departments, addCase } = useStore();
+  const blank = () => ({ title: '', customerId: '', departmentId: departments[0]?.id ?? '', source: CASE_SOURCES[0] as string, kind: CASE_KINDS[0] as string, priority: 'Normal' as keyof typeof priority, product: '', contactReason: '' });
+  const [f, setF] = useState(blank);
+  const [error, setError] = useState('');
+  useEffect(() => { if (visible) { setF(blank()); setError(''); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = <K extends keyof ReturnType<typeof blank>>(k: K, v: ReturnType<typeof blank>[K]) => setF((x) => ({ ...x, [k]: v }));
+
+  const save = () => {
+    const customer = customers.find((c) => c.id === f.customerId);
+    if (!f.title.trim() || !customer) return setError('Vui lòng nhập tiêu đề và chọn khách hàng.');
+    const num = addCase({
+      title: f.title.trim(), customer: customer.name, departmentId: f.departmentId, source: f.source, kind: f.kind,
+      priority: f.priority, product: f.product, contactReason: f.contactReason.trim() || f.title.trim(),
+    });
+    onSaved?.(num);
+    onClose();
+  };
+
+  return (
+    <BottomSheet visible={visible} onClose={onClose} maxHeight="92%" padding={20}>
+      <T size={20} w={700} style={{ marginBottom: 12 }}>Tạo case mới</T>
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 14, paddingBottom: 14 }}>
+        <Field label="Tiêu đề case *" value={f.title} onChangeText={(v) => set('title', v)} />
+        <View style={{ gap: 7 }}>
+          <T size={13} w={600}>Khách hàng *</T>
+          <SearchableDropdown value={f.customerId} placeholder="Chọn khách hàng" searchPlaceholder="Tìm theo tên hoặc số điện thoại"
+            options={customers.map((c) => ({ value: c.id, label: `${c.name} · ${c.phone}`, searchText: `${c.name} ${c.phone} ${c.cif}` }))}
+            onChange={(v) => set('customerId', v)} />
+        </View>
+        <View style={{ gap: 7 }}>
+          <T size={13} w={600}>Bộ phận</T>
+          <SearchableDropdown value={f.departmentId} placeholder="Chọn bộ phận" searchPlaceholder="Tìm bộ phận"
+            options={departments.map((d) => ({ value: d.id, label: d.name }))} onChange={(v) => set('departmentId', v)} />
+        </View>
+        <View style={{ gap: 8 }}>
+          <T size={13} w={600}>Nguồn tiếp nhận</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {CASE_SOURCES.map((o) => <Chip key={o} label={o} active={f.source === o} onPress={() => set('source', o)} />)}
+          </View>
+        </View>
+        <View style={{ gap: 8 }}>
+          <T size={13} w={600}>Loại</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {CASE_KINDS.map((o) => <Chip key={o} label={o} active={f.kind === o} onPress={() => set('kind', o)} />)}
+          </View>
+        </View>
+        <View style={{ gap: 8 }}>
+          <T size={13} w={600}>Mức độ ưu tiên</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {(Object.keys(priority) as (keyof typeof priority)[]).map((k) => <Chip key={k} label={priority[k].label} active={f.priority === k} onPress={() => set('priority', k)} />)}
+          </View>
+        </View>
+        <View style={{ gap: 7 }}>
+          <T size={13} w={600}>Sản phẩm</T>
+          <SearchableDropdown value={f.product} placeholder="Chọn sản phẩm" searchPlaceholder="Tìm sản phẩm"
+            options={CASE_PRODUCTS.map((p) => ({ value: p, label: p }))} onChange={(v) => set('product', v)} />
+        </View>
+        <Field label="Lý do liên hệ" value={f.contactReason} onChangeText={(v) => set('contactReason', v)} multiline />
+        {error !== '' && <T size={12.5} color={C.red}>{error}</T>}
+      </ScrollView>
+      <SheetFooter onCancel={onClose} onSave={save} />
+    </BottomSheet>
+  );
+}
+
+// ======================= TASK (thêm) =======================
+export function TaskFormSheet({ visible, onClose, onSaved }: { visible: boolean; onClose: () => void; onSaved?: (id: string) => void }) {
+  const { cases, addTask } = useStore();
+  const blank = () => ({ title: '', caseNum: '', prio: 'Normal' as keyof typeof priority, due: '', description: '' });
+  const [f, setF] = useState(blank);
+  const [error, setError] = useState('');
+  useEffect(() => { if (visible) { setF(blank()); setError(''); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = <K extends keyof ReturnType<typeof blank>>(k: K, v: ReturnType<typeof blank>[K]) => setF((x) => ({ ...x, [k]: v }));
+
+  const save = () => {
+    const c = cases.find((x) => x.num === f.caseNum);
+    if (!f.title.trim() || !c) return setError('Vui lòng nhập tiêu đề và chọn case liên quan.');
+    if (!f.due.trim() || !parseDay(f.due.trim())) return setError('Vui lòng chọn hạn hoàn thành (dd/mm/yyyy).');
+    const id = addTask({ title: f.title.trim(), prio: f.prio, due: `17:00 · ${f.due.trim()}`, caseNum: c.num, customer: c.customer, description: f.description.trim() });
+    onSaved?.(id);
+    onClose();
+  };
+
+  return (
+    <BottomSheet visible={visible} onClose={onClose} maxHeight="92%" padding={20}>
+      <T size={20} w={700} style={{ marginBottom: 12 }}>Tạo task mới</T>
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 14, paddingBottom: 14 }}>
+        <Field label="Tiêu đề task *" value={f.title} onChangeText={(v) => set('title', v)} />
+        <View style={{ gap: 7 }}>
+          <T size={13} w={600}>Case liên quan *</T>
+          <SearchableDropdown value={f.caseNum} placeholder="Chọn case" searchPlaceholder="Tìm theo số case, tiêu đề, khách hàng"
+            options={cases.map((c) => ({ value: c.num, label: `Case ${c.num} · ${c.title}`, searchText: `${c.num} ${c.title} ${c.customer}` }))}
+            onChange={(v) => set('caseNum', v)} />
+        </View>
+        <View style={{ gap: 8 }}>
+          <T size={13} w={600}>Mức độ ưu tiên</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {(Object.keys(priority) as (keyof typeof priority)[]).map((k) => <Chip key={k} label={priority[k].label} active={f.prio === k} onPress={() => set('prio', k)} />)}
+          </View>
+        </View>
+        <View style={{ gap: 7 }}>
+          <T size={13} w={600}>Hạn hoàn thành *</T>
+          <CalendarDateField value={f.due} onChangeText={(v) => set('due', v)} />
+        </View>
+        <Field label="Mô tả" value={f.description} onChangeText={(v) => set('description', v)} multiline />
         {error !== '' && <T size={12.5} color={C.red}>{error}</T>}
       </ScrollView>
       <SheetFooter onCancel={onClose} onSave={save} />

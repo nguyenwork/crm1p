@@ -443,6 +443,16 @@ export function Button({ label, onPress, variant = 'secondary', style }: { label
   );
 }
 
+// ---- Nút sửa (chỉ icon) cạnh các trường quan hệ 1-n như Khách hàng, Case ----
+export function RelationEditButton({ onPress, label = 'Sửa' }: { onPress: () => void; label?: string }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6}
+      style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name="edit" size={14} color={C.ink} />
+    </Pressable>
+  );
+}
+
 // ---- Hàng nút Gọi / Email / ⋯ của màn chi tiết: Gọi & Email giãn đều, nút ⋯ giữ cỡ cũ ----
 export function ContactButton({ icon, label, tone, onPress }: { icon: IconName; label: string; tone: { bg: string; fg: string }; onPress: () => void }) {
   return (
@@ -474,9 +484,8 @@ export function Fab({ label, onPress }: { label: string; onPress: () => void }) 
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut}
       style={{ position: 'absolute', right: 20, bottom: Math.max(bottom, 12) + 4 + 56 + 14 }}>
-      <Animated.View style={{ height: 56, minWidth: 56, paddingHorizontal: 18, borderRadius: 28, backgroundColor: C.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, boxShadow: '0 6px 18px rgba(29,36,29,0.25)', elevation: 6, transform: [{ scale }] }}>
-        <Icon name="plus" size={22} color={C.white} />
-        <T size={14} w={600} color={C.white}>Thêm</T>
+      <Animated.View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: C.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, boxShadow: '0 6px 18px rgba(29,36,29,0.25)', elevation: 6, transform: [{ scale }] }}>
+        <Icon name="plus" size={24} color={C.white} />
       </Animated.View>
     </Pressable>
   );

@@ -312,13 +312,15 @@ export default function CustomerDetail() {
 
   const editorValue = editingField ? String(form?.[editingField] ?? '') : '';
   const hasDocument = Boolean(latestDocument || c.documentType);
+  // Không cộng trực tiếp c.id: khách hàng mới tạo có id dạng "customer-…" → NaN → Avatar lỗi.
+  const avatarTone = avatarTones[Math.max(0, customers.findIndex((x) => x.id === c.id)) % avatarTones.length];
 
   return (
     <ProfileDetail
       app={getApp('customers')}
       identity={
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Avatar text={initials(c.name)} tone={avatarTones[Math.max(0, (+c.id - 1)) % 4]} size={56} />
+              <Avatar text={initials(c.name)} tone={avatarTone} size={56} />
               <View style={{ flex: 1, gap: 5 }}>
                 <Pressable accessibilityRole="button" accessibilityLabel="Chỉnh sửa tên khách hàng" onPress={() => openFieldEditor('name')}>
                   <T size={18} w={700}>{c.name}</T>

@@ -73,9 +73,10 @@ export function WorkItemDetail({ app, headerTitle, title, createdAt, createdBy, 
           <T size={13} w={600}>{createdBy || '—'}</T>
         </View>
       </View>
+      {/* Một hàng trên mobile: mỗi pill tối đa 60% bề rộng, dài hơn thì chữ rút gọn bằng "…" (không xuống dòng). */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: C.line, borderRadius: 14, backgroundColor: C.white }}>
-        <View style={{ alignItems: 'flex-start' }}>{statusSlot}</View>
-        <View style={{ alignItems: 'flex-end', flex: 1 }}>{assigneeSlot}</View>
+        <View style={{ flexShrink: 1, maxWidth: '60%' }}>{statusSlot}</View>
+        <View style={{ flexShrink: 1, maxWidth: '60%' }}>{assigneeSlot}</View>
       </View>
       {highlight}
       <Actions app={app} contact={contact} menu={menu} />

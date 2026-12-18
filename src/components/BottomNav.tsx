@@ -17,6 +17,9 @@ const items: { href: '/home' | '/customers' | '/cases'; icon: IconName; label: s
 type TabKey = '/home' | '/customers' | '/cases' | 'more';
 type LayoutRect = { x: number; width: number };
 
+// Web không có native driver của Animated; dùng JS driver để không bị cảnh báo.
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+
 export function BottomNav() {
   const path = usePathname();
   const { bottom } = useSafeAreaInsets();
@@ -54,7 +57,7 @@ export function BottomNav() {
   useEffect(() => {
     if (menuOpen) {
       menuAnim.setValue(0);
-      Animated.spring(menuAnim, { toValue: 1, tension: 240, friction: 22, useNativeDriver: true }).start();
+      Animated.spring(menuAnim, { toValue: 1, tension: 240, friction: 22, useNativeDriver: USE_NATIVE_DRIVER }).start();
     }
   }, [menuOpen, menuAnim]);
 
@@ -184,8 +187,8 @@ function SlideTab({ icon, label, accessibilityLabel, active, highlighted, onHove
   onLayout: (x: number, width: number) => void;
 }) {
   const scale = useRef(new Animated.Value(1)).current;
-  const pressIn = () => Animated.spring(scale, { toValue: 0.94, tension: 300, friction: 18, useNativeDriver: true }).start();
-  const pressOut = () => Animated.spring(scale, { toValue: 1, tension: 260, friction: 16, useNativeDriver: true }).start();
+  const pressIn = () => Animated.spring(scale, { toValue: 0.94, tension: 300, friction: 18, useNativeDriver: USE_NATIVE_DRIVER }).start();
+  const pressOut = () => Animated.spring(scale, { toValue: 1, tension: 260, friction: 16, useNativeDriver: USE_NATIVE_DRIVER }).start();
   const fg = highlighted ? C.white : C.ink;
 
   return (

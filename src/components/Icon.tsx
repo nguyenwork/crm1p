@@ -1,5 +1,10 @@
+import type { ComponentProps, ComponentType, ReactNode } from 'react';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { C } from '../theme';
+
+// react-native-svg chưa khai báo `children` cho <Svg> theo kiểu của React 19 → bọc lại cho đúng kiểu.
+type SvgWithChildren = ComponentProps<typeof Svg> & { children?: ReactNode };
+const SvgContainer = Svg as unknown as ComponentType<SvgWithChildren>;
 
 const circle = (cx: number, cy: number, r: number) => <Circle cx={cx} cy={cy} r={r} />;
 const path = (d: string) => <Path d={d} />;
@@ -41,8 +46,8 @@ export type IconName = keyof typeof icons;
 
 export function Icon({ name, size = 20, color = C.ink, width = 1.8 }: { name: IconName; size?: number; color?: string; width?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round">
+    <SvgContainer width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round">
       {icons[name]}
-    </Svg>
+    </SvgContainer>
   );
 }

@@ -14,6 +14,9 @@ const fonts = ACTIVE_THEME === 'classic'
 export type Weight = keyof typeof fonts;
 export const font = (w: Weight = 400) => ({ fontFamily: fonts[w] });
 
+// Web không có native driver của Animated; dùng JS driver để không bị cảnh báo.
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+
 export function T({ size = 14, w = 400, color = C.ink, style, ...rest }: TextProps & { size?: number; w?: Weight; color?: string }) {
   return <Text maxFontSizeMultiplier={1.3} {...rest} style={[font(w), { fontSize: size, color }, style]} />;
 }
@@ -24,7 +27,7 @@ export function Screen({ children }: { children: ReactNode }) {
 
 export function usePressScale(to = 0.96) {
   const scale = useRef(new Animated.Value(1)).current;
-  const go = (v: number) => Animated.timing(scale, { toValue: v, duration: 110, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  const go = (v: number) => Animated.timing(scale, { toValue: v, duration: 110, easing: Easing.out(Easing.quad), useNativeDriver: USE_NATIVE_DRIVER }).start();
   return { scale, onPressIn: () => go(to), onPressOut: () => go(1) };
 }
 
@@ -496,8 +499,8 @@ export function Skeleton({ height = 96, radius = R.card }: { height?: number; ra
   const o = useRef(new Animated.Value(0.45)).current;
   useEffect(() => {
     const loop = Animated.loop(Animated.sequence([
-      Animated.timing(o, { toValue: 1, duration: 800, useNativeDriver: true }),
-      Animated.timing(o, { toValue: 0.45, duration: 800, useNativeDriver: true }),
+      Animated.timing(o, { toValue: 1, duration: 800, useNativeDriver: USE_NATIVE_DRIVER }),
+      Animated.timing(o, { toValue: 0.45, duration: 800, useNativeDriver: USE_NATIVE_DRIVER }),
     ]));
     loop.start();
     return () => loop.stop();
@@ -517,7 +520,7 @@ export function BottomSheet({ visible, onClose, children, maxHeight = '90%', pad
   useEffect(() => {
     if (visible) {
       y.setValue(80);
-      Animated.timing(y, { toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+      Animated.timing(y, { toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: USE_NATIVE_DRIVER }).start();
     }
   }, [visible, y]);
 
@@ -526,9 +529,9 @@ export function BottomSheet({ visible, onClose, children, maxHeight = '90%', pad
     onPanResponderMove: (_, g) => y.setValue(Math.max(0, g.dy)),
     onPanResponderRelease: (_, g) => {
       if (g.dy > 120 || g.vy > 0.9) {
-        Animated.timing(y, { toValue: 600, duration: 160, useNativeDriver: true }).start(() => { y.setValue(0); close.current(); });
+        Animated.timing(y, { toValue: 600, duration: 160, useNativeDriver: USE_NATIVE_DRIVER }).start(() => { y.setValue(0); close.current(); });
       } else {
-        Animated.spring(y, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+        Animated.spring(y, { toValue: 0, useNativeDriver: USE_NATIVE_DRIVER, bounciness: 4 }).start();
       }
     },
   })).current;

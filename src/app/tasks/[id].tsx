@@ -150,8 +150,8 @@ export default function TaskDetail() {
       statusSlot={
         <View ref={statusMenu.ref} collapsable={false}>
           <Pressable accessibilityRole="button" accessibilityLabel="Đổi trạng thái task" onPress={statusMenu.open}
-            style={{ height: 34, paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: tone.bg, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <T size={12.5} w={600} color={tone.fg}>{item.status}</T>
+            style={{ height: 34, maxWidth: '100%', paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: tone.bg, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <T size={12.5} w={600} color={tone.fg} numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>{item.status}</T>
             <Icon name="down" size={14} color={tone.fg} />
           </Pressable>
         </View>
@@ -160,7 +160,7 @@ export default function TaskDetail() {
         <View ref={assigneeMenu.ref} collapsable={false}>
           <Pressable accessibilityRole="button" accessibilityLabel="Chọn người xử lý" onPress={assigneeMenu.open}
             style={{ height: 34, paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: C.soft, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <T size={12.5} w={600} color={C.ink} numberOfLines={1}>{currentAssignee}</T>
+            <T size={12.5} w={600} color={C.ink} numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>{currentAssignee}</T>
             <Icon name="down" size={14} color={C.sub} />
           </Pressable>
         </View>

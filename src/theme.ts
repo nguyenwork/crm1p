@@ -66,6 +66,12 @@ const autumnTones = {
 } satisfies Record<string, Tone>;
 
 export const C = useTheme('autumn') ? autumn : useTheme('monochrome') ? monochrome : classic;
+
+/** rgba từ một màu token (lớp phủ, bóng đổ, nền mờ) — tránh viết màu cứng trong màn hình. */
+export const alpha = (hex: string, value: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${value})`;
+};
 export const tones = useTheme('autumn') ? autumnTones : useTheme('monochrome') ? monochromeTones : classicTones;
 export const R = useTheme('monochrome')
   ? { button: 4, control: 4, card: 6, pill: 4, nav: 4 }

@@ -5,7 +5,11 @@ import { parseDay } from '../dates';
 import { C, caseStatus, priority, taskStatus } from '../theme';
 import { Badge, Card, T } from './ui';
 
-export const isOverdue = (t: Task) => t.status !== 'Completed' && t.status !== 'Canceled' && parseDay(t.due)! < TODAY;
+export const isOverdue = (t: Task) => {
+  if (t.status === 'Completed' || t.status === 'Canceled') return false;
+  const due = parseDay(t.due);
+  return Boolean(due && due < TODAY);
+};
 
 export function CaseCard({ item: c }: { item: Case }) {
   return (

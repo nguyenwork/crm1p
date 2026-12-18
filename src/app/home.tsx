@@ -27,6 +27,13 @@ const STATS = [
   { value: 5, label: 'Chat đang mở', tag: 'Hôm nay', tone: tones.yellow },
 ];
 
+const greetingFor = (hour: number) => {
+  if (hour >= 5 && hour < 11) return 'Chào buổi sáng,';
+  if (hour >= 11 && hour < 13) return 'Chào buổi trưa,';
+  if (hour >= 13 && hour < 18) return 'Chào buổi chiều,';
+  return 'Chào buổi tối,';
+};
+
 export default function Home() {
   const { cases } = useStore();
   const { width: windowWidth } = useWindowDimensions();
@@ -42,6 +49,7 @@ export default function Home() {
   const days = date === 'month' ? 31 : Math.round((range.to.getTime() - range.from.getTime()) / 86400000) + 1;
   const dateShown = preset ? `${preset.label} · ${rangeText(range)}` : rangeText(range);
   const active = cases.filter((c) => c.status !== 'Closed' && c.status !== 'Cancelled').slice(0, 3);
+  const greeting = greetingFor(new Date().getHours());
   const slideWidth = pagerWidth > 0 ? pagerWidth : Math.max(260, Math.floor(windowWidth * 0.89) - 34);
 
   const goToSlide = (index: number) => {
@@ -63,7 +71,7 @@ export default function Home() {
         <HomeHeader />
 
         <View style={{ gap: 3 }}>
-          <T color={C.muted}>Chào buổi sáng,</T>
+          <T color={C.muted}>{greeting}</T>
           <T size={21} w={700} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ letterSpacing: -0.4 }}>{ME}</T>
         </View>
 
@@ -88,11 +96,12 @@ export default function Home() {
 
         <View style={s.panel}>
           <View style={s.between}>
-            <T size={15} w={600}>Hiệu suất xử lý</T>
-            <View ref={datePop.ref} collapsable={false}>
-              <Pressable accessibilityLabel="Lọc theo ngày" onPress={datePop.open} style={s.datePill}>
+            <T size={15} w={600} style={{ flexShrink: 0 }}>Hiệu suất xử lý</T>
+            {/* Trên mobile hẹp: pill ngày rút gọn bằng "…" thay vì đẩy tiêu đề xuống dòng. */}
+            <View ref={datePop.ref} collapsable={false} style={{ flexShrink: 1, alignItems: 'flex-end' }}>
+              <Pressable accessibilityLabel="Lọc theo ngày" onPress={datePop.open} style={[s.datePill, { maxWidth: '100%' }]}>
                 <Icon name="calendar" size={14} color={C.sub} />
-                <T size={12} w={500} color={C.sub}>{dateShown}</T>
+                <T size={12} w={500} color={C.sub} numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>{dateShown}</T>
                 <Icon name="down" size={12} color={C.sub} />
               </Pressable>
             </View>

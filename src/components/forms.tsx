@@ -13,7 +13,7 @@ import { useStore } from '../data/store';
 import { parseDay } from '../dates';
 import { C, priority, tones } from '../theme';
 
-function Field(props: { label: string; value: string; onChangeText: (value: string) => void } & ComponentProps<typeof TextInput>) {
+export function Field(props: { label: string; value: string; onChangeText: (value: string) => void } & ComponentProps<typeof TextInput>) {
   const { label, ...inputProps } = props;
   return (
     <View style={{ gap: 7 }}>
@@ -24,7 +24,7 @@ function Field(props: { label: string; value: string; onChangeText: (value: stri
   );
 }
 
-function SheetFooter({ onCancel, onSave, saveLabel = 'Lưu' }: { onCancel: () => void; onSave: () => void; saveLabel?: string }) {
+export function SheetFooter({ onCancel, onSave, saveLabel = 'Lưu' }: { onCancel: () => void; onSave: () => void; saveLabel?: string }) {
   return (
     <View style={{ flexDirection: 'row', gap: 10 }}>
       <Button label="Hủy" onPress={onCancel} />

@@ -63,6 +63,19 @@ export function RecordRow({ type, badge, owner, number, dates, note, onPress }: 
   );
 }
 
+/** Dòng chung cho app tùy chỉnh loại Chứng từ: tiêu đề + badge tùy chọn + vài dòng "nhãn: giá trị". */
+export function FieldsRow({ title, badge, lines, onPress }: { title: string; badge?: BadgeDef; lines: { label: string; value: string }[]; onPress: () => void }) {
+  return (
+    <Card onPress={onPress} style={{ gap: 5 }}>
+      <View style={s.row}>
+        <T w={600} style={{ flex: 1 }} numberOfLines={1}>{title}</T>
+        {badge && <Badge label={badge.label} tone={badge.tone} />}
+      </View>
+      {lines.filter((l) => l.value).map((l) => <T key={l.label} size={12.5} color={C.muted} numberOfLines={1}>{l.label}: <T size={12.5} w={500} color={C.sub}>{l.value}</T></T>)}
+    </Card>
+  );
+}
+
 export function CatalogRow({ name, description, meta, onPress }: { name: string; description: string; meta: string; onPress: () => void }) {
   return (
     <Card onPress={onPress} style={{ gap: 6 }}>

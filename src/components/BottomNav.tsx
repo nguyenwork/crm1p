@@ -5,8 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, R } from '../theme';
 import { Icon, type IconName } from './Icon';
 import { T } from './ui';
+import { useStore } from '../data/store';
 
-export const TOP_NAV_ROUTES = ['/home', '/customers', '/cases', '/tasks', '/users', '/departments', '/documents'] as const;
+export const TOP_NAV_ROUTES = ['/home', '/customers', '/cases', '/tasks', '/users', '/departments', '/documents', '/settings'] as const;
 
 const items: { href: '/home' | '/customers' | '/cases'; icon: IconName; label: string }[] = [
   { href: '/home', icon: 'home', label: 'Trang chủ' },
@@ -23,6 +24,7 @@ const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 export function BottomNav() {
   const path = usePathname();
   const { bottom } = useSafeAreaInsets();
+  const { isAdmin, customApps } = useStore();
   const [menuOpen, setMenuOpen] = useState(false);
   const [hoveredKey, setHoveredKey] = useState<TabKey | null>(null);
   const [rects, setRects] = useState<Partial<Record<TabKey, LayoutRect>>>({});
@@ -69,9 +71,9 @@ export function BottomNav() {
     });
   };
 
-  const navigate = (href: '/home' | '/customers' | '/cases' | '/tasks' | '/users' | '/departments' | '/documents') => {
+  const navigate = (href: string) => {
     setMenuOpen(false);
-    if (path !== href) router.replace(href);
+    if (path !== href) router.replace(href as never);
   };
 
   const barBottom = Math.max(bottom, 12) + 4;
@@ -147,16 +149,12 @@ export function BottomNav() {
               </Pressable>
             </View>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: 4 }}>
-              <View style={s.section}>
-                <T size={11.5} w={700} color={C.muted}>QUẢN TRỊ VIÊN</T>
-                <View style={s.moduleCard}>
-                  <Icon name="shield" size={18} color={C.ink} />
-                  <View style={{ flex: 1 }}>
-                    <T size={13} w={600}>Quản trị viên</T>
-                    <T size={11.5} color={C.muted}>Module quản trị sẽ được bổ sung sau</T>
-                  </View>
+              {isAdmin && (
+                <View style={s.section}>
+                  <T size={11.5} w={700} color={C.muted}>QUẢN TRỊ VIÊN</T>
+                  <ModuleRow icon="shield" label="Cài đặt" active={path.startsWith('/settings')} onPress={() => navigate('/settings')} />
                 </View>
-              </View>
+              )}
 
               <View style={s.section}>
                 <T size={11.5} w={700} color={C.muted}>CÁC MODULE HỆ THỐNG</T>
@@ -168,6 +166,15 @@ export function BottomNav() {
                 <ModuleRow icon="task" label="Task" active={path === '/tasks'} onPress={() => navigate('/tasks')} />
                 <ModuleRow icon="document" label="Giấy tờ" active={path === '/documents'} onPress={() => navigate('/documents')} />
               </View>
+
+              {customApps.some((a) => a.active) && (
+                <View style={s.section}>
+                  <T size={11.5} w={700} color={C.muted}>APP TÙY CHỈNH</T>
+                  {customApps.filter((a) => a.active).map((a) => (
+                    <ModuleRow key={a.id} icon={a.icon} label={a.name} active={path === `/apps/${a.id}`} onPress={() => navigate(`/apps/${a.id}`)} />
+                  ))}
+                </View>
+              )}
             </ScrollView>
           </Animated.View>
         </View>

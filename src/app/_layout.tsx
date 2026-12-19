@@ -9,7 +9,7 @@ import { C } from '../theme';
 
 export default function RootLayout() {
   const pathname = usePathname();
-  const showBottomNav = (TOP_NAV_ROUTES as readonly string[]).includes(pathname);
+  const showBottomNav = (TOP_NAV_ROUTES as readonly string[]).includes(pathname) || /^\/apps\/[^/]+$/.test(pathname);
   const [loaded] = useFonts({
     BeVietnamPro_400Regular, BeVietnamPro_500Medium, BeVietnamPro_600SemiBold, BeVietnamPro_700Bold,
     Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold,

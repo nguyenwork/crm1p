@@ -19,7 +19,7 @@ export type AppDef = {
   type: AppType;
   label: string;
   /** Đường dẫn danh sách, dùng khi xóa xong hoặc bấm quay lại. */
-  route: '/customers' | '/users' | '/cases' | '/tasks' | '/documents' | '/departments';
+  route: string;
   /** Trường dùng làm tiêu đề bản ghi (giống Title Field của ERPNext). */
   titleField: string;
   /** Mã hiển thị cạnh tên (CIF, tên đăng nhập, số case...). */

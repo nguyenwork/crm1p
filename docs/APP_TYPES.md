@@ -105,6 +105,15 @@ Khai báo: phần tĩnh (đơn vị đếm, placeholder tìm kiếm, text rỗng
 
 Hướng phát triển (chưa làm): lưu bộ lọc thành preset theo người dùng; chế độ Kanban theo trạng thái cho Phiếu việc; chọn nhiều để thao tác hàng loạt.
 
+## Cài đặt → Quản lý app (app tùy chỉnh)
+Dành cho quản trị viên: menu **Khác → Quản trị viên → Cài đặt → Quản lý app** (`src/app/settings/`). Cài đặt là màn gom các chức năng tùy chỉnh hệ thống; Quản lý app là chức năng đầu tiên.
+- **Tạo app** (`AppFormSheet`): Tên, Loại (Hồ sơ/Phiếu việc/Chứng từ/Danh mục), Icon, Cho phép bình luận (có thì chi tiết có tab Hoạt động), Hoạt động (tắt thì ẩn khỏi menu, giữ dữ liệu), Sắp xếp theo (trường ngày tháng), Thứ tự (Giảm dần/Tăng dần), Trường lọc (các trường mà ô tìm kiếm tìm trên đó, chọn nhiều thì khớp bất kỳ trường nào).
+- **Trường mặc định**: Tên, Bộ phận, Ghi chú, Ngày tạo, Tạo bởi, Chỉnh sửa lúc, Chỉnh sửa bởi; Phiếu việc có thêm Trạng thái và Người xử lý. Trường mặc định không xóa được, chỉ đổi vị trí. Trường tự điền (ngày tạo, chỉnh sửa...) bị khóa khi nhập.
+- **Thêm trường** (`FieldFormSheet`): Văn bản ngắn/dài, Số, Ngày, Điện thoại, Email, Danh sách chọn; có tùy chọn Bắt buộc.
+- **Layout chi tiết**: thứ tự các trường trong khung trường của màn chi tiết, đổi bằng nút lên/xuống. Trường nằm ở khung đầu (Tên; Phiếu việc thêm Trạng thái, Người xử lý, Ngày tạo, Tạo bởi) được cố định.
+- App tạo xong có ngay danh sách và chi tiết (`src/app/apps/[app]/`), dùng chung `ListView` và khung chi tiết theo loại. Khai báo lưu dạng dữ liệu (`CustomApp` trong `src/apps/custom.ts`) và đổi thành `AppDef` bằng `toAppDef`.
+- Giới hạn hiện tại: app hệ thống (Khách hàng, Case, Task...) chỉ xem cấu hình, chưa thêm trường được vì trường đang khai báo trong code; dữ liệu app tùy chỉnh đang lưu trong bộ nhớ như phần còn lại (chưa có backend); quyền admin lấy từ `access` của người dùng hiện tại.
+
 ## Đã triển khai trong code
 - `src/apps/types.ts`: kiểu `AppType`, `AppDef`.
 - `src/apps/registry.ts`: khai báo từng app (loại, route, trường tiêu đề, có contact/bình luận không, quan hệ, có nút + không).

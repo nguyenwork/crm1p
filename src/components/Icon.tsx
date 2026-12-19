@@ -26,6 +26,7 @@ const icons = {
   close: path('M18 6L6 18M6 6l12 12'),
   edit: <>{path('M12 20h9')}{path('M16.5 3.5a2.12 2.12 0 013 3L8 18l-4 1 1-4z')}</>,
   down: path('M6 9l6 6 6-6'),
+  up: path('M6 15l6-6 6 6'),
   check: path('M20 6L9 17l-5-5'),
   filter: path('M3 5h18M6 12h12M10 19h4'),
   calendar: <><Rect x={3} y={5} width={18} height={16} rx={2} />{path('M16 3v4M8 3v4M3 11h18')}</>,

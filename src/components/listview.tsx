@@ -2,8 +2,8 @@
 // Thứ tự cố định: header → tìm kiếm + bộ lọc nâng cao → chip lọc nhanh → số kết quả + lọc ngày + sắp xếp → dòng → nút +.
 import { useState, type ReactNode } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { canCreate } from '../apps/permissions';
 import { getApp, type AppId } from '../apps/registry';
+import type { AppDef } from '../apps/types';
 import { inRange, PRESETS, rangeText, type PresetKey } from '../dates';
 import { GUTTER } from '../layout';
 import { C, R } from '../theme';
@@ -28,7 +28,8 @@ const dateLabel = (d: DateValue, placeholder: string) =>
   typeof d !== 'string' ? rangeText(d) : d === 'all' ? placeholder : d === 'overdue' ? 'Quá hạn' : PRESETS[d].label;
 
 type Props<I> = {
-  app: AppId;
+  /** App có sẵn (theo id) hoặc app tùy chỉnh đã chuyển thành AppDef. */
+  app: AppId | AppDef;
   /** Ghi đè tiêu đề (ví dụ "Case đang xử lý"). Mặc định là nhãn của app. */
   title?: string;
   items: I[];
@@ -51,7 +52,7 @@ type Props<I> = {
 };
 
 export function ListView<I>({ app, title, items, total, loading, keyOf, searchText, fields, quick, date, sorts, renderRow, onAdd, sheet }: Props<I>) {
-  const def = getApp(app);
+  const def = typeof app === 'string' ? getApp(app) : app;
   const [query, setQuery] = useState('');
   const [criteria, setCriteria] = useState<Criterion<string>[]>([]);
   const [quickKey, setQuickKey] = useState<string | null>(null);
@@ -110,7 +111,7 @@ export function ListView<I>({ app, title, items, total, loading, keyOf, searchTe
         ListEmptyComponent={loading ? <SkeletonList /> : <Empty text={def.list.emptyText} />}
         renderItem={({ item, index }) => <>{renderRow(item, index)}</>}
       />
-      {canCreate(app) && onAdd && <Fab label={def.list.addLabel} onPress={onAdd} />}
+      {def.create && onAdd && <Fab label={def.list.addLabel} onPress={onAdd} />}
       {sheet}
       {date && (
         <Popover top={dp.top} onClose={dp.close}>

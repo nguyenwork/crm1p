@@ -7,6 +7,8 @@ import {
   type CustomerFieldChange, type CustomerHistoryEntry, type Department, type Task, type User,
 } from './mock';
 import { getLatestCustomerDocument } from './customerDocuments';
+import { slugify, type CustomApp, type CustomRecord } from '../apps/custom';
+import { SEED_CUSTOM_APPS, SEED_CUSTOM_RECORDS } from './customApps';
 
 const CUSTOMER_FIELD_LABELS: Partial<Record<keyof Customer, string>> = {
   name: 'Tên khách hàng',
@@ -61,12 +63,16 @@ function useStoreValue() {
   const [caseEmails, setCaseEmails] = useState<CaseEmailRecord[]>(CASE_EMAILS);
   const [caseCalls, setCaseCalls] = useState<CaseCallRecord[]>(CASE_CALLS);
   const [comments, setComments] = useState<Record<string, Activity[]>>({});
+  const [customApps, setCustomApps] = useState<CustomApp[]>(SEED_CUSTOM_APPS);
+  const [customRecords, setCustomRecords] = useState<CustomRecord[]>(SEED_CUSTOM_RECORDS);
   const [notifRead, setNotifRead] = useState(false);
   // Giả lập thời gian tải để hiện skeleton. Khi nối API thật, thay bằng trạng thái tải của request.
   const [loading, setLoading] = useState(true);
   useEffect(() => { const t = setTimeout(() => setLoading(false), 600); return () => clearTimeout(t); }, []);
   const nextId = useRef(0);
   const createId = (prefix: string) => `${prefix}-${Date.now()}-${nextId.current++}`;
+  // Ngày lấy theo TODAY của dữ liệu mẫu, giờ phút lấy theo đồng hồ máy.
+  const nowIso = () => { const n = new Date(); const d = new Date(TODAY); d.setHours(n.getHours(), n.getMinutes(), 0, 0); return d.toISOString(); };
   const recordCustomerChanges = (customerId: string, changes: CustomerFieldChange[]) => {
     if (changes.length === 0) return;
     setCustomerHistory((history) => ({
@@ -92,6 +98,33 @@ function useStoreValue() {
     customerHistory,
     caseEmails,
     caseCalls,
+    currentUser: users.find((u) => u.name === ME),
+    isAdmin: users.find((u) => u.name === ME)?.access === 'Quản trị viên',
+    customApps,
+    customRecords,
+    addCustomApp: (app: Omit<CustomApp, 'id'>) => {
+      let id = slugify(app.name);
+      const taken = new Set(customApps.map((a) => a.id));
+      for (let i = 2; taken.has(id); i++) id = `${slugify(app.name)}-${i}`;
+      setCustomApps((list) => [...list, { ...app, id }]);
+      return id;
+    },
+    updateCustomApp: (id: string, changes: Partial<Omit<CustomApp, 'id' | 'type'>>) =>
+      setCustomApps((list) => list.map((a) => (a.id === id ? { ...a, ...changes } : a))),
+    deleteCustomApp: (id: string) => {
+      setCustomApps((list) => list.filter((a) => a.id !== id));
+      setCustomRecords((list) => list.filter((r) => r.appId !== id));
+    },
+    addCustomRecord: (appId: string, values: Record<string, string>) => {
+      const id = createId('record');
+      const now = nowIso();
+      setCustomRecords((list) => [{ id, appId, values, createdAt: now, createdBy: ME, updatedAt: now, updatedBy: ME }, ...list]);
+      return id;
+    },
+    updateCustomRecord: (id: string, values: Record<string, string>) =>
+      setCustomRecords((list) => list.map((r) => (r.id === id ? { ...r, values, updatedAt: nowIso(), updatedBy: ME } : r))),
+    deleteCustomRecord: (id: string) => setCustomRecords((list) => list.filter((r) => r.id !== id)),
+    customActivity: (recordId: string) => comments[`custom:${recordId}`] ?? [],
     notifRead,
     markNotifRead: () => setNotifRead(true),
     addCustomer: (customer: Omit<Customer, 'id' | 'createdAt'>) => {

@@ -1,0 +1,101 @@
+// Chi tiết bản ghi của app tùy chỉnh: khung theo loại app, khung trường theo thứ tự layout đã cấu hình.
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Linking, View } from 'react-native';
+import { displayValue, headerFieldIds, rawValue, toAppDef, type CustomApp, type CustomRecord } from '../../../apps/custom';
+import { RecordFormSheet } from '../../../components/customforms';
+import { CatalogDetail, ProfileDetail, RecordDetail, WorkItemDetail } from '../../../components/layouts';
+import { ActivityList, Avatar, Badge, Button, CommentOrEditBar, DetailFieldTable, DetailHeader, Empty, initials, Screen, Tabs, T } from '../../../components/ui';
+import { useStore } from '../../../data/store';
+import { avatarTones, C, tones } from '../../../theme';
+
+type Tab = 'info' | 'activity';
+
+export default function CustomRecordDetail() {
+  const { app: appId, id } = useLocalSearchParams<{ app: string; id: string }>();
+  const { customApps, customRecords, departments } = useStore();
+  const app = customApps.find((a) => a.id === appId);
+  const record = customRecords.find((r) => r.id === id);
+  if (!app || !record) return <Screen><DetailHeader title={app?.name ?? 'App'} fallback={app ? `/apps/${app.id}` : '/home'} /><Empty text="Không tìm thấy bản ghi." /></Screen>;
+  return <Body app={app} record={record} departmentName={(d) => departments.find((x) => x.id === d)?.name ?? ''} />;
+}
+
+function Body({ app, record, departmentName }: { app: CustomApp; record: CustomRecord; departmentName: (id: string) => string }) {
+  const { deleteCustomRecord, addComment, customActivity } = useStore();
+  const def = toAppDef(app);
+  const [editing, setEditing] = useState(false);
+  const [tab, setTab] = useState<Tab>('info');
+
+  const field = (id: string) => app.fields.find((f) => f.id === id);
+  const val = (id: string) => { const f = field(id); return f ? displayValue(record, f, departmentName) : ''; };
+  const name = rawValue(record, field('name')!);
+  const pinned = headerFieldIds(app.type);
+  const rows = app.fields.filter((f) => !pinned.includes(f.id)).map((f) => ({ key: f.id, label: f.label, value: displayValue(record, f, departmentName), locked: f.auto }));
+  const phone = app.fields.find((f) => f.kind === 'phone');
+  const email = app.fields.find((f) => f.kind === 'email');
+  const state = field('status') ?? app.fields.find((f) => f.kind === 'select');
+  const stateValue = state ? rawValue(record, state) : '';
+
+  const menu = {
+    confirmTitle: `Xóa ${name}?`, confirmMessage: 'Không thể hoàn tác.',
+    onDelete: () => { deleteCustomRecord(record.id); router.dismissTo(def.route as never); },
+  };
+  const fieldsBlock = <DetailFieldTable rows={rows} />;
+  const content = app.comments ? (
+    <>
+      <Tabs tabs={[['info', 'Thông tin'], ['activity', 'Hoạt động']]} value={tab} onChange={setTab} />
+      {tab === 'info' ? fieldsBlock : <ActivityList items={customActivity(record.id)} />}
+    </>
+  ) : fieldsBlock;
+  const bottom = app.comments
+    ? <CommentOrEditBar onSend={(text) => addComment(`custom:${record.id}`, text)} onEdit={() => setEditing(true)} />
+    : <View style={{ flexDirection: 'row' }}><Button variant="primary" label="Sửa" onPress={() => setEditing(true)} /></View>;
+  const overlays = <RecordFormSheet visible={editing} app={app} record={record} onClose={() => setEditing(false)} />;
+
+  if (app.type === 'profile') {
+    return (
+      <ProfileDetail app={def} headerTitle={app.name} menu={menu} bottom={bottom} overlays={overlays}
+        identity={(
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Avatar text={initials(name)} tone={avatarTones[0]} size={56} />
+            <View style={{ flex: 1, gap: 5 }}>
+              <T size={18} w={700}>{name}</T>
+              {!!val('department') && <View style={{ alignItems: 'flex-start' }}><Badge label={val('department')} tone={tones.gray} /></View>}
+            </View>
+          </View>
+        )}
+        contact={{
+          phone: phone ? rawValue(record, phone) : undefined, email: email ? rawValue(record, email) : undefined,
+          onCall: () => phone && Linking.openURL(`tel:${rawValue(record, phone).replace(/\s/g, '')}`),
+          onEmail: () => email && Linking.openURL(`mailto:${rawValue(record, email)}`),
+        }}>
+        {content}
+      </ProfileDetail>
+    );
+  }
+  if (app.type === 'workItem') {
+    return (
+      <WorkItemDetail app={def} headerTitle={app.name} menu={menu} bottom={bottom} overlays={overlays}
+        title={<T size={20} w={700}>{name}</T>}
+        createdAt={val('createdAt')} createdBy={val('createdBy')}
+        statusSlot={stateValue ? <Badge label={stateValue} tone={tones.orange} /> : <T size={13} color={C.muted}>—</T>}
+        assigneeSlot={<T size={13} w={600}>{val('assignee') || 'Chưa giao'}</T>}
+        contact={{
+          phone: phone ? rawValue(record, phone) : undefined, email: email ? rawValue(record, email) : undefined,
+          onCall: () => phone && Linking.openURL(`tel:${rawValue(record, phone).replace(/\s/g, '')}`),
+          onEmail: () => email && Linking.openURL(`mailto:${rawValue(record, email)}`),
+        }}>
+        {content}
+      </WorkItemDetail>
+    );
+  }
+  if (app.type === 'catalog') {
+    return <CatalogDetail app={def} title={name} menu={menu} bottom={bottom} overlays={overlays}>{content}</CatalogDetail>;
+  }
+  return (
+    <RecordDetail app={def} title={name} menu={menu} bottom={bottom} overlays={overlays}
+      badge={stateValue ? <Badge label={stateValue} tone={tones.green} /> : undefined}>
+      {content}
+    </RecordDetail>
+  );
+}

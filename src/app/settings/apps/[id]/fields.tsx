@@ -27,19 +27,20 @@ export default function FieldsOption() {
     <Screen>
       <DetailHeader title={`Trường · ${app.title}`} fallback={back} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 130, gap: 8 }}>
-        <T size={12.5} color={C.muted}>{app.all.length} trường. Trường hệ thống có biểu tượng khóa, không xóa được.</T>
+        <T size={12.5} color={C.muted}>{app.all.length} trường. Trường hệ thống không xóa được nhưng đổi được nhãn và ẩn. Tên trường (API) dùng cho backend và workflow, không đổi được.</T>
         {[...app.pinned, ...app.movable].map((f) => (
-          <FieldRow key={f.id} field={f} subtitle={`${kindLabel(f.kind)}${f.required ? ' · Bắt buộc' : ''}${f.auto ? ' · Tự điền' : ''}`}
-            actions={f.system ? undefined : (
+          <FieldRow key={f.id} field={f} dim={f.hidden}
+            subtitle={`${f.id} · ${kindLabel(f.kind)}${f.system ? ' · Hệ thống' : ''}${f.required ? ' · Bắt buộc' : ''}${f.auto ? ' · Tự điền' : ''}${f.hidden ? ' · Đang ẩn' : ''}`}
+            actions={(
               <>
                 <IconButton name="edit" label={`Sửa ${f.label}`} onPress={() => setDraft({ field: f })} />
-                <IconButton name="close" danger label={`Xóa ${f.label}`} onPress={() => setRemoving(f)} />
+                {!f.system && <IconButton name="close" danger label={`Xóa ${f.label}`} onPress={() => setRemoving(f)} />}
               </>
             )} />
         ))}
       </ScrollView>
       <Fab label="Thêm trường" onPress={() => setDraft({})} />
-      <FieldFormSheet visible={draft !== null} app={formApp as never} field={draft?.field} onClose={() => setDraft(null)} onSave={app.saveField} />
+      <FieldFormSheet visible={draft !== null} app={formApp as never} field={draft?.field} canHide={!app.pinned.some((p) => p.id === draft?.field?.id)} onClose={() => setDraft(null)} onSave={app.saveField} />
       <ConfirmDialog visible={removing !== null} title={`Xóa trường ${removing?.label ?? ''}?`} message="Giá trị đã nhập ở trường này sẽ không còn hiển thị."
         onCancel={() => setRemoving(null)} onConfirm={() => { if (removing) app.removeField(removing); setRemoving(null); }} />
     </Screen>

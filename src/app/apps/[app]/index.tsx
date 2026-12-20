@@ -28,13 +28,13 @@ function Inner({ app, records, loading, departmentName, adding, setAdding, depar
 }) {
   const def = toAppDef(app);
   const val = (r: CustomRecord, f: CustomField) => displayValue(r, f, departmentName);
-  const byKind = (kind: CustomField['kind']) => app.fields.find((f) => f.kind === kind && !f.auto);
+  const byKind = (kind: CustomField['kind']) => app.fields.find((f) => f.kind === kind && !f.auto && !f.hidden);
   const stateField = app.fields.find((f) => f.id === 'status') ?? app.fields.find((f) => f.kind === 'select');
   const searchFields = app.fields.filter((f) => app.searchFieldIds.includes(f.id));
   const sortField = app.fields.find((f) => f.id === app.sortFieldId);
 
   const fields: FilterField<CustomRecord, string>[] = app.fields.flatMap((f): FilterField<CustomRecord, string>[] => {
-    if (f.kind === 'datetime') return [];
+    if (f.kind === 'datetime' || f.kind === 'relation' || f.hidden) return [];
     const kind = f.kind === 'date' ? 'date' : f.kind === 'select' || f.kind === 'department' ? 'select' : 'text';
     const options = f.kind === 'select' ? f.options : f.kind === 'department' ? departments : undefined;
     return [{ id: f.id, label: f.label, kind, options, getValue: (r) => val(r, f) }];
@@ -50,7 +50,7 @@ function Inner({ app, records, loading, departmentName, adding, setAdding, depar
 
   const open = (r: CustomRecord) => router.push(`/apps/${app.id}/${r.id}`);
   const lines = (r: CustomRecord) => app.fields
-    .filter((f) => !f.auto && !['name', 'note', 'department', 'status', 'assignee'].includes(f.id) && f.id !== stateField?.id)
+    .filter((f) => !f.auto && !f.hidden && f.kind !== 'relation' && !['name', 'note', 'department', 'status', 'assignee'].includes(f.id) && f.id !== stateField?.id)
     .slice(0, 3).map((f) => ({ label: f.label, value: val(r, f) }));
 
   const renderRow = (r: CustomRecord, index: number) => {

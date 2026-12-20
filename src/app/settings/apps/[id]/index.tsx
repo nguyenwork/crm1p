@@ -31,7 +31,8 @@ function OptionCard({ icon, title, description, onPress }: { icon: IconName; tit
 
 export default function AppOptions() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { isAdmin, deleteCustomApp } = useStore();
+  const { isAdmin, deleteCustomApp, relations } = useStore();
+  const relationCount = relations.filter((r) => r.appA === id || r.appB === id).length;
   const fields = useAppFields(id);
   const [editing, setEditing] = useState(false);
 
@@ -75,6 +76,8 @@ export default function AppOptions() {
         <View style={{ gap: 10 }}>
           <OptionCard icon="document" title="Trường" description={`${fields.all.length} trường${extra ? ` (${extra} trường bổ sung)` : ''}. Thêm, sửa, xóa trường.`}
             onPress={() => router.push(`/settings/apps/${id}/fields`)} />
+          <OptionCard icon="users" title="Quan hệ" description={`${relationCount} quan hệ với app khác (1-1, 1-n, n-1). Thêm, sửa, xóa quan hệ.`}
+            onPress={() => router.push(`/settings/apps/${id}/relations`)} />
           <OptionCard icon="menu" title="Layout" description="Sắp xếp thứ tự các trường ở khung chi tiết của bản ghi."
             onPress={() => router.push(`/settings/apps/${id}/layout`)} />
         </View>

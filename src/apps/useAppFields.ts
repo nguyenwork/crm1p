@@ -26,7 +26,7 @@ export type AppFields = {
 };
 
 export function useAppFields(key: string): AppFields {
-  const { customApps, appConfigs, updateCustomApp, updateSystemAppConfig } = useStore();
+  const { customApps, appConfigs, updateCustomApp, updateSystemAppConfig, deleteRelation } = useStore();
   const custom = customApps.find((a) => a.id === key);
   const isSystem = key in APPS;
   const swap = (ids: string[], id: string, dir: -1 | 1) => {
@@ -37,16 +37,26 @@ export function useAppFields(key: string): AppFields {
   };
 
   if (isSystem) {
-    const cfg = appConfigs[key] ?? { extraFields: [], layout: [] };
-    const all = [...SYSTEM_FIELDS[key as AppId], ...cfg.extraFields];
+    const cfg = appConfigs[key] ?? { extraFields: [], layout: [], overrides: {} };
+    // Áp nhãn đã đổi và trạng thái ẩn lên trường hệ thống.
+    const all = [...SYSTEM_FIELDS[key as AppId].map((f) => ({ ...f, ...cfg.overrides[f.id] })), ...cfg.extraFields];
     const ids = orderedIds(all, cfg.layout);
     const movable = ids.map((id) => all.find((x) => x.id === id)!);
     return {
       found: true, isSystem: true, title: APPS[key as AppId].label, pinned: [], movable, all,
-      saveField: (field) => updateSystemAppConfig(key, {
-        extraFields: cfg.extraFields.some((x) => x.id === field.id) ? cfg.extraFields.map((x) => (x.id === field.id ? field : x)) : [...cfg.extraFields, field],
-      }),
-      removeField: (field) => updateSystemAppConfig(key, { extraFields: cfg.extraFields.filter((x) => x.id !== field.id), layout: ids.filter((x) => x !== field.id) }),
+      saveField: (field) => {
+        if (field.system) {
+          updateSystemAppConfig(key, { overrides: { ...cfg.overrides, [field.id]: { label: field.label, hidden: !!field.hidden } } });
+          return;
+        }
+        updateSystemAppConfig(key, {
+          extraFields: cfg.extraFields.some((x) => x.id === field.id) ? cfg.extraFields.map((x) => (x.id === field.id ? field : x)) : [...cfg.extraFields, field],
+        });
+      },
+      removeField: (field) => {
+        if (field.kind === 'relation' && field.relationId) return deleteRelation(field.relationId);
+        updateSystemAppConfig(key, { extraFields: cfg.extraFields.filter((x) => x.id !== field.id), layout: ids.filter((x) => x !== field.id) });
+      },
       move: (id, dir) => updateSystemAppConfig(key, { layout: swap(ids, id, dir) }),
     };
   }
@@ -63,6 +73,7 @@ export function useAppFields(key: string): AppFields {
       fields: custom.fields.some((x) => x.id === field.id) ? custom.fields.map((x) => (x.id === field.id ? field : x)) : [...custom.fields, field],
     }),
     removeField: (field) => {
+      if (field.kind === 'relation' && field.relationId) return deleteRelation(field.relationId);
       const searchFieldIds = custom.searchFieldIds.filter((x) => x !== field.id);
       updateCustomApp(custom.id, {
         fields: custom.fields.filter((x) => x.id !== field.id),
@@ -75,5 +86,14 @@ export function useAppFields(key: string): AppFields {
       const byId = new Map(custom.fields.map((x) => [x.id, x]));
       updateCustomApp(custom.id, { fields: [...pinned, ...order.map((x) => byId.get(x)!)] });
     },
+  };
+}
+
+/** Trường (kể cả trường bổ sung và quan hệ) của một app bất kỳ, theo khóa app. */
+export function useFieldsOf() {
+  const { customApps, appConfigs } = useStore();
+  return (key: string): CustomField[] => {
+    if (key in APPS) return [...SYSTEM_FIELDS[key as AppId], ...(appConfigs[key]?.extraFields ?? [])];
+    return customApps.find((a) => a.id === key)?.fields ?? [];
   };
 }

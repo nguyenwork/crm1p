@@ -14,7 +14,7 @@ export const CUSTOM_APP_TYPES: { key: CustomAppType; label: string; hint: string
 ];
 export const typeLabel = (t: AppType) => CUSTOM_APP_TYPES.find((x) => x.key === t)?.label ?? (t === 'setting' ? 'Cài đặt' : t);
 
-export type FieldKind = 'text' | 'longtext' | 'number' | 'date' | 'phone' | 'email' | 'select' | 'department' | 'datetime' | 'user';
+export type FieldKind = 'text' | 'longtext' | 'number' | 'date' | 'phone' | 'email' | 'select' | 'department' | 'datetime' | 'user' | 'relation';
 /** Kiểu trường mà quản trị viên được chọn khi thêm trường (department/datetime/user là kiểu hệ thống). */
 export const FIELD_KINDS: { key: FieldKind; label: string }[] = [
   { key: 'text', label: 'Văn bản ngắn' },
@@ -26,11 +26,18 @@ export const FIELD_KINDS: { key: FieldKind; label: string }[] = [
   { key: 'select', label: 'Danh sách chọn' },
 ];
 export const kindLabel = (k: FieldKind) =>
-  FIELD_KINDS.find((x) => x.key === k)?.label ?? (k === 'department' ? 'Bộ phận' : k === 'datetime' ? 'Ngày giờ' : 'Người dùng');
+  FIELD_KINDS.find((x) => x.key === k)?.label ?? (k === 'department' ? 'Bộ phận' : k === 'datetime' ? 'Ngày giờ' : k === 'relation' ? 'Quan hệ' : 'Người dùng');
 
 export type CustomField = {
+  /** Tên trường (API): dùng cho backend, API và workflow; không đổi sau khi tạo. Chữ thường, số, dấu gạch dưới (trường hệ thống có sẵn giữ tên cũ). */
   id: string;
+  /** Nhãn: chữ hiển thị trên app, đổi được bất cứ lúc nào. */
   label: string;
+  /** Ẩn khỏi chi tiết, form và danh sách; dữ liệu vẫn giữ. */
+  hidden?: boolean;
+  /** Với trường kiểu quan hệ: id quan hệ và bên của app này. */
+  relationId?: string;
+  side?: 'a' | 'b';
   kind: FieldKind;
   options?: string[];
   required?: boolean;
@@ -99,7 +106,7 @@ export const headerFieldIds = (type: CustomAppType) =>
   type === 'workItem' ? ['name', 'status', 'assignee', 'createdAt', 'createdBy'] : ['name'];
 
 export const isSortable = (f: CustomField) => f.kind === 'date' || f.kind === 'datetime';
-export const isSearchable = (f: CustomField) => !f.auto && f.kind !== 'department';
+export const isSearchable = (f: CustomField) => !f.auto && f.kind !== 'department' && f.kind !== 'relation';
 
 export const pad = (n: number) => String(n).padStart(2, '0');
 export const fmtStamp = (iso: string) => {
@@ -156,3 +163,33 @@ export function toAppDef(a: CustomApp): AppDef {
     },
   };
 }
+
+// ---------- Quan hệ giữa hai app ----------
+/** Loại quan hệ nhìn từ app A: 1-1, 1-n (một A có nhiều B), n-1 (nhiều A thuộc một B). */
+export type RelationType = '1-1' | '1-n' | 'n-1';
+export const RELATION_TYPES: { key: RelationType; label: string; hint: (a: string, b: string) => string }[] = [
+  { key: '1-n', label: '1 - n', hint: (a, b) => `Một ${a} có nhiều ${b}; mỗi ${b} thuộc một ${a}.` },
+  { key: 'n-1', label: 'n - 1', hint: (a, b) => `Nhiều ${a} cùng thuộc một ${b}; mỗi ${a} thuộc một ${b}.` },
+  { key: '1-1', label: '1 - 1', hint: (a, b) => `Mỗi ${a} chỉ liên kết một ${b} và ngược lại.` },
+];
+
+export type CustomRelation = {
+  id: string;
+  /** Khóa app: id app hệ thống (customers, cases...) hoặc id app tùy chỉnh. */
+  appA: string;
+  appB: string;
+  type: RelationType;
+  /** Tên trường quan hệ (API) ở mỗi bên, cũng là id của trường quan hệ trong app đó. */
+  nameA: string;
+  nameB: string;
+};
+export type RelationLink = { relId: string; aId: string; bId: string };
+
+/** Bên `side` của bản ghi có thể liên kết nhiều bản ghi bên kia không? */
+export const isMany = (type: RelationType, side: 'a' | 'b') => (side === 'a' ? type === '1-n' : type === 'n-1');
+export const relationLabel = (type: RelationType, side: 'a' | 'b') =>
+  type === '1-1' ? '1 - 1' : (side === 'a' ? type : type === '1-n' ? 'n-1' : '1-n').replace('-', ' - ');
+
+/** Tên trường API gợi ý từ nhãn: bỏ dấu, chữ thường, nối bằng gạch dưới. */
+export const toFieldName = (label: string) => slugify(label).replace(/-/g, '_').replace(/^(\d)/, 'f_$1');
+export const FIELD_NAME_RE = /^[a-z][a-z0-9_]{0,39}$/;

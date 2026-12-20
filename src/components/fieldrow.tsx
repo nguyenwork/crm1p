@@ -15,9 +15,9 @@ export function IconButton({ name, label, onPress, disabled, danger }: { name: '
   );
 }
 
-export function FieldRow({ field, subtitle, actions }: { field: CustomField; subtitle: string; actions?: ReactNode }) {
+export function FieldRow({ field, subtitle, actions, dim }: { field: CustomField; subtitle: string; actions?: ReactNode; dim?: boolean }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12, paddingRight: 8, paddingVertical: 8, minHeight: 56, borderWidth: 1, borderColor: C.line, borderRadius: R.control, backgroundColor: C.white }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12, paddingRight: 8, paddingVertical: 8, minHeight: 56, borderWidth: 1, borderColor: C.line, borderRadius: R.control, backgroundColor: C.white, opacity: dim ? 0.55 : 1 }}>
       <View style={{ flex: 1, gap: 3 }}>
         <T size={13.5} w={600} numberOfLines={1}>{field.label}</T>
         <T size={12} color={C.muted} numberOfLines={1}>{subtitle}</T>

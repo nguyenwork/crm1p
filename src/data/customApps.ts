@@ -4,20 +4,20 @@ import { defaultFields, type CustomApp, type CustomRecord } from '../apps/custom
 const fields = defaultFields('record');
 const insertAt = fields.findIndex((f) => f.id === 'department');
 fields.splice(insertAt, 0,
-  { id: 'f-number', label: 'Số hợp đồng', kind: 'text', required: true },
-  { id: 'f-value', label: 'Giá trị (VNĐ)', kind: 'number' },
-  { id: 'f-signed', label: 'Ngày ký', kind: 'date' },
-  { id: 'f-state', label: 'Tình trạng', kind: 'select', options: ['Đang hiệu lực', 'Hết hạn', 'Đã thanh lý'] },
+  { id: 'contract_number', label: 'Số hợp đồng', kind: 'text', required: true },
+  { id: 'contract_value', label: 'Giá trị (VNĐ)', kind: 'number' },
+  { id: 'signed_date', label: 'Ngày ký', kind: 'date' },
+  { id: 'contract_status', label: 'Tình trạng', kind: 'select', options: ['Đang hiệu lực', 'Hết hạn', 'Đã thanh lý'] },
 );
 
 export const SEED_CUSTOM_APPS: CustomApp[] = [{
   id: 'hop-dong', name: 'Hợp đồng', type: 'record', icon: 'document', comments: true, active: true,
-  sortFieldId: 'f-signed', sortOrder: 'desc', searchFieldIds: ['name', 'f-number'], fields,
+  sortFieldId: 'signed_date', sortOrder: 'desc', searchFieldIds: ['name', 'contract_number'], fields,
 }];
 
 const rec = (n: number, name: string, number: string, value: string, signed: string, state: string, dept: string, created: string): CustomRecord => ({
   id: `hd-${n}`, appId: 'hop-dong',
-  values: { name, 'f-number': number, 'f-value': value, 'f-signed': signed, 'f-state': state, department: dept, note: '' },
+  values: { name, 'contract_number': number, 'contract_value': value, 'signed_date': signed, 'contract_status': state, department: dept, note: '' },
   createdAt: created, createdBy: 'Trần Hải Nguyên', updatedAt: created, updatedBy: 'Trần Hải Nguyên',
 });
 

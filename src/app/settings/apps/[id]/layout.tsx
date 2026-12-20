@@ -37,7 +37,7 @@ export default function LayoutOption() {
         <View style={{ gap: 8 }}>
           <T size={12} color={C.muted}>Khung trường: thứ tự từ trên xuống như ở màn chi tiết</T>
           {app.movable.map((f, i) => (
-            <FieldRow key={f.id} field={f} subtitle={kindLabel(f.kind)}
+            <FieldRow key={f.id} field={f} dim={f.hidden} subtitle={`${f.id} · ${kindLabel(f.kind)}${f.hidden ? ' · Đang ẩn' : ''}`}
               actions={(
                 <>
                   <IconButton name="up" label={`Đưa ${f.label} lên`} disabled={i === 0} onPress={() => app.move(f.id, -1)} />

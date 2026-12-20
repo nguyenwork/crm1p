@@ -1,33 +1,43 @@
-// Bảng trường của màn chi tiết app hệ thống: áp thứ tự layout và nối thêm các trường bổ sung do quản trị viên thêm.
+// Bảng trường của màn chi tiết app hệ thống: áp thứ tự layout, nhãn đã đổi, trường ẩn, trường bổ sung và trường quan hệ.
 import { useState } from 'react';
-import { orderedIds } from '../apps/useAppFields';
 import type { CustomField } from '../apps/custom';
-import { SYSTEM_FIELDS } from '../apps/systemFields';
 import type { AppId } from '../apps/registry';
+import { useAppFields } from '../apps/useAppFields';
 import { useStore } from '../data/store';
 import { FieldControl } from './customforms';
+import { useRelationRows } from './relations';
 import { DetailFieldTable, EditDialog, type DetailFieldItem } from './ui';
 
 export function LayoutTable({ app, recordId, rows }: { app: AppId; recordId: string; rows: DetailFieldItem[] }) {
-  const { appConfigs, extraValues, setExtraValue } = useStore();
+  const { extraValues, setExtraValue } = useStore();
+  const config = useAppFields(app);
+  const relation = useRelationRows(recordId);
   const [editing, setEditing] = useState<CustomField | null>(null);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
-  const cfg = appConfigs[app] ?? { extraFields: [], layout: [] };
   const values = extraValues[`${app}:${recordId}`] ?? {};
+  const byKey = new Map(rows.map((r) => [r.key, r]));
 
-  const extraRows: DetailFieldItem[] = cfg.extraFields.map((f) => ({
-    key: f.id, label: f.label, value: f.kind === 'number' ? (values[f.id] ?? '').replace(/\B(?=(\d{3})+(?!\d))/g, '.') : values[f.id] ?? '', editable: true,
+  const extraRow = (f: CustomField): DetailFieldItem => ({
+    key: f.id, label: f.label, editable: true,
+    value: f.kind === 'number' ? (values[f.id] ?? '').replace(/\B(?=(\d{3})+(?!\d))/g, '.') : values[f.id] ?? '',
     onPress: () => { setEditing(f); setDraft(values[f.id] ?? ''); setError(''); },
-  }));
-  const all = [...rows, ...extraRows];
-  const order = orderedIds([...SYSTEM_FIELDS[app], ...cfg.extraFields], cfg.layout);
-  const rank = (key: string) => { const i = order.indexOf(key); return i < 0 ? 999 : i; };
-  const sorted = [...all].sort((a, b) => rank(a.key) - rank(b.key));
+  });
+
+  const ordered = config.movable.flatMap((f): DetailFieldItem[] => {
+    if (f.hidden) return [];
+    if (f.kind === 'relation') return [relation.rowFor(f)];
+    if (f.system) { const r = byKey.get(f.id); return r ? [{ ...r, label: f.label }] : []; }
+    return [extraRow(f)];
+  });
+  // Dòng màn hình có nhưng chưa khai báo trong systemFields vẫn hiện ở cuối, để không mất dữ liệu.
+  const known = new Set(config.movable.map((f) => f.id));
+  const leftovers = rows.filter((r) => !known.has(r.key));
 
   return (
     <>
-      <DetailFieldTable rows={sorted} />
+      <DetailFieldTable rows={[...ordered, ...leftovers]} />
+      {relation.dialog}
       <EditDialog visible={editing !== null} title={editing?.label ?? ''} error={error} onCancel={() => setEditing(null)}
         onSave={() => {
           if (!editing) return;
@@ -35,7 +45,7 @@ export function LayoutTable({ app, recordId, rows }: { app: AppId; recordId: str
           setExtraValue(app, recordId, editing.id, draft.trim());
           setEditing(null);
         }}>
-        {editing && <FieldControl field={{ ...editing, required: editing.required }} value={draft} onChange={setDraft} />}
+        {editing && <FieldControl field={editing} value={draft} onChange={setDraft} />}
       </EditDialog>
     </>
   );

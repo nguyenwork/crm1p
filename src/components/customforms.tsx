@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
 import {
-  APP_ICONS, CUSTOM_APP_TYPES, defaultFields, FIELD_KINDS, isSearchable, isSortable, SORT_ORDERS,
+  APP_ICONS, CUSTOM_APP_TYPES, defaultFields, FIELD_KINDS, isSearchable, isSortable, SORT_ORDERS, toFieldName, FIELD_NAME_RE,
   type CustomApp, type CustomAppType, type CustomField, type CustomRecord, type FieldKind,
 } from '../apps/custom';
 import { useStore } from '../data/store';
@@ -110,52 +110,75 @@ export function AppFormSheet({ visible, app, onClose, onSaved }: { visible: bool
 }
 
 // ======================= TẠO / SỬA TRƯỜNG =======================
-export function FieldFormSheet({ visible, app, field, onClose, onSave }: {
-  visible: boolean; app: CustomApp; field?: CustomField; onClose: () => void; onSave: (field: CustomField) => void;
+export function FieldFormSheet({ visible, app, field, canHide = true, onClose, onSave }: {
+  visible: boolean; app: Pick<CustomApp, 'fields'>; field?: CustomField; canHide?: boolean; onClose: () => void; onSave: (field: CustomField) => void;
 }) {
   const [label, setLabel] = useState('');
+  const [name, setName] = useState('');
+  const [nameTouched, setNameTouched] = useState(false);
   const [kind, setKind] = useState<FieldKind>('text');
   const [options, setOptions] = useState('');
   const [required, setRequired] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const [error, setError] = useState('');
+  // Trường hệ thống và trường quan hệ chỉ đổi được nhãn và ẩn/hiện.
+  const labelOnly = !!field && (!!field.system || field.kind === 'relation');
 
   useEffect(() => {
     if (!visible) return;
-    setLabel(field?.label ?? ''); setKind(field?.kind ?? 'text'); setOptions((field?.options ?? []).join('\n'));
-    setRequired(field?.required ?? false); setError('');
+    setLabel(field?.label ?? ''); setName(field?.id ?? ''); setNameTouched(!!field); setKind(field?.kind ?? 'text');
+    setOptions((field?.options ?? []).join('\n')); setRequired(field?.required ?? false); setHidden(field?.hidden ?? false); setError('');
   }, [visible, field]);
+
+  const changeLabel = (v: string) => { setLabel(v); if (!nameTouched) setName(toFieldName(v)); };
 
   const save = () => {
     const l = label.trim();
+    const n = name.trim();
     const opts = options.split('\n').map((o) => o.trim()).filter(Boolean);
-    if (!l) return setError('Vui lòng nhập tên trường.');
-    if (app.fields.some((f) => f.id !== field?.id && f.label.toLowerCase() === l.toLowerCase())) return setError('Tên trường này đã tồn tại trong app.');
-    if (kind === 'select' && opts.length < 2) return setError('Danh sách chọn cần ít nhất 2 giá trị, mỗi giá trị một dòng.');
-    onSave({ id: field?.id ?? `f-${Date.now().toString(36)}`, label: l, kind, required, ...(kind === 'select' ? { options: opts } : {}) });
+    if (!l) return setError('Vui lòng nhập nhãn trường.');
+    if (app.fields.some((f) => f.id !== field?.id && f.label.toLowerCase() === l.toLowerCase())) return setError('Nhãn này đã được dùng cho trường khác trong app.');
+    if (!field) {
+      if (!FIELD_NAME_RE.test(n)) return setError('Tên trường chỉ gồm chữ thường không dấu, số và dấu _, bắt đầu bằng chữ cái, tối đa 40 ký tự.');
+      if (app.fields.some((f) => f.id === n)) return setError('Tên trường này đã tồn tại trong app.');
+    }
+    if (!labelOnly && kind === 'select' && opts.length < 2) return setError('Danh sách chọn cần ít nhất 2 giá trị, mỗi giá trị một dòng.');
+    if (labelOnly) onSave({ ...field!, label: l, hidden });
+    else onSave({ ...field, id: field?.id ?? n, label: l, kind, required, hidden, ...(kind === 'select' ? { options: opts } : {}) });
     onClose();
   };
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} maxHeight="90%" padding={20}>
+    <BottomSheet visible={visible} onClose={onClose} maxHeight="92%" padding={20}>
       <T size={20} w={700} style={{ marginBottom: 12 }}>{field ? 'Sửa trường' : 'Thêm trường'}</T>
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 16, paddingBottom: 14 }}>
-        <Field label="Tên trường *" value={label} onChangeText={setLabel} placeholder="Ví dụ: Số điện thoại" />
-        <Row title="Kiểu dữ liệu *" hint={field ? 'Không đổi được kiểu sau khi tạo trường.' : undefined}>
-          <Chips>
-            {FIELD_KINDS.map((k) => (
-              <View key={k.key} style={field && field.kind !== k.key ? { opacity: 0.4 } : undefined} pointerEvents={field ? 'none' : 'auto'}>
-                <Chip label={k.label} active={kind === k.key} onPress={() => setKind(k.key)} />
-              </View>
-            ))}
-          </Chips>
-        </Row>
-        {kind === 'select' && (
+        <Field label="Nhãn *" value={label} onChangeText={changeLabel} placeholder="Ví dụ: Số điện thoại" />
+        <View style={{ gap: 7 }}>
+          <T size={13} w={600}>Tên trường (API) *</T>
+          <TextInput value={name} onChangeText={(v) => { setNameTouched(true); setName(v); }} editable={!field} autoCapitalize="none" autoCorrect={false}
+            placeholder="so_dien_thoai" placeholderTextColor={C.muted}
+            style={[font(), { minHeight: 46, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.ink, backgroundColor: field ? C.soft : C.white }]} />
+          <T size={12} color={C.muted}>{field ? 'Không đổi được sau khi tạo.' : 'Dùng khi gọi API hoặc viết workflow. Tự gợi ý từ nhãn, không đổi được sau khi tạo.'}</T>
+        </View>
+        {!labelOnly && (
+          <Row title="Kiểu dữ liệu *" hint={field ? 'Không đổi được kiểu sau khi tạo trường.' : undefined}>
+            <Chips>
+              {FIELD_KINDS.map((k) => (
+                <View key={k.key} style={field && field.kind !== k.key ? { opacity: 0.4 } : undefined} pointerEvents={field ? 'none' : 'auto'}>
+                  <Chip label={k.label} active={kind === k.key} onPress={() => setKind(k.key)} />
+                </View>
+              ))}
+            </Chips>
+          </Row>
+        )}
+        {!labelOnly && kind === 'select' && (
           <Row title="Các giá trị *" hint="Mỗi giá trị một dòng.">
             <TextInput value={options} onChangeText={setOptions} multiline textAlignVertical="top" placeholder={'Mới\nĐang xử lý'} placeholderTextColor={C.muted}
               style={[font(), { minHeight: 96, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.ink }]} />
           </Row>
         )}
-        <Toggle title="Bắt buộc nhập" hint="Không cho lưu bản ghi nếu để trống trường này." value={required} onChange={setRequired} />
+        {!labelOnly && <Toggle title="Bắt buộc nhập" hint="Không cho lưu bản ghi nếu để trống trường này." value={required} onChange={setRequired} />}
+        {canHide && <Toggle title="Ẩn trường" hint="Ẩn khỏi màn chi tiết, form và danh sách. Dữ liệu vẫn được giữ." value={hidden} onChange={setHidden} />}
         {error !== '' && <T size={12.5} color={C.red}>{error}</T>}
       </ScrollView>
       <SheetFooter onCancel={onClose} onSave={save} />
@@ -199,7 +222,7 @@ export function RecordFormSheet({ visible, app, record, onClose, onSaved }: {
   const { addCustomRecord, updateCustomRecord } = useStore();
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
-  const editable = app.fields.filter((f) => !f.auto);
+  const editable = app.fields.filter((f) => !f.auto && !f.hidden && f.kind !== 'relation');
 
   useEffect(() => {
     if (!visible) return;

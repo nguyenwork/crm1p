@@ -7,10 +7,12 @@ import {
   type CustomerFieldChange, type CustomerHistoryEntry, type Department, type Task, type User,
 } from './mock';
 import { getLatestCustomerDocument } from './customerDocuments';
-import { slugify, type CustomApp, type CustomField, type CustomRecord } from '../apps/custom';
+import { isMany, slugify, type CustomApp, type CustomField, type CustomRecord, type CustomRelation, type RelationLink } from '../apps/custom';
+import { APPS } from '../apps/registry';
 
 /** Cấu hình của app hệ thống do quản trị viên đặt: trường bổ sung và thứ tự layout (id trường hệ thống + trường bổ sung). */
-export type SystemAppConfig = { extraFields: CustomField[]; layout: string[] };
+export type FieldOverride = { label?: string; hidden?: boolean };
+export type SystemAppConfig = { extraFields: CustomField[]; layout: string[]; overrides: Record<string, FieldOverride> };
 import { SEED_CUSTOM_APPS, SEED_CUSTOM_RECORDS } from './customApps';
 
 const CUSTOMER_FIELD_LABELS: Partial<Record<keyof Customer, string>> = {
@@ -70,6 +72,8 @@ function useStoreValue() {
   const [customRecords, setCustomRecords] = useState<CustomRecord[]>(SEED_CUSTOM_RECORDS);
   const [appConfigs, setAppConfigs] = useState<Record<string, SystemAppConfig>>({});
   const [extraValues, setExtraValues] = useState<Record<string, Record<string, string>>>({});
+  const [relations, setRelations] = useState<CustomRelation[]>([]);
+  const [relationLinks, setRelationLinks] = useState<RelationLink[]>([]);
   const [notifRead, setNotifRead] = useState(false);
   // Giả lập thời gian tải để hiện skeleton. Khi nối API thật, thay bằng trạng thái tải của request.
   const [loading, setLoading] = useState(true);
@@ -92,6 +96,25 @@ function useStoreValue() {
     }));
   };
 
+  // Trường quan hệ là một trường kiểu 'relation' ở mỗi bên: app hệ thống lưu ở extraFields, app tùy chỉnh lưu trong fields.
+  const mapAppFields = (appKey: string, fn: (fields: CustomField[]) => CustomField[]) => {
+    if (appKey in APPS) {
+      setAppConfigs((all) => {
+        const cfg: SystemAppConfig = all[appKey] ?? { extraFields: [], layout: [], overrides: {} };
+        return { ...all, [appKey]: { ...cfg, extraFields: fn(cfg.extraFields) } };
+      });
+    } else setCustomApps((list) => list.map((a) => (a.id === appKey ? { ...a, fields: fn(a.fields) } : a)));
+  };
+  const removeRelation = (id: string) => {
+    const rel = relations.find((r) => r.id === id);
+    if (!rel) return;
+    mapAppFields(rel.appA, (f) => f.filter((x) => x.relationId !== id));
+    mapAppFields(rel.appB, (f) => f.filter((x) => x.relationId !== id));
+    setAppConfigs((all) => Object.fromEntries(Object.entries(all).map(([k, c]) => [k, { ...c, layout: c.layout.filter((x) => x !== rel.nameA && x !== rel.nameB) }])));
+    setRelations((l) => l.filter((r) => r.id !== id));
+    setRelationLinks((l) => l.filter((x) => x.relId !== id));
+  };
+
   return {
     loading,
     cases,
@@ -108,14 +131,47 @@ function useStoreValue() {
     appConfigs,
     extraValues,
     updateSystemAppConfig: (appId: string, changes: Partial<SystemAppConfig>) =>
-      setAppConfigs((all) => ({ ...all, [appId]: { ...({ extraFields: [], layout: [] } as SystemAppConfig), ...all[appId], ...changes } })),
+      setAppConfigs((all) => ({ ...all, [appId]: { ...({ extraFields: [], layout: [], overrides: {} } as SystemAppConfig), ...all[appId], ...changes } })),
     setExtraValue: (appId: string, recordId: string, fieldId: string, value: string) =>
       setExtraValues((all) => ({ ...all, [`${appId}:${recordId}`]: { ...all[`${appId}:${recordId}`], [fieldId]: value } })),
+    relations,
+    relationLinks,
+    addRelation: (v: { appA: string; appB: string; type: CustomRelation['type']; nameA: string; nameB: string; labelA: string; labelB: string }) => {
+      const id = createId('rel');
+      setRelations((l) => [...l, { id, appA: v.appA, appB: v.appB, type: v.type, nameA: v.nameA, nameB: v.nameB }]);
+      mapAppFields(v.appA, (f) => [...f, { id: v.nameA, label: v.labelA, kind: 'relation', relationId: id, side: 'a' }]);
+      mapAppFields(v.appB, (f) => [...f, { id: v.nameB, label: v.labelB, kind: 'relation', relationId: id, side: 'b' }]);
+      return id;
+    },
+    updateRelationLabels: (id: string, labelA: string, labelB: string) => {
+      const rel = relations.find((r) => r.id === id);
+      if (!rel) return;
+      mapAppFields(rel.appA, (f) => f.map((x) => (x.relationId === id && x.side === 'a' ? { ...x, label: labelA } : x)));
+      mapAppFields(rel.appB, (f) => f.map((x) => (x.relationId === id && x.side === 'b' ? { ...x, label: labelB } : x)));
+    },
+    deleteRelation: removeRelation,
+    /** Đặt các bản ghi liên kết của một bản ghi theo một quan hệ; tự giữ đúng ràng buộc 1-1, 1-n, n-1. */
+    setRelationLinks: (relId: string, side: 'a' | 'b', recordId: string, otherIds: string[]) => {
+      const rel = relations.find((r) => r.id === relId);
+      if (!rel) return;
+      const other = side === 'a' ? 'b' : 'a';
+      const ids = isMany(rel.type, side) ? otherIds : otherIds.slice(0, 1);
+      const key = (x: RelationLink, sd: 'a' | 'b') => (sd === 'a' ? x.aId : x.bId);
+      setRelationLinks((all) => {
+        let next = all.filter((x) => !(x.relId === relId && key(x, side) === recordId));
+        for (const oid of ids) {
+          // Bên kia chỉ được một liên kết thì gỡ liên kết cũ của bản ghi đó.
+          if (!isMany(rel.type, other)) next = next.filter((x) => !(x.relId === relId && key(x, other) === oid));
+          next.push(side === 'a' ? { relId, aId: recordId, bId: oid } : { relId, aId: oid, bId: recordId });
+        }
+        return next;
+      });
+    },
     customApps,
     customRecords,
     addCustomApp: (app: Omit<CustomApp, 'id'>) => {
       let id = slugify(app.name);
-      const taken = new Set(customApps.map((a) => a.id));
+      const taken = new Set([...customApps.map((a) => a.id), ...Object.keys(APPS)]);
       for (let i = 2; taken.has(id); i++) id = `${slugify(app.name)}-${i}`;
       setCustomApps((list) => [...list, { ...app, id }]);
       return id;
@@ -123,6 +179,7 @@ function useStoreValue() {
     updateCustomApp: (id: string, changes: Partial<Omit<CustomApp, 'id' | 'type'>>) =>
       setCustomApps((list) => list.map((a) => (a.id === id ? { ...a, ...changes } : a))),
     deleteCustomApp: (id: string) => {
+      relations.filter((r) => r.appA === id || r.appB === id).forEach((r) => removeRelation(r.id));
       setCustomApps((list) => list.filter((a) => a.id !== id));
       setCustomRecords((list) => list.filter((r) => r.appId !== id));
     },

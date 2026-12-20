@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { displayValue, headerFieldIds, rawValue, toAppDef, type CustomApp, type CustomRecord } from '../../../apps/custom';
 import { RecordFormSheet } from '../../../components/customforms';
+import { useRelationRows } from '../../../components/relations';
 import { CatalogDetail, ProfileDetail, RecordDetail, WorkItemDetail } from '../../../components/layouts';
 import { ActivityList, Avatar, Badge, Button, CommentOrEditBar, DetailFieldTable, DetailHeader, Empty, initials, Screen, Tabs, T } from '../../../components/ui';
 import { useStore } from '../../../data/store';
@@ -23,6 +24,7 @@ export default function CustomRecordDetail() {
 function Body({ app, record, departmentName }: { app: CustomApp; record: CustomRecord; departmentName: (id: string) => string }) {
   const { deleteCustomRecord, addComment, customActivity } = useStore();
   const def = toAppDef(app);
+  const relation = useRelationRows(record.id);
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<Tab>('info');
 
@@ -30,9 +32,11 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
   const val = (id: string) => { const f = field(id); return f ? displayValue(record, f, departmentName) : ''; };
   const name = rawValue(record, field('name')!);
   const pinned = headerFieldIds(app.type);
-  const rows = app.fields.filter((f) => !pinned.includes(f.id)).map((f) => ({ key: f.id, label: f.label, value: displayValue(record, f, departmentName), locked: f.auto }));
-  const phone = app.fields.find((f) => f.kind === 'phone');
-  const email = app.fields.find((f) => f.kind === 'email');
+  const rows = app.fields.filter((f) => !pinned.includes(f.id) && !f.hidden).map((f) => (
+    f.kind === 'relation' ? relation.rowFor(f) : { key: f.id, label: f.label, value: displayValue(record, f, departmentName), locked: f.auto }
+  ));
+  const phone = app.fields.find((f) => f.kind === 'phone' && !f.hidden);
+  const email = app.fields.find((f) => f.kind === 'email' && !f.hidden);
   const state = field('status') ?? app.fields.find((f) => f.kind === 'select');
   const stateValue = state ? rawValue(record, state) : '';
 
@@ -50,7 +54,7 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
   const bottom = app.comments
     ? <CommentOrEditBar onSend={(text) => addComment(`custom:${record.id}`, text)} onEdit={() => setEditing(true)} />
     : <View style={{ flexDirection: 'row' }}><Button variant="primary" label="Sửa" onPress={() => setEditing(true)} /></View>;
-  const overlays = <RecordFormSheet visible={editing} app={app} record={record} onClose={() => setEditing(false)} />;
+  const overlays = <><RecordFormSheet visible={editing} app={app} record={record} onClose={() => setEditing(false)} />{relation.dialog}</>;
 
   if (app.type === 'profile') {
     return (

@@ -1,4 +1,5 @@
 import { WorkItemDetail } from '../../components/layouts';
+import { LayoutTable } from '../../components/layouttable';
 import { getApp } from '../../apps/registry';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -388,7 +389,7 @@ export default function CaseDetail() {
       }
     >
           {/* Một khung trường duy nhất: trường quan hệ (Khách hàng) chỉ là một dòng có nút sửa */}
-          <DetailFieldTable rows={[
+          <LayoutTable app="cases" recordId={item.num} rows={[
             {
               key: 'customer',
               label: 'Khách hàng',

@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { LayoutTable } from '../../components/layouttable';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { getApp } from '../../apps/registry';
 import { DocumentFormSheet } from '../../components/forms';
 import { RecordDetail } from '../../components/layouts';
-import { Badge, Button, DetailFieldTable, DetailHeader, Empty, InfoTable, RelationEditButton, Screen } from '../../components/ui';
+import { Badge, Button, DetailFieldTable, DetailHeader, Empty, RelationEditButton, Screen } from '../../components/ui';
 import { getCustomerDocumentStatus } from '../../data/customerDocuments';
 import { useStore } from '../../data/store';
 import { tones } from '../../theme';
@@ -34,7 +35,7 @@ export default function DocumentDetail() {
       bottom={<View style={{ flexDirection: 'row' }}><Button variant="primary" label="Sửa" onPress={() => setEditing(true)} /></View>}
       overlays={<DocumentFormSheet visible={editing} document={doc} onClose={() => setEditing(false)} />}
     >
-      <DetailFieldTable rows={[
+      <LayoutTable app="documents" recordId={doc.id} rows={[
         {
           key: 'customer', label: 'Khách hàng', value: customer?.name ?? 'Không rõ',
           onPress: customer ? () => router.push(`/customers/${customer.id}`) : undefined, locked: !customer,
@@ -44,11 +45,9 @@ export default function DocumentDetail() {
         { key: 'place', label: 'Nơi cấp', value: doc.issuingPlace, editable: true, onPress: () => setEditing(true) },
         { key: 'issue', label: 'Ngày cấp', value: doc.issueDate, editable: true, onPress: () => setEditing(true) },
         { key: 'expiry', label: 'Ngày hết hạn', value: doc.expiryDate || 'Không thời hạn', editable: true, onPress: () => setEditing(true) },
-      ]} />
-      <InfoTable rows={[
-        { label: 'Thường trú', value: doc.permanentAddress || '—' },
-        { label: 'Liên hệ', value: doc.contactAddress || '—' },
-        { label: 'Tệp đính kèm', value: doc.attachmentName ?? 'Chưa có' },
+        { key: 'permanentAddress', label: 'Thường trú', value: doc.permanentAddress || '—' },
+        { key: 'contactAddress', label: 'Liên hệ', value: doc.contactAddress || '—' },
+        { key: 'attachmentName', label: 'Tệp đính kèm', value: doc.attachmentName ?? 'Chưa có' },
       ]} />
     </RecordDetail>
   );

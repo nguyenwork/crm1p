@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { LayoutTable } from '../../components/layouttable';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { getApp } from '../../apps/registry';
 import { UserFormSheet } from '../../components/forms';
 import { ProfileDetail } from '../../components/layouts';
-import { Avatar, Badge, Button, DetailHeader, Empty, InfoTable, initials, Screen, T } from '../../components/ui';
+import { Avatar, Badge, Button, DetailHeader, Empty, initials, Screen, T } from '../../components/ui';
 import { useStore } from '../../data/store';
 import { avatarTones, C, tones } from '../../theme';
 
@@ -47,15 +48,15 @@ export default function UserDetail() {
       bottom={<View style={{ flexDirection: 'row' }}><Button variant="primary" label="Sửa" onPress={() => setEditing(true)} /></View>}
       overlays={<UserFormSheet visible={editing} user={user} onClose={() => setEditing(false)} />}
     >
-      <InfoTable rows={[
-        { label: 'Chức vụ', value: user.position || '—' },
-        { label: 'Tên đăng nhập', value: user.username },
-        { label: 'Mật khẩu', value: '••••••••' },
-        { label: 'Email', value: user.email },
-        { label: 'Điện thoại', value: user.phone || '—' },
-        { label: 'Bộ phận', value: names || 'Chưa phân công' },
-        { label: 'Quyền truy cập', value: user.access },
-        { label: 'Hoạt động', value: user.active ? 'Đang hoạt động' : 'Ngừng hoạt động' },
+      <LayoutTable app="users" recordId={user.id} rows={[
+        { key: 'position', label: 'Chức vụ', value: user.position || '—' },
+        { key: 'username', label: 'Tên đăng nhập', value: user.username },
+        { key: 'password', label: 'Mật khẩu', value: '••••••••' },
+        { key: 'email', label: 'Email', value: user.email },
+        { key: 'phone', label: 'Điện thoại', value: user.phone || '—' },
+        { key: 'department', label: 'Bộ phận', value: names || 'Chưa phân công' },
+        { key: 'access', label: 'Quyền truy cập', value: user.access },
+        { key: 'active', label: 'Hoạt động', value: user.active ? 'Đang hoạt động' : 'Ngừng hoạt động' },
       ]} />
     </ProfileDetail>
   );

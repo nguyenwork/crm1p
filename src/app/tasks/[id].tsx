@@ -1,4 +1,5 @@
 import { WorkItemDetail } from '../../components/layouts';
+import { LayoutTable } from '../../components/layouttable';
 import { getApp } from '../../apps/registry';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -300,7 +301,7 @@ export default function TaskDetail() {
         </>
       }
     >
-          <DetailFieldTable rows={[
+          <LayoutTable app="tasks" recordId={item.id} rows={[
             { key: 'case', label: 'Liên quan', value: `Case ${item.caseNum}`, onPress: () => router.push(`/cases/${item.caseNum}`), rightAction: <RelationEditButton onPress={() => openRelation('case')} label="Đổi case liên quan" /> },
             { key: 'customer', label: 'Khách hàng', value: item.customer, onPress: customer ? () => router.push(`/customers/${customer.id}`) : undefined, locked: !customer, rightAction: <RelationEditButton onPress={() => openRelation('customer')} label="Đổi khách hàng" /> },
             { key: 'prio', label: 'Mức độ ưu tiên', value: priority[item.prio].label, editable: true, onPress: () => openFieldEditor('prio') },

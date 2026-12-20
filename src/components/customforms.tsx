@@ -163,11 +163,40 @@ export function FieldFormSheet({ visible, app, field, onClose, onSave }: {
   );
 }
 
+/** Ô nhập cho một trường tùy chỉnh, theo kiểu dữ liệu. Dùng ở form bản ghi và hộp thoại sửa trường bổ sung. */
+export function FieldControl({ field: f, value: v, onChange }: { field: CustomField; value: string; onChange: (v: string) => void }) {
+  const { departments, users } = useStore();
+  const label = f.required ? `${f.label} *` : f.label;
+  switch (f.kind) {
+    case 'date':
+      return <Row title={label}><CalendarDateField value={v} onChangeText={onChange} /></Row>;
+    case 'department':
+      return <Row title={label}><SearchableDropdown value={v} options={departments.map((d) => ({ value: d.id, label: d.name }))} placeholder="Chọn bộ phận" searchPlaceholder="Tìm bộ phận" onChange={onChange} /></Row>;
+    case 'user':
+      return <Row title={label}><SearchableDropdown value={v} options={users.filter((u) => u.active).map((u) => ({ value: u.name, label: u.name, searchText: u.position }))} placeholder="Chọn người dùng" searchPlaceholder="Tìm người dùng" onChange={onChange} /></Row>;
+    case 'select':
+      return <Row title={label}><Chips>{(f.options ?? []).map((o) => <Chip key={o} label={o} active={v === o} onPress={() => onChange(v === o && !f.required ? '' : o)} />)}</Chips></Row>;
+    case 'longtext':
+      return (
+        <Row title={label}>
+          <TextInput value={v} onChangeText={onChange} multiline textAlignVertical="top" placeholder={`Nhập ${f.label.toLowerCase()}`} placeholderTextColor={C.muted}
+            style={[font(), { minHeight: 84, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.ink }]} />
+        </Row>
+      );
+    default:
+      return (
+        <Field label={label} value={v} onChangeText={(t) => onChange(f.kind === 'number' ? t.replace(/[^\d.,-]/g, '') : t)}
+          keyboardType={f.kind === 'number' ? 'numeric' : f.kind === 'phone' ? 'phone-pad' : f.kind === 'email' ? 'email-address' : 'default'}
+          autoCapitalize={f.kind === 'email' ? 'none' : 'sentences'} />
+      );
+  }
+}
+
 // ======================= TẠO / SỬA BẢN GHI =======================
 export function RecordFormSheet({ visible, app, record, onClose, onSaved }: {
   visible: boolean; app: CustomApp; record?: CustomRecord; onClose: () => void; onSaved?: (id: string) => void;
 }) {
-  const { departments, users, addCustomRecord, updateCustomRecord } = useStore();
+  const { addCustomRecord, updateCustomRecord } = useStore();
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const editable = app.fields.filter((f) => !f.auto);
@@ -190,39 +219,11 @@ export function RecordFormSheet({ visible, app, record, onClose, onSaved }: {
     onClose();
   };
 
-  const control = (f: CustomField) => {
-    const v = values[f.id] ?? '';
-    const label = f.required ? `${f.label} *` : f.label;
-    switch (f.kind) {
-      case 'date':
-        return <Row key={f.id} title={label}><CalendarDateField value={v} onChangeText={(t) => set(f.id, t)} /></Row>;
-      case 'department':
-        return <Row key={f.id} title={label}><SearchableDropdown value={v} options={departments.map((d) => ({ value: d.id, label: d.name }))} placeholder="Chọn bộ phận" searchPlaceholder="Tìm bộ phận" onChange={(x) => set(f.id, x)} /></Row>;
-      case 'user':
-        return <Row key={f.id} title={label}><SearchableDropdown value={v} options={users.filter((u) => u.active).map((u) => ({ value: u.name, label: u.name, searchText: u.position }))} placeholder="Chọn người dùng" searchPlaceholder="Tìm người dùng" onChange={(x) => set(f.id, x)} /></Row>;
-      case 'select':
-        return <Row key={f.id} title={label}><Chips>{(f.options ?? []).map((o) => <Chip key={o} label={o} active={v === o} onPress={() => set(f.id, v === o && !f.required ? '' : o)} />)}</Chips></Row>;
-      case 'longtext':
-        return (
-          <Row key={f.id} title={label}>
-            <TextInput value={v} onChangeText={(t) => set(f.id, t)} multiline textAlignVertical="top" placeholder={`Nhập ${f.label.toLowerCase()}`} placeholderTextColor={C.muted}
-              style={[font(), { minHeight: 84, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.ink }]} />
-          </Row>
-        );
-      default:
-        return (
-          <Field key={f.id} label={label} value={v} onChangeText={(t) => set(f.id, f.kind === 'number' ? t.replace(/[^\d.,-]/g, '') : t)}
-            keyboardType={f.kind === 'number' ? 'numeric' : f.kind === 'phone' ? 'phone-pad' : f.kind === 'email' ? 'email-address' : 'default'}
-            autoCapitalize={f.kind === 'email' ? 'none' : 'sentences'} />
-        );
-    }
-  };
-
   return (
     <BottomSheet visible={visible} onClose={onClose} maxHeight="94%" padding={20}>
       <T size={20} w={700} style={{ marginBottom: 12 }}>{record ? `Sửa ${app.name.toLowerCase()}` : `Thêm ${app.name.toLowerCase()}`}</T>
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 14, paddingBottom: 14 }}>
-        {editable.map(control)}
+        {editable.map((f) => <FieldControl key={f.id} field={f} value={values[f.id] ?? ''} onChange={(v) => set(f.id, v)} />)}
         {error !== '' && <T size={12.5} color={C.red}>{error}</T>}
       </ScrollView>
       <SheetFooter onCancel={onClose} onSave={save} />

@@ -1,4 +1,5 @@
 import { ProfileDetail } from '../../components/layouts';
+import { LayoutTable } from '../../components/layouttable';
 import { getApp } from '../../apps/registry';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -460,7 +461,7 @@ export default function CustomerDetail() {
           {tab === 'info' && (
             <View style={{ gap: 10 }}>
               <T size={15} w={700}>Thông tin khách hàng</T>
-              <DetailFieldTable rows={[
+              <LayoutTable app="customers" recordId={c.id} rows={[
                 { key: 'name', label: 'Tên khách hàng', value: c.name, editable: true, onPress: () => openFieldEditor('name') },
                 { key: 'type', label: 'Loại khách hàng', value: c.type, editable: true, onPress: () => openFieldEditor('type') },
                 { key: 'cif', label: 'Mã CIF', value: c.cif, editable: true, onPress: () => openFieldEditor('cif') },

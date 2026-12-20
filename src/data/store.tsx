@@ -7,7 +7,10 @@ import {
   type CustomerFieldChange, type CustomerHistoryEntry, type Department, type Task, type User,
 } from './mock';
 import { getLatestCustomerDocument } from './customerDocuments';
-import { slugify, type CustomApp, type CustomRecord } from '../apps/custom';
+import { slugify, type CustomApp, type CustomField, type CustomRecord } from '../apps/custom';
+
+/** Cấu hình của app hệ thống do quản trị viên đặt: trường bổ sung và thứ tự layout (id trường hệ thống + trường bổ sung). */
+export type SystemAppConfig = { extraFields: CustomField[]; layout: string[] };
 import { SEED_CUSTOM_APPS, SEED_CUSTOM_RECORDS } from './customApps';
 
 const CUSTOMER_FIELD_LABELS: Partial<Record<keyof Customer, string>> = {
@@ -65,6 +68,8 @@ function useStoreValue() {
   const [comments, setComments] = useState<Record<string, Activity[]>>({});
   const [customApps, setCustomApps] = useState<CustomApp[]>(SEED_CUSTOM_APPS);
   const [customRecords, setCustomRecords] = useState<CustomRecord[]>(SEED_CUSTOM_RECORDS);
+  const [appConfigs, setAppConfigs] = useState<Record<string, SystemAppConfig>>({});
+  const [extraValues, setExtraValues] = useState<Record<string, Record<string, string>>>({});
   const [notifRead, setNotifRead] = useState(false);
   // Giả lập thời gian tải để hiện skeleton. Khi nối API thật, thay bằng trạng thái tải của request.
   const [loading, setLoading] = useState(true);
@@ -100,6 +105,12 @@ function useStoreValue() {
     caseCalls,
     currentUser: users.find((u) => u.name === ME),
     isAdmin: users.find((u) => u.name === ME)?.access === 'Quản trị viên',
+    appConfigs,
+    extraValues,
+    updateSystemAppConfig: (appId: string, changes: Partial<SystemAppConfig>) =>
+      setAppConfigs((all) => ({ ...all, [appId]: { ...({ extraFields: [], layout: [] } as SystemAppConfig), ...all[appId], ...changes } })),
+    setExtraValue: (appId: string, recordId: string, fieldId: string, value: string) =>
+      setExtraValues((all) => ({ ...all, [`${appId}:${recordId}`]: { ...all[`${appId}:${recordId}`], [fieldId]: value } })),
     customApps,
     customRecords,
     addCustomApp: (app: Omit<CustomApp, 'id'>) => {

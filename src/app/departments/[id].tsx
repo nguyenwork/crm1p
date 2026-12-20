@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { LayoutTable } from '../../components/layouttable';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { getApp } from '../../apps/registry';
 import { CatalogDetail } from '../../components/layouts';
 import { AddMemberSheet, DepartmentFormSheet, DepartmentReplaceSheet } from '../../components/forms';
 import { Icon } from '../../components/Icon';
-import { Avatar, BottomBar, Button, Card, DetailHeader, Empty, InfoTable, OverflowDeleteMenu, initials, Screen, T } from '../../components/ui';
+import { Avatar, BottomBar, Button, Card, DetailHeader, Empty, OverflowDeleteMenu, initials, Screen, T } from '../../components/ui';
 import { useStore } from '../../data/store';
 import { avatarTones, C } from '../../theme';
 import { GUTTER } from '../../layout';
@@ -46,9 +47,9 @@ export default function DepartmentDetail() {
         </>
       }
     >
-      <InfoTable rows={[
-        { label: 'Mô tả', value: department.description || 'Chưa có mô tả.' },
-        { label: 'Số lượng case', value: String(caseCount) },
+      <LayoutTable app="departments" recordId={department.id} rows={[
+        { key: 'description', label: 'Mô tả', value: department.description || 'Chưa có mô tả.' },
+        { key: 'caseCount', label: 'Số lượng case', value: String(caseCount) },
       ]} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <T size={13} w={600} color={C.sub}>Thành viên · {members.length}</T>

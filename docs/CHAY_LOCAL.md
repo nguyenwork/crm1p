@@ -44,13 +44,12 @@ Lần đầu khởi động, API tự tạo bảng và tài khoản quản trị
 Backend có chế độ PostgreSQL nhúng (PGlite), không cần Docker, dữ liệu lưu ở `backend/data`. Chỉ để thử trên máy cá nhân.
 ```powershell
 cd backend
+copy .env.example .env      # nếu chưa có; sửa JWT_SECRET (>= 32 ký tự) và ADMIN_PASSWORD
 npm install
-$env:JWT_SECRET="doi-chuoi-bi-mat-dai-it-nhat-32-ky-tu-nhe"
-$env:ADMIN_USERNAME="admin"
-$env:ADMIN_PASSWORD="Admin#12345"
 npm run dev
 ```
-Thấy "Server listening" và mở được http://localhost:3000/health là xong. Giữ cửa sổ này mở khi dùng app (Ctrl+C để dừng). Lần sau chạy lại chỉ cần đặt các biến `$env:` rồi `npm run dev`.
+`npm run dev` tự đọc file `backend\.env`. Dòng `DATABASE_URL` phải để dạng comment (có `#` đầu dòng), nếu không backend sẽ tìm PostgreSQL thật ở localhost:5432.
+Thấy "Dùng PostgreSQL nhúng" và "Server listening", mở được http://localhost:3000/health là xong. Giữ cửa sổ này mở khi dùng app (Ctrl+C để dừng).
 
 ## 3. Chạy app và nối với backend
 Mở terminal mới ở thư mục gốc `crm1p`:

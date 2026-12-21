@@ -40,6 +40,18 @@ docker compose logs -f api        # thấy "Server listening" là xong (Ctrl+C �
 Kiểm tra: mở http://localhost:3000/health, thấy `{"ok":true}`.
 Lần đầu khởi động, API tự tạo bảng và tài khoản quản trị. Dừng: `docker compose down` (dữ liệu giữ lại); xóa luôn dữ liệu: `docker compose down -v`.
 
+### 2b. Không dùng được Docker: chạy backend chỉ bằng Node
+Backend có chế độ PostgreSQL nhúng (PGlite), không cần Docker, dữ liệu lưu ở `backend/data`. Chỉ để thử trên máy cá nhân.
+```powershell
+cd backend
+npm install
+$env:JWT_SECRET="doi-chuoi-bi-mat-dai-it-nhat-32-ky-tu-nhe"
+$env:ADMIN_USERNAME="admin"
+$env:ADMIN_PASSWORD="Admin#12345"
+npm run dev
+```
+Thấy "Server listening" và mở được http://localhost:3000/health là xong. Giữ cửa sổ này mở khi dùng app (Ctrl+C để dừng). Lần sau chạy lại chỉ cần đặt các biến `$env:` rồi `npm run dev`.
+
 ## 3. Chạy app và nối với backend
 Mở terminal mới ở thư mục gốc `crm1p`:
 ```powershell
@@ -72,6 +84,7 @@ npx expo start -c
 - Chưa dùng HTTPS: chỉ để thử local. Triển khai thật cần reverse proxy (Caddy/Nginx) có HTTPS.
 
 ## Gặp lỗi
+- Docker báo `unexpected EOF` / `error reading from server: EOF` khi tải image hoặc `npm ci`: kết nối bị ngắt giữa chừng (mạng công ty/VPN/diệt virus, hoặc WSL thiếu RAM). Thử khởi động lại Docker Desktop, tắt VPN, tăng RAM cho WSL (`.wslconfig`: `memory=4GB`), hoặc dùng mục 2b.
 - `Không kết nối được máy chủ`: sai địa chỉ trong `.env` của app, hoặc backend chưa chạy (`docker compose ps`).
 - `docker compose` báo thiếu biến: chưa điền `.env` trong `backend/`.
 - Quên mật khẩu admin khi đã tạo: `docker compose down -v` rồi chạy lại để tạo mới (mất dữ liệu thử).

@@ -47,3 +47,4 @@ backend/.env
 # Biến môi trường local
 .env
 .env.local
+backend/data/

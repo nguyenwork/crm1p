@@ -1,11 +1,16 @@
 import { loadConfig } from './config.js';
-import { migrate, pgDb } from './db.js';
+import { PGlite } from '@electric-sql/pglite';
+import { migrate, pgDb, pgliteDb } from './db.js';
 import { buildApp } from './build.js';
 import { seed } from './seed.js';
 
 const config = loadConfig();
-if (!config.databaseUrl) throw new Error('Thiếu DATABASE_URL.');
-const db = pgDb(config.databaseUrl);
+// Không có DATABASE_URL: chạy PostgreSQL nhúng (PGlite), lưu ở thư mục PGLITE_DIR (mặc định ./data).
+// Chỉ để thử/phát triển trên máy cá nhân, không dùng cho triển khai thật.
+const db = config.databaseUrl
+  ? pgDb(config.databaseUrl)
+  : pgliteDb(new PGlite(process.env.PGLITE_DIR ?? './data'));
+if (!config.databaseUrl) console.log(`Dùng PostgreSQL nhúng (PGlite) tại ${process.env.PGLITE_DIR ?? './data'}`);
 await migrate(db);
 await seed(db, process.env);
 const app = await buildApp(db, config, { logger: true });

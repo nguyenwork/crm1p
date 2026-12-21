@@ -1,0 +1,172 @@
+import { PGlite } from '@electric-sql/pglite';
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildApp } from '../src/build.js';
+import { loadConfig } from '../src/config.js';
+import { migrate, pgliteDb } from '../src/db.js';
+import { seed } from '../src/seed.js';
+
+let app: FastifyInstance;
+let admin = '';
+let staff = '';
+let viewer = '';
+const H = (t: string) => ({ authorization: `Bearer ${t}` });
+
+const call = async (method: string, url: string, token?: string, payload?: unknown) => {
+  const res = await app.inject({ method: method as 'GET', url: `/api/v1${url}`, headers: token ? H(token) : undefined, payload: payload as object });
+  return { status: res.statusCode, body: res.body ? JSON.parse(res.body) : null };
+};
+const login = async (username: string, password: string) => (await call('POST', '/auth/login', undefined, { username, password }));
+
+beforeAll(async () => {
+  const db = pgliteDb(new PGlite());
+  await migrate(db);
+  await seed(db, { ADMIN_USERNAME: 'admin', ADMIN_PASSWORD: 'Admin#12345' });
+  app = await buildApp(db, loadConfig({ JWT_SECRET: 'x'.repeat(40), LOGIN_RATE_LIMIT: '1000' }));
+  admin = (await login('admin', 'Admin#12345')).body.accessToken;
+  await call('POST', '/users', admin, { name: 'Nhân viên', email: 'nv@x.vn', username: 'nhanvien', password: 'Passw0rd!!', access: 'Nhân viên' });
+  await call('POST', '/users', admin, { name: 'Xem', email: 'xem@x.vn', username: 'xemonly', password: 'Passw0rd!!', access: 'Chỉ xem' });
+  staff = (await login('nhanvien', 'Passw0rd!!')).body.accessToken;
+  viewer = (await login('xemonly', 'Passw0rd!!')).body.accessToken;
+}, 60000);
+afterAll(() => app.close());
+
+describe('xác thực', () => {
+  it('từ chối sai mật khẩu và chưa đăng nhập', async () => {
+    expect((await login('admin', 'sai')).status).toBe(401);
+    expect((await call('GET', '/apps')).status).toBe(401);
+  });
+  it('refresh token xoay vòng, dùng lại bị từ chối', async () => {
+    const l = (await login('nhanvien', 'Passw0rd!!')).body;
+    const r1 = await call('POST', '/auth/refresh', undefined, { refreshToken: l.refreshToken });
+    expect(r1.status).toBe(200);
+    expect((await call('POST', '/auth/refresh', undefined, { refreshToken: l.refreshToken })).status).toBe(401);
+  });
+  it('không lộ password_hash', async () => {
+    const r = await call('GET', '/users', admin);
+    expect(JSON.stringify(r.body)).not.toContain('password');
+  });
+});
+
+describe('phân quyền', () => {
+  it('chỉ quản trị viên sửa siêu dữ liệu', async () => {
+    expect((await call('POST', '/apps', staff, { name: 'X', type: 'record' })).status).toBe(403);
+    expect((await call('POST', '/users', staff, {})).status).toBe(403);
+  });
+  it('"Chỉ xem" không ghi được dữ liệu nhưng đọc được', async () => {
+    expect((await call('POST', '/apps/customers/records', viewer, { name: 'A' })).status).toBe(403);
+    expect((await call('GET', '/apps/customers/records', viewer)).status).toBe(200);
+  });
+});
+
+describe('app, trường, layout', () => {
+  it('tạo app có trường mặc định, tên trùng bị chặn', async () => {
+    const r = await call('POST', '/apps', admin, { name: 'Hợp đồng', type: 'record', comments: true });
+    expect(r.status).toBe(201);
+    expect(r.body.id).toBe('hop-dong');
+    expect(r.body.fields.map((f: { name: string }) => f.name)).toEqual(['name', 'department', 'note', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy']);
+    expect((await call('POST', '/apps', admin, { name: 'hợp đồng', type: 'record' })).status).toBe(409);
+  });
+  it('thêm, đổi nhãn, ẩn, xóa trường', async () => {
+    const add = await call('POST', '/apps/hop-dong/fields', admin, { name: 'contract_value', label: 'Giá trị', kind: 'number' });
+    expect(add.status).toBe(201);
+    expect((await call('POST', '/apps/hop-dong/fields', admin, { name: 'Bad Name', label: 'x', kind: 'text' })).status).toBe(400);
+    expect((await call('POST', '/apps/hop-dong/fields', admin, { name: 'contract_value', label: 'Khác', kind: 'text' })).status).toBe(409);
+    const ren = await call('PATCH', '/apps/hop-dong/fields/contract_value', admin, { label: 'Giá trị HĐ', hidden: true });
+    expect(ren.body).toMatchObject({ name: 'contract_value', label: 'Giá trị HĐ', hidden: true });
+    expect((await call('PATCH', '/apps/hop-dong/fields/name', admin, { hidden: true })).status).toBe(400); // trường cố định
+    expect((await call('DELETE', '/apps/hop-dong/fields/createdAt', admin)).status).toBe(400); // trường hệ thống
+    expect((await call('DELETE', '/apps/hop-dong/fields/contract_value', admin)).status).toBe(204);
+  });
+  it('sắp xếp layout giữ trường cố định ở đầu', async () => {
+    await call('POST', '/apps/hop-dong/fields', admin, { name: 'signed_date', label: 'Ngày ký', kind: 'date' });
+    const names = (await call('GET', '/apps/hop-dong', admin)).body.fields.map((f: { name: string }) => f.name);
+    const next = ['name', 'signed_date', ...names.filter((n: string) => n !== 'name' && n !== 'signed_date')];
+    expect((await call('PUT', '/apps/hop-dong/layout', admin, { names: next })).status).toBe(200);
+    expect((await call('PUT', '/apps/hop-dong/layout', admin, { names: [...next].reverse() })).status).toBe(400);
+    expect((await call('PUT', '/apps/hop-dong/layout', admin, { names: next.slice(1) })).status).toBe(400);
+  });
+});
+
+describe('bản ghi', () => {
+  it('CRUD, kiểm tra dữ liệu, tìm kiếm, sắp xếp, phân trang', async () => {
+    await call('POST', '/apps/hop-dong/fields', admin, { name: 'amount', label: 'Số tiền', kind: 'number' });
+    await call('PATCH', '/apps/hop-dong', admin, { searchFields: ['name', 'amount'] });
+    expect((await call('POST', '/apps/hop-dong/records', staff, {})).status).toBe(400); // thiếu tên
+    expect((await call('POST', '/apps/hop-dong/records', staff, { name: 'A', amount: 'abc' })).status).toBe(400);
+    expect((await call('POST', '/apps/hop-dong/records', staff, { name: 'A', signed_date: '31/12/2026' })).status).toBe(400);
+    expect((await call('POST', '/apps/hop-dong/records', staff, { name: 'A', createdAt: '2020-01-01' })).status).toBe(400);
+    for (const [n, a] of [['Alpha', 100], ['Beta', 9], ['Gamma', 25]] as const) {
+      const r = await call('POST', '/apps/hop-dong/records', staff, { name: n, amount: a, signed_date: '2026-12-01' });
+      expect(r.status).toBe(201);
+      expect(r.body.createdBy).toBeTruthy();
+    }
+    const byAmount = await call('GET', '/apps/hop-dong/records?sort=amount&order=asc', staff);
+    expect(byAmount.body.items.map((i: { name: string }) => i.name)).toEqual(['Beta', 'Gamma', 'Alpha']); // số, không phải chuỗi
+    const search = await call('GET', '/apps/hop-dong/records?q=gam', staff);
+    expect(search.body.total).toBe(1);
+    const page = await call('GET', '/apps/hop-dong/records?limit=2&page=2&sort=amount&order=asc', staff);
+    expect(page.body).toMatchObject({ total: 3, page: 2 });
+    expect(page.body.items).toHaveLength(1);
+    const id = search.body.items[0].id;
+    const up = await call('PATCH', `/apps/hop-dong/records/${id}`, staff, { amount: null, note: 'ok' });
+    expect(up.body.amount).toBeUndefined();
+    expect(up.body.note).toBe('ok');
+    expect((await call('GET', '/apps/hop-dong/records?sort=nope', staff)).status).toBe(400);
+    expect((await call('GET', '/apps/users/records', staff)).status).toBe(400);
+    expect((await call('DELETE', `/apps/hop-dong/records/${id}`, staff)).status).toBe(204);
+    expect((await call('GET', `/apps/hop-dong/records/${id}`, staff)).status).toBe(404);
+  });
+  it('bình luận chỉ khi app bật', async () => {
+    const rec = (await call('POST', '/apps/hop-dong/records', staff, { name: 'C' })).body;
+    expect((await call('POST', `/apps/hop-dong/records/${rec.id}/comments`, staff, { text: 'Xin chào' })).status).toBe(201);
+    expect((await call('GET', `/apps/hop-dong/records/${rec.id}/comments`, staff)).body.items).toHaveLength(1);
+    const cust = (await call('POST', '/apps/customers/records', staff, { name: 'KH' })).body;
+    expect((await call('GET', `/apps/customers/records/${cust.id}/comments`, staff)).status).toBe(400);
+  });
+});
+
+describe('quan hệ', () => {
+  let relId = '';
+  it('tạo quan hệ 1-n tạo trường ở hai bên', async () => {
+    const r = await call('POST', '/relations', admin, { appA: 'customers', appB: 'hop-dong', type: '1-n', nameA: 'contracts', nameB: 'customer', labelA: 'Hợp đồng', labelB: 'Khách hàng' });
+    expect(r.status).toBe(201);
+    relId = r.body.id;
+    const meta = (await call('GET', '/apps', admin)).body;
+    const names = (id: string) => meta.apps.find((a: { id: string }) => a.id === id).fields.map((f: { name: string }) => f.name);
+    expect(names('customers')).toContain('contracts');
+    expect(names('hop-dong')).toContain('customer');
+    expect((await call('POST', '/relations', admin, { appA: 'customers', appB: 'hop-dong', type: '1-1', nameA: 'contracts', nameB: 'x', labelA: 'a', labelB: 'b' })).status).toBe(409);
+  });
+  it('giữ đúng số lượng liên kết 1-n', async () => {
+    const c1 = (await call('POST', '/apps/customers/records', staff, { name: 'KH1' })).body.id;
+    const c2 = (await call('POST', '/apps/customers/records', staff, { name: 'KH2' })).body.id;
+    const h1 = (await call('POST', '/apps/hop-dong/records', staff, { name: 'H1' })).body.id;
+    const h2 = (await call('POST', '/apps/hop-dong/records', staff, { name: 'H2' })).body.id;
+    expect((await call('PUT', `/apps/customers/records/${c1}/links/contracts`, staff, { ids: [h1, h2] })).body.contracts).toEqual([h1, h2].sort());
+    // phía "n" chỉ có một khách hàng: gán h1 cho KH2 sẽ gỡ khỏi KH1
+    await call('PUT', `/apps/customers/records/${c2}/links/contracts`, staff, { ids: [h1] });
+    expect((await call('GET', `/apps/customers/records/${c1}`, staff)).body.contracts).toEqual([h2]);
+    expect((await call('GET', `/apps/hop-dong/records/${h1}`, staff)).body.customer).toEqual([c2]);
+    // phía "1" chỉ nhận một bản ghi
+    expect((await call('PUT', `/apps/hop-dong/records/${h2}/links/customer`, staff, { ids: [c1, c2] })).status).toBe(400);
+    expect((await call('PUT', `/apps/hop-dong/records/${h2}/links/customer`, staff, { ids: ['00000000-0000-4000-8000-000000000000'] })).status).toBe(400);
+    // xóa bản ghi dọn liên kết
+    await call('DELETE', `/apps/hop-dong/records/${h1}`, staff);
+    expect((await call('GET', `/apps/customers/records/${c2}`, staff)).body.contracts).toEqual([]);
+  });
+  it('xóa quan hệ gỡ cả hai trường', async () => {
+    expect((await call('DELETE', `/relations/${relId}`, admin)).status).toBe(204);
+    const meta = (await call('GET', '/apps', admin)).body;
+    expect(JSON.stringify(meta.apps)).not.toContain('"contracts"');
+    expect(meta.relations).toHaveLength(0);
+  });
+});
+
+describe('xóa app', () => {
+  it('xóa app tùy chỉnh kèm bản ghi, không xóa app hệ thống', async () => {
+    expect((await call('DELETE', '/apps/customers', admin)).status).toBe(400);
+    expect((await call('DELETE', '/apps/hop-dong', admin)).status).toBe(204);
+    expect((await call('GET', '/apps/hop-dong', admin)).status).toBe(404);
+  });
+});

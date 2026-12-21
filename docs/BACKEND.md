@@ -17,11 +17,11 @@ Bản đề xuất, chưa triển khai. Mục tiêu: gọn, nhanh, chạy đư�
 - `apps(id, name, type, icon, comments, active, sort_field, sort_order, search_fields[])`
 - `fields(app_id, name, label, kind, options jsonb, required, hidden, position)`: `name` là tên API, không đổi.
 - `relations(id, app_a, app_b, type 1-1|1-n|n-1, name_a, name_b)` và `record_links(relation_id, a_id, b_id)` với ràng buộc unique theo loại quan hệ.
-- App hệ thống (customers, cases, tasks, users, departments, documents): bảng thật, có cột chuẩn. Trường bổ sung và app tùy chỉnh: bảng `records(id, app_id, data jsonb, created_at, created_by, updated_at, updated_by)` với GIN index; trường hay lọc/sắp xếp có thể nâng lên cột sinh (generated column) hoặc index biểu thức.
+- `users` và `departments` là bảng thật (đăng nhập, phân quyền). Mọi app khác, kể cả app hệ thống (customers, cases, tasks, documents), dùng chung bảng `records(id, app_id, data jsonb, created_at, created_by, updated_at, updated_by)` với GIN index; app hệ thống chỉ khác ở chỗ có `is_system` và trường hệ thống không xóa được. Khi một app rất lớn hoặc cần lọc nặng, nâng riêng app đó lên bảng thật hoặc index biểu thức mà API giữ nguyên.
 - `comments(record_ref, user_id, text, created_at)`, `audit_log` cho lịch sử chỉnh sửa.
 
 ## API
-- REST + OpenAPI: `/apps`, `/apps/:app/fields`, `/apps/:app/relations`, `/records/:app` (lọc, sắp xếp, phân trang con trỏ), `/records/:app/:id`, `/records/:app/:id/links/:relation`.
+- REST + OpenAPI: `/apps`, `/apps/:app/fields`, `/apps/:app/relations`, `/apps/:app/records` (tìm kiếm `q`, lọc `f.<tên trường>`, sắp xếp, phân trang `page`/`limit`), `/apps/:app/records/:id`, `PUT /apps/:app/records/:id/links/:field`. Chi tiết và cách chạy: `backend/README.md`.
 - Tên trường (API) chính là key trong JSON trả về, nên workflow và tích hợp (FreePBX, email) gọi theo tên ổn định, không bị ảnh hưởng khi đổi nhãn.
 - Xác thực JWT (access ngắn hạn + refresh), mật khẩu băm argon2 (mật khẩu mock hiện tại chỉ để thử), phân quyền theo `access` và theo app.
 
@@ -34,6 +34,7 @@ Bản đề xuất, chưa triển khai. Mục tiêu: gọn, nhanh, chạy đư�
 - Triển khai: Docker Compose cho giai đoạn đầu; sau đó Kubernetes hoặc dịch vụ container quản lý.
 
 ## Lộ trình
+Trạng thái: bước 1 và 2 đã xong trong `backend/` (có test), phần seed gồm cả app hệ thống; bước 3 (nối app) chưa làm.
 1. Khung dự án, kết nối DB, migration, xác thực, người dùng/bộ phận.
 2. Siêu dữ liệu app/trường/quan hệ + API bản ghi tổng quát (app tùy chỉnh).
 3. Chuyển app hệ thống (khách hàng, case, task, giấy tờ) sang API; app đổi `store.tsx` thành lớp gọi API.

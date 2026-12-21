@@ -43,3 +43,7 @@ yarn-error.*
 # Backend
 backend/dist/
 backend/.env
+
+# Biến môi trường local
+.env
+.env.local

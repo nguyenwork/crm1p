@@ -9,6 +9,8 @@ import {
 import { getLatestCustomerDocument } from './customerDocuments';
 import { isMany, slugify, type CustomApp, type CustomField, type CustomRecord, type CustomRelation, type RelationLink } from '../apps/custom';
 import { APPS } from '../apps/registry';
+import { api, API_ENABLED, apiLogout, hasSession, restoreSession, setSessionExpiredHandler, uuid, type ApiUser } from '../api/client';
+import { fromApiApp, fromApiDepartment, fromApiRecord, fromApiUser, toApiValues, type ApiApp, type ApiRecord, type ApiRelation } from '../api/mapping';
 
 /** Cấu hình của app hệ thống do quản trị viên đặt: trường bổ sung và thứ tự layout (id trường hệ thống + trường bổ sung). */
 export type FieldOverride = { label?: string; hidden?: boolean };
@@ -60,16 +62,16 @@ const nowClock = () => { const n = new Date(); return `${String(n.getHours()).pa
 function useStoreValue() {
   const [cases, setCases] = useState(CASES);
   const [tasks, setTasks] = useState(TASKS);
-  const [users, setUsers] = useState(USERS);
-  const [departments, setDepartments] = useState(DEPARTMENTS);
+  const [users, setUsers] = useState<User[]>(API_ENABLED ? [] : USERS);
+  const [departments, setDepartments] = useState<Department[]>(API_ENABLED ? [] : DEPARTMENTS);
   const [customers, setCustomers] = useState(CUSTOMERS);
   const [customerDocuments, setCustomerDocuments] = useState(CUSTOMER_DOCUMENTS);
   const [customerHistory, setCustomerHistory] = useState<Record<string, CustomerHistoryEntry[]>>({});
   const [caseEmails, setCaseEmails] = useState<CaseEmailRecord[]>(CASE_EMAILS);
   const [caseCalls, setCaseCalls] = useState<CaseCallRecord[]>(CASE_CALLS);
   const [comments, setComments] = useState<Record<string, Activity[]>>({});
-  const [customApps, setCustomApps] = useState<CustomApp[]>(SEED_CUSTOM_APPS);
-  const [customRecords, setCustomRecords] = useState<CustomRecord[]>(SEED_CUSTOM_RECORDS);
+  const [customApps, setCustomApps] = useState<CustomApp[]>(API_ENABLED ? [] : SEED_CUSTOM_APPS);
+  const [customRecords, setCustomRecords] = useState<CustomRecord[]>(API_ENABLED ? [] : SEED_CUSTOM_RECORDS);
   const [appConfigs, setAppConfigs] = useState<Record<string, SystemAppConfig>>({});
   const [extraValues, setExtraValues] = useState<Record<string, Record<string, string>>>({});
   const [relations, setRelations] = useState<CustomRelation[]>([]);
@@ -77,7 +79,110 @@ function useStoreValue() {
   const [notifRead, setNotifRead] = useState(false);
   // Giả lập thời gian tải để hiện skeleton. Khi nối API thật, thay bằng trạng thái tải của request.
   const [loading, setLoading] = useState(true);
-  useEffect(() => { const t = setTimeout(() => setLoading(false), 600); return () => clearTimeout(t); }, []);
+  useEffect(() => {
+    if (API_ENABLED) return;
+    const t = setTimeout(() => setLoading(false), 600);
+    return () => clearTimeout(t);
+  }, []);
+
+  // ---------- Kết nối backend (chỉ khi đặt EXPO_PUBLIC_API_URL) ----------
+  // Dữ liệu người dùng, bộ phận, app tùy chỉnh, quan hệ, bản ghi lấy từ API. Khách hàng, case, task, tài liệu vẫn là dữ liệu mẫu.
+  const [session, setSession] = useState<ApiUser | null>(null);
+  const [authReady, setAuthReady] = useState(!API_ENABLED);
+  const [syncError, setSyncError] = useState('');
+  const latest = useRef({ users, customApps, customRecords, relations: [] as CustomRelation[] });
+  latest.current = { users, customApps, customRecords, relations };
+  const lookup = () => ({
+    userName: (id: string) => latest.current.users.find((u) => u.id === id)?.name ?? '',
+    userId: (name: string) => latest.current.users.find((u) => u.name === name)?.id,
+  });
+
+  const reload = async () => {
+    const [meta, us, deps] = await Promise.all([
+      api<{ apps: ApiApp[]; relations: ApiRelation[] }>('GET', '/apps'),
+      api<{ items: ApiUser[] }>('GET', '/users'),
+      api<{ items: { id: string; name: string; description: string }[] }>('GET', '/departments'),
+    ]);
+    const nextUsers = us.items.map(fromApiUser);
+    latest.current.users = nextUsers;
+    const lk = lookup();
+    const apps = meta.apps.filter((a) => !a.isSystem).map(fromApiApp);
+    const records: CustomRecord[] = [];
+    const links = new Map<string, RelationLink>();
+    const newComments: Record<string, Activity[]> = {};
+    await Promise.all(apps.map(async (app) => {
+      const relFields = app.fields.filter((f) => f.kind === 'relation' && f.relationId);
+      for (let page = 1; ; page++) {
+        const res = await api<{ items: ApiRecord[]; total: number }>('GET', `/apps/${app.id}/records?limit=100&page=${page}`);
+        for (const r of res.items) {
+          records.push(fromApiRecord(app.id, r, app.fields, lk));
+          for (const f of relFields) {
+            for (const other of (r[f.id] as string[] | undefined) ?? []) {
+              const link: RelationLink = f.side === 'a' ? { relId: f.relationId!, aId: r.id, bId: other } : { relId: f.relationId!, aId: other, bId: r.id };
+              links.set(`${link.relId}|${link.aId}|${link.bId}`, link);
+            }
+          }
+          if (app.comments) {
+            const c = await api<{ items: { userId: string | null; text: string; createdAt: string }[] }>('GET', `/apps/${app.id}/records/${r.id}/comments`);
+            newComments[`custom:${r.id}`] = c.items.map((x) => ({ name: x.userId ? lk.userName(x.userId) : '', time: new Date(x.createdAt).toLocaleString('vi-VN'), text: x.text }));
+          }
+        }
+        if (page * 100 >= res.total) break;
+      }
+    }));
+    // Quan hệ nối tới app hệ thống: trường quan hệ nằm ở extraFields của app đó.
+    const sysRelFields: Record<string, CustomField[]> = {};
+    for (const a of meta.apps.filter((x) => x.isSystem)) sysRelFields[a.id] = a.fields.filter((f) => f.kind === 'relation').map((f) => fromApiApp({ ...a, fields: [f] }).fields[0]);
+    latest.current.customApps = apps;
+    latest.current.customRecords = records;
+    latest.current.relations = meta.relations;
+    setUsers(nextUsers);
+    setDepartments(deps.items.map(fromApiDepartment));
+    setCustomApps(apps);
+    setCustomRecords(records);
+    setRelations(meta.relations);
+    setRelationLinks([...links.values()]);
+    setComments((all) => ({ ...Object.fromEntries(Object.entries(all).filter(([k]) => !k.startsWith('custom:'))), ...newComments }));
+    setAppConfigs((all) => {
+      const next = { ...all };
+      for (const key of Object.keys(APPS)) {
+        const cfg: SystemAppConfig = next[key] ?? { extraFields: [], layout: [], overrides: {} };
+        next[key] = { ...cfg, extraFields: [...cfg.extraFields.filter((f) => f.kind !== 'relation'), ...(sysRelFields[key] ?? [])] };
+      }
+      return next;
+    });
+  };
+
+  const sync = (fn: () => Promise<unknown>) => {
+    fn().catch((e) => setSyncError(e instanceof Error ? e.message : 'Không đồng bộ được với máy chủ.'))
+      .then(() => reload()).catch(() => undefined);
+  };
+
+  const signIn = (user: ApiUser) => {
+    setSession(user);
+    setLoading(true);
+    reload().catch((e) => setSyncError(e instanceof Error ? e.message : 'Không tải được dữ liệu.')).finally(() => setLoading(false));
+  };
+  const signOut = () => {
+    setSession(null);
+    apiLogout();
+  };
+
+  useEffect(() => {
+    if (!API_ENABLED) return;
+    setSessionExpiredHandler(() => setSession(null));
+    (async () => {
+      if (restoreSession()) {
+        try {
+          const me = await api<ApiUser>('GET', '/me');
+          setSession(me);
+          await reload();
+        } catch { /* phiên hết hạn: về màn đăng nhập */ }
+      }
+    })().finally(() => { setAuthReady(true); setLoading(false); });
+    return () => setSessionExpiredHandler(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const nextId = useRef(0);
   const createId = (prefix: string) => `${prefix}-${Date.now()}-${nextId.current++}`;
   // Ngày lấy theo TODAY của dữ liệu mẫu, giờ phút lấy theo đồng hồ máy.
@@ -108,11 +213,36 @@ function useStoreValue() {
   const removeRelation = (id: string) => {
     const rel = relations.find((r) => r.id === id);
     if (!rel) return;
+    if (API_ENABLED) sync(() => api('DELETE', `/relations/${id}`));
     mapAppFields(rel.appA, (f) => f.filter((x) => x.relationId !== id));
     mapAppFields(rel.appB, (f) => f.filter((x) => x.relationId !== id));
     setAppConfigs((all) => Object.fromEntries(Object.entries(all).map(([k, c]) => [k, { ...c, layout: c.layout.filter((x) => x !== rel.nameA && x !== rel.nameB) }])));
     setRelations((l) => l.filter((r) => r.id !== id));
     setRelationLinks((l) => l.filter((x) => x.relId !== id));
+  };
+
+  /** Đồng bộ thay đổi danh sách trường của app tùy chỉnh lên backend: thêm, xóa, đổi nhãn/ẩn, rồi thứ tự layout. */
+  const syncFields = async (appId: string, before: CustomField[], after: CustomField[]) => {
+    const old = new Map(before.map((f) => [f.id, f]));
+    const now = new Map(after.map((f) => [f.id, f]));
+    for (const f of before) if (!now.has(f.id) && f.kind !== 'relation') await api('DELETE', `/apps/${appId}/fields/${f.id}`);
+    for (const f of after) {
+      const o = old.get(f.id);
+      if (!o) {
+        if (f.kind !== 'relation') await api('POST', `/apps/${appId}/fields`, { name: f.id, label: f.label, kind: f.kind, options: f.kind === 'select' ? f.options : undefined, required: !!f.required, hidden: !!f.hidden });
+      } else {
+        const patch: Record<string, unknown> = {};
+        if (o.label !== f.label) patch.label = f.label;
+        if (!!o.hidden !== !!f.hidden) patch.hidden = !!f.hidden;
+        if (!o.system && f.kind !== 'relation') {
+          if (!!o.required !== !!f.required) patch.required = !!f.required;
+          if (f.kind === 'select' && JSON.stringify(o.options) !== JSON.stringify(f.options)) patch.options = f.options;
+        }
+        if (Object.keys(patch).length) await api('PATCH', `/apps/${appId}/fields/${f.id}`, patch);
+      }
+    }
+    const kept = after.filter((f) => f.kind !== 'relation' || old.has(f.id));
+    await api('PUT', `/apps/${appId}/layout`, { names: kept.map((f) => f.id) });
   };
 
   return {
@@ -126,8 +256,14 @@ function useStoreValue() {
     customerHistory,
     caseEmails,
     caseCalls,
-    currentUser: users.find((u) => u.name === ME),
-    isAdmin: users.find((u) => u.name === ME)?.access === 'Quản trị viên',
+    currentUser: API_ENABLED ? (session ? users.find((u) => u.id === session.id) ?? fromApiUser(session) : undefined) : users.find((u) => u.name === ME),
+    isAdmin: (API_ENABLED ? session?.access : users.find((u) => u.name === ME)?.access) === 'Quản trị viên',
+    authReady,
+    signedIn: !API_ENABLED || session !== null,
+    signIn,
+    signOut,
+    syncError,
+    clearSyncError: () => setSyncError(''),
     appConfigs,
     extraValues,
     updateSystemAppConfig: (appId: string, changes: Partial<SystemAppConfig>) =>
@@ -137,7 +273,8 @@ function useStoreValue() {
     relations,
     relationLinks,
     addRelation: (v: { appA: string; appB: string; type: CustomRelation['type']; nameA: string; nameB: string; labelA: string; labelB: string }) => {
-      const id = createId('rel');
+      const id = API_ENABLED ? uuid() : createId('rel');
+      if (API_ENABLED) sync(() => api('POST', '/relations', { id, ...v }));
       setRelations((l) => [...l, { id, appA: v.appA, appB: v.appB, type: v.type, nameA: v.nameA, nameB: v.nameB }]);
       mapAppFields(v.appA, (f) => [...f, { id: v.nameA, label: v.labelA, kind: 'relation', relationId: id, side: 'a' }]);
       mapAppFields(v.appB, (f) => [...f, { id: v.nameB, label: v.labelB, kind: 'relation', relationId: id, side: 'b' }]);
@@ -146,6 +283,7 @@ function useStoreValue() {
     updateRelationLabels: (id: string, labelA: string, labelB: string) => {
       const rel = relations.find((r) => r.id === id);
       if (!rel) return;
+      if (API_ENABLED) sync(() => api('PATCH', `/relations/${id}`, { labelA, labelB }));
       mapAppFields(rel.appA, (f) => f.map((x) => (x.relationId === id && x.side === 'a' ? { ...x, label: labelA } : x)));
       mapAppFields(rel.appB, (f) => f.map((x) => (x.relationId === id && x.side === 'b' ? { ...x, label: labelB } : x)));
     },
@@ -156,6 +294,11 @@ function useStoreValue() {
       if (!rel) return;
       const other = side === 'a' ? 'b' : 'a';
       const ids = isMany(rel.type, side) ? otherIds : otherIds.slice(0, 1);
+      if (API_ENABLED) {
+        const appKey = side === 'a' ? rel.appA : rel.appB;
+        if (appKey === 'users' || appKey === 'departments') setSyncError('Hãy chỉnh liên kết này từ app ở phía bên kia của quan hệ.');
+        else sync(() => api('PUT', `/apps/${appKey}/records/${recordId}/links/${side === 'a' ? rel.nameA : rel.nameB}`, { ids }));
+      }
       const key = (x: RelationLink, sd: 'a' | 'b') => (sd === 'a' ? x.aId : x.bId);
       setRelationLinks((all) => {
         let next = all.filter((x) => !(x.relId === relId && key(x, side) === recordId));
@@ -173,25 +316,52 @@ function useStoreValue() {
       let id = slugify(app.name);
       const taken = new Set([...customApps.map((a) => a.id), ...Object.keys(APPS)]);
       for (let i = 2; taken.has(id); i++) id = `${slugify(app.name)}-${i}`;
+      if (API_ENABLED) {
+        sync(() => api('POST', '/apps', { name: app.name, type: app.type, icon: app.icon, comments: app.comments, active: app.active, sortField: app.sortFieldId, sortOrder: app.sortOrder, searchFields: app.searchFieldIds }));
+      }
       setCustomApps((list) => [...list, { ...app, id }]);
       return id;
     },
-    updateCustomApp: (id: string, changes: Partial<Omit<CustomApp, 'id' | 'type'>>) =>
-      setCustomApps((list) => list.map((a) => (a.id === id ? { ...a, ...changes } : a))),
+    updateCustomApp: (id: string, changes: Partial<Omit<CustomApp, 'id' | 'type'>>) => {
+      const old = customApps.find((a) => a.id === id);
+      if (API_ENABLED && old) {
+        sync(async () => {
+          if (changes.fields) await syncFields(id, old.fields, changes.fields);
+          const { fields: _f, sortFieldId, searchFieldIds, ...rest } = changes;
+          const body: Record<string, unknown> = { ...rest };
+          if (sortFieldId !== undefined) body.sortField = sortFieldId;
+          if (searchFieldIds !== undefined) body.searchFields = searchFieldIds;
+          if (Object.keys(body).length) await api('PATCH', `/apps/${id}`, body);
+        });
+      }
+      setCustomApps((list) => list.map((a) => (a.id === id ? { ...a, ...changes } : a)));
+    },
     deleteCustomApp: (id: string) => {
+      if (API_ENABLED) sync(() => api('DELETE', `/apps/${id}`));
       relations.filter((r) => r.appA === id || r.appB === id).forEach((r) => removeRelation(r.id));
       setCustomApps((list) => list.filter((a) => a.id !== id));
       setCustomRecords((list) => list.filter((r) => r.appId !== id));
     },
     addCustomRecord: (appId: string, values: Record<string, string>) => {
-      const id = createId('record');
+      const id = API_ENABLED ? uuid() : createId('record');
       const now = nowIso();
+      const target = customApps.find((a) => a.id === appId);
+      if (API_ENABLED && target) sync(() => api('POST', `/apps/${appId}/records`, { id, ...toApiValues(values, target.fields, lookup()) }));
       setCustomRecords((list) => [{ id, appId, values, createdAt: now, createdBy: ME, updatedAt: now, updatedBy: ME }, ...list]);
       return id;
     },
-    updateCustomRecord: (id: string, values: Record<string, string>) =>
-      setCustomRecords((list) => list.map((r) => (r.id === id ? { ...r, values, updatedAt: nowIso(), updatedBy: ME } : r))),
-    deleteCustomRecord: (id: string) => setCustomRecords((list) => list.filter((r) => r.id !== id)),
+    updateCustomRecord: (id: string, values: Record<string, string>) => {
+      const rec = customRecords.find((r) => r.id === id);
+      const target = rec && customApps.find((a) => a.id === rec.appId);
+      if (API_ENABLED && rec && target) sync(() => api('PATCH', `/apps/${rec.appId}/records/${id}`, toApiValues(values, target.fields, lookup())));
+      setCustomRecords((list) => list.map((r) => (r.id === id ? { ...r, values, updatedAt: nowIso(), updatedBy: ME } : r)));
+    },
+    deleteCustomRecord: (id: string) => {
+      const rec = customRecords.find((r) => r.id === id);
+      if (API_ENABLED && rec) sync(() => api('DELETE', `/apps/${rec.appId}/records/${id}`));
+      setCustomRecords((list) => list.filter((r) => r.id !== id));
+      setRelationLinks((l) => l.filter((x) => x.aId !== id && x.bId !== id));
+    },
     customActivity: (recordId: string) => comments[`custom:${recordId}`] ?? [],
     notifRead,
     markNotifRead: () => setNotifRead(true),
@@ -263,23 +433,42 @@ function useStoreValue() {
         ));
       }
     },
-    addUser: (user: Omit<User, 'id'>) => setUsers((list) => [...list, { ...user, id: createId('user') }]),
-    updateUser: (id: string, changes: Partial<Omit<User, 'id'>>) =>
-      setUsers((list) => list.map((user) => (user.id === id ? { ...user, ...changes } : user))),
-    deleteUser: (id: string) => setUsers((list) => list.filter((user) => user.id !== id)),
-    addDepartmentMember: (departmentId: string, userId: string) =>
+    addUser: (user: Omit<User, 'id'>) => {
+      if (API_ENABLED) sync(() => api('POST', '/users', user));
+      setUsers((list) => [...list, { ...user, id: createId('user') }]);
+    },
+    updateUser: (id: string, changes: Partial<Omit<User, 'id'>>) => {
+      if (API_ENABLED) sync(() => api('PATCH', `/users/${id}`, Object.fromEntries(Object.entries(changes).filter(([k, v]) => k !== 'password' || v))));
+      setUsers((list) => list.map((user) => (user.id === id ? { ...user, ...changes, password: '' } : user)));
+    },
+    deleteUser: (id: string) => {
+      if (API_ENABLED) sync(() => api('DELETE', `/users/${id}`));
+      setUsers((list) => list.filter((user) => user.id !== id));
+    },
+    addDepartmentMember: (departmentId: string, userId: string) => {
+      const u = users.find((x) => x.id === userId);
+      if (API_ENABLED && u && !u.departmentIds.includes(departmentId)) sync(() => api('PATCH', `/users/${userId}`, { departmentIds: [...u.departmentIds, departmentId] }));
       setUsers((list) => list.map((user) => user.id === userId && !user.departmentIds.includes(departmentId)
-        ? { ...user, departmentIds: [...user.departmentIds, departmentId] } : user)),
-    removeDepartmentMember: (departmentId: string, userId: string) =>
+        ? { ...user, departmentIds: [...user.departmentIds, departmentId] } : user));
+    },
+    removeDepartmentMember: (departmentId: string, userId: string) => {
+      const u = users.find((x) => x.id === userId);
+      if (API_ENABLED && u) sync(() => api('PATCH', `/users/${userId}`, { departmentIds: u.departmentIds.filter((x) => x !== departmentId) }));
       setUsers((list) => list.map((user) => user.id === userId
-        ? { ...user, departmentIds: user.departmentIds.filter((item) => item !== departmentId) } : user)),
-    addDepartment: (department: Omit<Department, 'id'>) =>
-      setDepartments((list) => [...list, { ...department, id: createId('department') }]),
-    updateDepartment: (id: string, changes: Omit<Department, 'id'>) =>
-      setDepartments((list) => list.map((department) => (department.id === id ? { ...department, ...changes } : department))),
+        ? { ...user, departmentIds: user.departmentIds.filter((item) => item !== departmentId) } : user));
+    },
+    addDepartment: (department: Omit<Department, 'id'>) => {
+      if (API_ENABLED) sync(() => api('POST', '/departments', department));
+      setDepartments((list) => [...list, { ...department, id: createId('department') }]);
+    },
+    updateDepartment: (id: string, changes: Omit<Department, 'id'>) => {
+      if (API_ENABLED) sync(() => api('PATCH', `/departments/${id}`, changes));
+      setDepartments((list) => list.map((department) => (department.id === id ? { ...department, ...changes } : department)));
+    },
     deleteDepartment: (id: string, replacementId?: string) => {
       const inUse = users.some((user) => user.departmentIds.includes(id)) || cases.some((item) => item.departmentId === id);
       if (inUse && (!replacementId || replacementId === id || !departments.some((department) => department.id === replacementId))) return false;
+      if (API_ENABLED) sync(() => api('DELETE', `/departments/${id}${replacementId ? `?replacementId=${replacementId}` : ''}`));
       if (replacementId) {
         setUsers((list) => list.map((user) => user.departmentIds.includes(id)
           ? { ...user, departmentIds: Array.from(new Set(user.departmentIds.map((item) => item === id ? replacementId : item))) } : user));
@@ -329,8 +518,11 @@ function useStoreValue() {
     updateTask: (id: string, changes: Partial<Task>) =>
       setTasks((list) => list.map((t) => (t.id === id ? { ...t, ...changes } : t))),
     deleteTask: (id: string) => setTasks((list) => list.filter((t) => t.id !== id)),
-    addComment: (key: string, text: string) =>
-      setComments((all) => ({ ...all, [key]: [{ name: ME, time: 'Vừa xong', text }, ...(all[key] ?? [])] })),
+    addComment: (key: string, text: string) => {
+      const rec = key.startsWith('custom:') ? customRecords.find((r) => r.id === key.slice(7)) : undefined;
+      if (API_ENABLED && rec) sync(() => api('POST', `/apps/${rec.appId}/records/${rec.id}/comments`, { text }));
+      setComments((all) => ({ ...all, [key]: [{ name: ME, time: 'Vừa xong', text }, ...(all[key] ?? [])] }));
+    },
     customerComments: (customerId: string, customerName: string) => [
       ...(comments[`customer:${customerId}`] ?? []),
       ...(CUSTOMER_ACTIVITY[customerName] ?? []),

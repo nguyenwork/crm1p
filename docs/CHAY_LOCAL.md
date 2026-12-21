@@ -1,0 +1,77 @@
+# Chạy thử crm1p ở máy local (VS Code + Docker)
+
+Gồm 2 phần: **backend** (Docker Compose: PostgreSQL + API) và **app** (Expo). Làm theo thứ tự.
+
+## 0. Cần cài
+- Git, Node.js 20 trở lên, VS Code
+- Docker Desktop (Windows cần bật WSL2; mở Docker Desktop và chờ trạng thái "Running")
+
+## 1. Lấy code từ GitHub về VS Code
+```powershell
+git clone https://github.com/nguyenwork/crm1p.git
+cd crm1p
+git checkout dev
+code .
+```
+Đã có thư mục repo từ trước thì chỉ cần:
+```powershell
+cd crm1p
+git checkout dev
+git pull origin dev
+```
+Trong VS Code mở Terminal (Ctrl + `) để chạy các lệnh bên dưới.
+
+## 2. Chạy backend bằng Docker
+```powershell
+cd backend
+copy .env.example .env
+notepad .env
+```
+Sửa trong `.env`:
+- `POSTGRES_PASSWORD`: mật khẩu database (tự đặt)
+- `JWT_SECRET`: chuỗi ngẫu nhiên dài ít nhất 32 ký tự
+- `ADMIN_USERNAME` / `ADMIN_PASSWORD`: tài khoản quản trị đầu tiên (mật khẩu từ 8 ký tự)
+
+Chạy:
+```powershell
+docker compose up -d --build
+docker compose logs -f api        # thấy "Server listening" là xong (Ctrl+C để thoát xem log)
+```
+Kiểm tra: mở http://localhost:3000/health, thấy `{"ok":true}`.
+Lần đầu khởi động, API tự tạo bảng và tài khoản quản trị. Dừng: `docker compose down` (dữ liệu giữ lại); xóa luôn dữ liệu: `docker compose down -v`.
+
+## 3. Chạy app và nối với backend
+Mở terminal mới ở thư mục gốc `crm1p`:
+```powershell
+copy .env.example .env
+npm install
+npx expo start -c
+```
+Địa chỉ API trong `.env` của app (`EXPO_PUBLIC_API_URL`):
+| Chạy app ở | Đặt |
+|---|---|
+| Trình duyệt (nhấn `w`) | `http://localhost:3000` |
+| Android emulator (nhấn `a`) | `http://10.0.2.2:3000` |
+| Điện thoại thật (Expo Go, cùng wifi) | `http://<IP máy tính>:3000` (xem IP bằng `ipconfig`, dòng IPv4) |
+
+Đổi `.env` xong phải chạy lại `npx expo start -c`. Điện thoại thật: nếu không vào được, cho phép cổng 3000 qua Windows Firewall.
+
+Đăng nhập bằng `ADMIN_USERNAME` / `ADMIN_PASSWORD` đã đặt ở bước 2.
+
+## 4. Nên thử gì
+1. Khác → Cài đặt → Quản lý app → thêm app mới, thêm trường, thêm bản ghi.
+2. Thêm quan hệ giữa hai app (ví dụ "Hợp đồng" và "Người dùng"), gắn liên kết ở màn chi tiết bản ghi.
+3. Tắt app, mở lại: dữ liệu vẫn còn vì đã lưu ở PostgreSQL. Có thể xem thẳng bằng `docker compose exec db psql -U crm1p crm1p`.
+
+## Giới hạn hiện tại khi nối API
+- Từ API: đăng nhập, người dùng, bộ phận, app tùy chỉnh (trường, layout, bản ghi, bình luận), quan hệ.
+- Vẫn là dữ liệu mẫu trong app (khởi động lại là mất): khách hàng, case, task, tài liệu. Vì vậy chưa tạo quan hệ tới 4 app này khi nối API.
+- Cấu hình trường bổ sung/ẩn/đổi nhãn của 4 app hệ thống chưa lưu lên server.
+- Liên kết quan hệ có phía là Người dùng/Bộ phận: chỉnh từ phía bản ghi của app tùy chỉnh.
+- Phiên đăng nhập chỉ nhớ lại khi tải lại trang trên web; trên điện thoại cần đăng nhập lại sau khi tắt app.
+- Chưa dùng HTTPS: chỉ để thử local. Triển khai thật cần reverse proxy (Caddy/Nginx) có HTTPS.
+
+## Gặp lỗi
+- `Không kết nối được máy chủ`: sai địa chỉ trong `.env` của app, hoặc backend chưa chạy (`docker compose ps`).
+- `docker compose` báo thiếu biến: chưa điền `.env` trong `backend/`.
+- Quên mật khẩu admin khi đã tạo: `docker compose down -v` rồi chạy lại để tạo mới (mất dữ liệu thử).

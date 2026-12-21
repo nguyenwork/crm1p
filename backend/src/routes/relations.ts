@@ -21,6 +21,7 @@ export async function removeRelation(db: Db, id: string) {
 
 const nameSchema = z.string().regex(FIELD_NAME_RE, 'Tên trường chỉ gồm chữ thường không dấu, số và dấu _, bắt đầu bằng chữ cái.');
 const create = z.object({
+  id: z.string().uuid().optional(),
   appA: z.string(), appB: z.string(), type: z.enum(['1-1', '1-n', 'n-1']),
   nameA: nameSchema, nameB: nameSchema, labelA: z.string().trim().min(1).max(100), labelB: z.string().trim().min(1).max(100),
 });
@@ -40,7 +41,7 @@ export async function relationsRoutes(app: FastifyInstance) {
       const fb = await getFields(tx, b.appB);
       if (fa.some((f) => f.name === b.nameA)) throw conflict(`Tên trường "${b.nameA}" đã tồn tại trong ${b.appA}.`);
       if (fb.some((f) => f.name === b.nameB)) throw conflict(`Tên trường "${b.nameB}" đã tồn tại trong ${b.appB}.`);
-      const r = await tx.query<{ id: string }>('insert into relations (app_a, app_b, type, name_a, name_b) values ($1,$2,$3,$4,$5) returning id', [b.appA, b.appB, b.type, b.nameA, b.nameB]);
+      const r = await tx.query<{ id: string }>('insert into relations (id, app_a, app_b, type, name_a, name_b) values (coalesce($6::uuid, gen_random_uuid()),$1,$2,$3,$4,$5) returning id', [b.appA, b.appB, b.type, b.nameA, b.nameB, b.id ?? null]);
       const rid = r.rows[0].id;
       await insertFields(tx, b.appA, [{ name: b.nameA, label: b.labelA, kind: 'relation', relationId: rid, side: 'a' }], await nextPosition(tx, b.appA));
       await insertFields(tx, b.appB, [{ name: b.nameB, label: b.labelB, kind: 'relation', relationId: rid, side: 'b' }], await nextPosition(tx, b.appB));

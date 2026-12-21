@@ -35,7 +35,7 @@ const greetingFor = (hour: number) => {
 };
 
 export default function Home() {
-  const { cases } = useStore();
+  const { cases, currentUser } = useStore();
   const { width: windowWidth } = useWindowDimensions();
   const [slideIndex, setSlideIndex] = useState(0);
   const [pagerWidth, setPagerWidth] = useState(0);
@@ -72,7 +72,7 @@ export default function Home() {
 
         <View style={{ gap: 3 }}>
           <T color={C.muted}>{greeting}</T>
-          <T size={21} w={700} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ letterSpacing: -0.4 }}>{ME}</T>
+          <T size={21} w={700} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ letterSpacing: -0.4 }}>{currentUser?.name ?? ME}</T>
         </View>
 
         <View style={{ gap: 10 }}>

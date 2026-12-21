@@ -3,8 +3,10 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { api, API_ENABLED, apiLogin, hasSession } from '../api/client';
 import { Icon } from '../components/Icon';
 import { font, Screen, T } from '../components/ui';
+import { useStore } from '../data/store';
 import { C, R } from '../theme';
 
 // Đổi thành địa chỉ thật của công ty
@@ -22,13 +24,32 @@ export default function Login() {
   const [showPw, setShowPw] = useState(false);
   const [remember, setRemember] = useState(false);
   const [dialog, setDialog] = useState<'error' | 'bio' | null>(null);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const { signIn, signedIn } = useStore();
 
-  const submit = () => (checkLogin(user, pass) ? enter() : setDialog('error'));
+  const submit = async () => {
+    if (!API_ENABLED) return checkLogin(user, pass) ? enter() : setDialog('error');
+    if (busy) return;
+    setBusy(true);
+    try {
+      signIn(await apiLogin(user.trim(), pass));
+      enter();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : '');
+      setDialog('error');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const biometric = async () => {
     if (Platform.OS !== 'web' && (await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync())) {
       const result = await LocalAuthentication.authenticateAsync({ promptMessage: 'Đăng nhập 1P CRM', cancelLabel: 'Hủy' });
-      if (result.success) enter();
+      if (result.success) {
+        if (!API_ENABLED || signedIn) enter();
+        else setDialog('bio'); // cần đăng nhập bằng mật khẩu ít nhất một lần
+      }
       return;
     }
     setDialog('bio'); // máy ảo / web: không có cảm biến
@@ -104,9 +125,9 @@ export default function Login() {
 
       <Dialog visible={dialog === 'error'} onClose={() => setDialog(null)}>
         <View style={[s.dialogIcon, { backgroundColor: C.redSoft }]}><Icon name="alert" size={28} color={C.red} /></View>
-        <T size={18} w={700} style={s.dialogTitle}>Sai tên đăng nhập hoặc mật khẩu</T>
-        <T color={C.muted} style={s.dialogText}>Vui lòng kiểm tra lại thông tin. Nếu quên mật khẩu, hãy liên hệ IT hoặc Admin.</T>
-        <Pressable onPress={() => setDialog(null)} style={[s.dialogButton, { backgroundColor: C.mint }]}><T size={15} w={600} color={C.greenInk}>Thử lại</T></Pressable>
+        <T size={18} w={700} style={s.dialogTitle}>{message && API_ENABLED ? 'Không đăng nhập được' : 'Sai tên đăng nhập hoặc mật khẩu'}</T>
+        <T color={C.muted} style={s.dialogText}>{message && API_ENABLED ? message : 'Vui lòng kiểm tra lại thông tin. Nếu quên mật khẩu, hãy liên hệ IT hoặc Admin.'}</T>
+        <Pressable onPress={() => { setDialog(null); setMessage(''); }} style={[s.dialogButton, { backgroundColor: C.mint }]}><T size={15} w={600} color={C.greenInk}>Thử lại</T></Pressable>
       </Dialog>
 
       <Dialog visible={dialog === 'bio'} onClose={() => setDialog(null)}>

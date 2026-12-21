@@ -21,7 +21,7 @@ Bản đề xuất, chưa triển khai. Mục tiêu: gọn, nhanh, chạy đư�
 - `comments(record_ref, user_id, text, created_at)`, `audit_log` cho lịch sử chỉnh sửa.
 
 ## API
-- REST + OpenAPI: `/apps`, `/apps/:app/fields`, `/apps/:app/relations`, `/apps/:app/records` (tìm kiếm `q`, lọc `f.<tên trường>`, sắp xếp, phân trang `page`/`limit`), `/apps/:app/records/:id`, `PUT /apps/:app/records/:id/links/:field`. Chi tiết và cách chạy: `backend/README.md`.
+- REST + OpenAPI: `/apps`, `/apps/:app/fields`, `/apps/:app/relations`, `/apps/:app/records` (tìm kiếm `q`, lọc `f.<tên trường>`, sắp xếp, phân trang `page`/`limit`), `/apps/:app/records/:id`, `PUT /apps/:app/records/:id/links/:field`. Chi tiết: `backend/README.md`; hướng dẫn chạy local: `docs/CHAY_LOCAL.md`.
 - Tên trường (API) chính là key trong JSON trả về, nên workflow và tích hợp (FreePBX, email) gọi theo tên ổn định, không bị ảnh hưởng khi đổi nhãn.
 - Xác thực JWT (access ngắn hạn + refresh), mật khẩu băm argon2 (mật khẩu mock hiện tại chỉ để thử), phân quyền theo `access` và theo app.
 

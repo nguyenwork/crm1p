@@ -85,7 +85,8 @@ export function HomeHeader() {
 }
 
 function HeaderActions({ addLabel, onAdd }: { addLabel?: string; onAdd?: () => void }) {
-  const { notifRead, markNotifRead } = useStore();
+  const { notifRead, markNotifRead, currentUser, signOut } = useStore();
+  const meName = currentUser?.name ?? ME;
   const notification = usePopover();
   const profile = usePopover();
   return (
@@ -100,7 +101,7 @@ function HeaderActions({ addLabel, onAdd }: { addLabel?: string; onAdd?: () => v
       <View ref={profile.ref} collapsable={false}>
         <Pressable accessibilityRole="button" accessibilityLabel="Tài khoản người dùng" onPress={profile.open}
           style={[s.round, { backgroundColor: C.soft, borderColor: C.line }]}>
-          <T size={12} w={700}>{ME.split(' ').map((part) => part[0]).slice(-2).join('')}</T>
+          <T size={12} w={700}>{meName.split(' ').map((part) => part[0]).slice(-2).join('')}</T>
         </Pressable>
       </View>
       <Popover top={notification.top} onClose={notification.close} width={320}>
@@ -121,11 +122,11 @@ function HeaderActions({ addLabel, onAdd }: { addLabel?: string; onAdd?: () => v
         ))}
       </Popover>
       <Popover top={profile.top} onClose={profile.close} width={190}>
-        <T size={12} w={600} color={C.muted} style={{ paddingHorizontal: 10, paddingVertical: 8 }}>{ME}</T>
+        <T size={12} w={600} color={C.muted} style={{ paddingHorizontal: 10, paddingVertical: 8 }}>{meName}</T>
         <View style={[s.accountMenuItem, { opacity: 0.6 }]}>
           <T size={12.5} color={C.muted}>Tùy chỉnh · Sắp ra mắt</T>
         </View>
-        <Pressable accessibilityRole="button" onPress={() => { profile.close(); router.replace('/'); }} style={s.accountMenuItem}>
+        <Pressable accessibilityRole="button" onPress={() => { profile.close(); signOut(); router.replace('/'); }} style={s.accountMenuItem}>
           <T size={12.5} w={600}>Đăng xuất</T>
         </Pressable>
       </Popover>

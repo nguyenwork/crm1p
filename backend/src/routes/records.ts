@@ -115,9 +115,12 @@ export async function recordsRoutes(app: FastifyInstance) {
   app.post<{ Params: { app: string } }>('/apps/:app/records', { preHandler: requireWrite }, async (req, reply) => {
     const a = await recordsApp(db, req.params.app);
     const fields = await getFields(db, a.id);
-    const data = await validateRecord(db, fields, z.record(z.string(), z.unknown()).parse(req.body), false);
+    // Cho phép app tự sinh id (uuid) để màn hình mở bản ghi mới ngay, không phải đợi phản hồi.
+    const { id: clientId, ...input } = z.record(z.string(), z.unknown()).parse(req.body);
+    if (clientId !== undefined && (typeof clientId !== 'string' || !isUuid(clientId))) throw badRequest('id phải là uuid.');
+    const data = await validateRecord(db, fields, input, false);
     for (const k of Object.keys(data)) if (data[k] === null) delete data[k];
-    const r = await db.query<{ id: string }>('insert into records (app_id, data, created_by, updated_by) values ($1,$2,$3,$3) returning id', [a.id, JSON.stringify(data), req.authUser.id]);
+    const r = await db.query<{ id: string }>('insert into records (id, app_id, data, created_by, updated_by) values (coalesce($4::uuid, gen_random_uuid()),$1,$2,$3,$3) returning id', [a.id, JSON.stringify(data), req.authUser.id, clientId ?? null]);
     await audit(db, req.authUser.id, 'create', `record:${a.id}`, r.rows[0].id);
     const rec = await getRecord(db, a.id, r.rows[0].id);
     return reply.status(201).send((await recordsJson(db, fields, [rec]))[0]);

@@ -55,7 +55,8 @@ describe('phân quyền', () => {
   });
   it('"Chỉ xem" không ghi được dữ liệu nhưng đọc được', async () => {
     expect((await call('POST', '/apps/customers/records', viewer, { name: 'A' })).status).toBe(403);
-    expect((await call('GET', '/apps/customers/records', viewer)).status).toBe(200);
+    expect((await call('GET', '/apps', viewer)).status).toBe(200);
+    expect((await call('GET', '/apps/customers/records', viewer)).status).toBe(400); // dữ liệu khách hàng chưa ở server
   });
 });
 
@@ -121,45 +122,66 @@ describe('bản ghi', () => {
     const rec = (await call('POST', '/apps/hop-dong/records', staff, { name: 'C' })).body;
     expect((await call('POST', `/apps/hop-dong/records/${rec.id}/comments`, staff, { text: 'Xin chào' })).status).toBe(201);
     expect((await call('GET', `/apps/hop-dong/records/${rec.id}/comments`, staff)).body.items).toHaveLength(1);
-    const cust = (await call('POST', '/apps/customers/records', staff, { name: 'KH' })).body;
-    expect((await call('GET', `/apps/customers/records/${cust.id}/comments`, staff)).status).toBe(400);
+    await call('POST', '/apps', admin, { name: 'Không bình luận', type: 'record' });
+    const cust = (await call('POST', '/apps/khong-binh-luan/records', staff, { name: 'KH' })).body;
+    expect((await call('GET', `/apps/khong-binh-luan/records/${cust.id}/comments`, staff)).status).toBe(400);
   });
 });
 
 describe('quan hệ', () => {
   let relId = '';
+  it('chuẩn bị app khách hàng thử', async () => { expect((await call('POST', '/apps', admin, { name: 'KH', type: 'profile' })).status).toBe(201); });
   it('tạo quan hệ 1-n tạo trường ở hai bên', async () => {
-    const r = await call('POST', '/relations', admin, { appA: 'customers', appB: 'hop-dong', type: '1-n', nameA: 'contracts', nameB: 'customer', labelA: 'Hợp đồng', labelB: 'Khách hàng' });
+    const r = await call('POST', '/relations', admin, { appA: 'kh', appB: 'hop-dong', type: '1-n', nameA: 'contracts', nameB: 'customer', labelA: 'Hợp đồng', labelB: 'Khách hàng' });
     expect(r.status).toBe(201);
     relId = r.body.id;
     const meta = (await call('GET', '/apps', admin)).body;
     const names = (id: string) => meta.apps.find((a: { id: string }) => a.id === id).fields.map((f: { name: string }) => f.name);
-    expect(names('customers')).toContain('contracts');
+    expect(names('kh')).toContain('contracts');
     expect(names('hop-dong')).toContain('customer');
-    expect((await call('POST', '/relations', admin, { appA: 'customers', appB: 'hop-dong', type: '1-1', nameA: 'contracts', nameB: 'x', labelA: 'a', labelB: 'b' })).status).toBe(409);
+    expect((await call('POST', '/relations', admin, { appA: 'kh', appB: 'hop-dong', type: '1-1', nameA: 'contracts', nameB: 'x', labelA: 'a', labelB: 'b' })).status).toBe(409);
   });
   it('giữ đúng số lượng liên kết 1-n', async () => {
-    const c1 = (await call('POST', '/apps/customers/records', staff, { name: 'KH1' })).body.id;
-    const c2 = (await call('POST', '/apps/customers/records', staff, { name: 'KH2' })).body.id;
+    const c1 = (await call('POST', '/apps/kh/records', staff, { name: 'KH1' })).body.id;
+    const c2 = (await call('POST', '/apps/kh/records', staff, { name: 'KH2' })).body.id;
     const h1 = (await call('POST', '/apps/hop-dong/records', staff, { name: 'H1' })).body.id;
     const h2 = (await call('POST', '/apps/hop-dong/records', staff, { name: 'H2' })).body.id;
-    expect((await call('PUT', `/apps/customers/records/${c1}/links/contracts`, staff, { ids: [h1, h2] })).body.contracts).toEqual([h1, h2].sort());
+    expect((await call('PUT', `/apps/kh/records/${c1}/links/contracts`, staff, { ids: [h1, h2] })).body.contracts).toEqual([h1, h2].sort());
     // phía "n" chỉ có một khách hàng: gán h1 cho KH2 sẽ gỡ khỏi KH1
-    await call('PUT', `/apps/customers/records/${c2}/links/contracts`, staff, { ids: [h1] });
-    expect((await call('GET', `/apps/customers/records/${c1}`, staff)).body.contracts).toEqual([h2]);
+    await call('PUT', `/apps/kh/records/${c2}/links/contracts`, staff, { ids: [h1] });
+    expect((await call('GET', `/apps/kh/records/${c1}`, staff)).body.contracts).toEqual([h2]);
     expect((await call('GET', `/apps/hop-dong/records/${h1}`, staff)).body.customer).toEqual([c2]);
     // phía "1" chỉ nhận một bản ghi
     expect((await call('PUT', `/apps/hop-dong/records/${h2}/links/customer`, staff, { ids: [c1, c2] })).status).toBe(400);
     expect((await call('PUT', `/apps/hop-dong/records/${h2}/links/customer`, staff, { ids: ['00000000-0000-4000-8000-000000000000'] })).status).toBe(400);
     // xóa bản ghi dọn liên kết
     await call('DELETE', `/apps/hop-dong/records/${h1}`, staff);
-    expect((await call('GET', `/apps/customers/records/${c2}`, staff)).body.contracts).toEqual([]);
+    expect((await call('GET', `/apps/kh/records/${c2}`, staff)).body.contracts).toEqual([]);
   });
   it('xóa quan hệ gỡ cả hai trường', async () => {
     expect((await call('DELETE', `/relations/${relId}`, admin)).status).toBe(204);
     const meta = (await call('GET', '/apps', admin)).body;
     expect(JSON.stringify(meta.apps)).not.toContain('"contracts"');
     expect(meta.relations).toHaveLength(0);
+  });
+});
+
+describe('liên kết tới app có dữ liệu ở phía app và tab quan hệ', () => {
+  it('liên kết bản ghi app tùy chỉnh với khách hàng (external), bật hiển thị dạng tab', async () => {
+    await call('POST', '/apps', admin, { name: 'Hóa đơn', type: 'record' });
+    const rel = (await call('POST', '/relations', admin, { appA: 'customers', appB: 'hoa-don', type: '1-n', nameA: 'invoices', nameB: 'customer', labelA: 'Hóa đơn', labelB: 'Khách hàng' })).body;
+    const inv = (await call('POST', '/apps/hoa-don/records', staff, { name: 'HĐ 1' })).body.id;
+    // khách hàng chưa có ở server: server vẫn nhận id do app gửi
+    expect((await call('PUT', `/relations/${rel.id}/links`, staff, { side: 'a', recordId: 'customer-1', ids: [inv] })).status).toBe(200);
+    expect((await call('GET', `/apps/hoa-don/records/${inv}`, staff)).body.customer).toEqual(['customer-1']);
+    expect((await call('PUT', `/relations/${rel.id}/links`, staff, { side: 'b', recordId: inv, ids: ['customer-1', 'customer-2'] })).status).toBe(400);
+    expect((await call('PUT', `/relations/${rel.id}/links`, viewer, { side: 'a', recordId: 'customer-1', ids: [] })).status).toBe(403);
+    expect((await call('PUT', `/relations/${rel.id}/links`, staff, { side: 'a', recordId: 'customer-1', ids: ['khong-ton-tai'] })).status).toBe(400);
+    const tab = await call('PATCH', '/apps/customers/fields/invoices', admin, { showTab: true });
+    expect(tab.body.showTab).toBe(true);
+    expect((await call('PATCH', '/apps/customers/fields/name', admin, { showTab: true })).status).toBe(400);
+    const meta = (await call('GET', '/apps', admin)).body;
+    expect(meta.apps.find((a: { id: string }) => a.id === 'customers').fields.find((f: { name: string }) => f.name === 'invoices').showTab).toBe(true);
   });
 });
 

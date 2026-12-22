@@ -3,11 +3,15 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { FIELD_NAME_RE, isMany, RELATION_TYPES, toFieldName, type CustomField, type CustomRelation, type RelationType } from '../apps/custom';
 import { useAppDirectory } from '../apps/recordOptions';
+import { APPS } from '../apps/registry';
+import { useFieldsOf } from '../apps/useAppFields';
+import { router } from 'expo-router';
 import { useStore } from '../data/store';
 import { C, R } from '../theme';
 import { Field, SheetFooter } from './forms';
 import { Icon } from './Icon';
-import { BottomSheet, Chip, EditDialog, SearchBox, T, type DetailFieldItem } from './ui';
+import { FieldsRow } from './rows';
+import { BottomSheet, Button, Chip, EditDialog, Empty, SearchBox, T, type DetailFieldItem } from './ui';
 
 /** Dòng trường quan hệ cho bảng chi tiết + hộp thoại chọn bản ghi liên kết. */
 export function useRelationRows(recordId: string) {
@@ -152,4 +156,54 @@ export function RelationFormSheet({ visible, appKey, relation, fieldsOf, onClose
       <SheetFooter onCancel={onClose} onSave={save} saveLabel={relation ? 'Lưu' : 'Tạo quan hệ'} />
     </BottomSheet>
   );
+}
+
+const routeOf = (app: string, id: string) => (app in APPS ? `${APPS[app as keyof typeof APPS].route}/${id}` : `/apps/${app}/${id}`);
+
+/** Tab cho các trường quan hệ phía "nhiều" đã bật "Hiển thị dạng tab": mỗi trường một tab liệt kê bản ghi liên kết. */
+export function useRelationTabs(appKey: string, recordId: string) {
+  const { relations, relationLinks, customApps, customRecords } = useStore();
+  const fieldsOf = useFieldsOf();
+  const { optionsOf } = useAppDirectory();
+  const relation = useRelationRows(recordId);
+
+  const fields = fieldsOf(appKey).filter((f) => {
+    if (f.kind !== 'relation' || !f.showTab || f.hidden || !f.side) return false;
+    const rel = relations.find((r) => r.id === f.relationId);
+    return !!rel && isMany(rel.type, f.side);
+  });
+  const idsOf = (f: CustomField) => {
+    const rel = relations.find((r) => r.id === f.relationId)!;
+    return relationLinks.filter((l) => l.relId === rel.id && (f.side === 'a' ? l.aId : l.bId) === recordId).map((l) => (f.side === 'a' ? l.bId : l.aId));
+  };
+  const tabs = fields.map((f): [string, string, number] => [`rel:${f.id}`, f.label, idsOf(f).length]);
+
+  /** Vài dòng phụ cho bản ghi của app tùy chỉnh: các trường văn bản/số/ngày đang hiện, bỏ tên và trường tự điền. */
+  const linesFor = (app: string, id: string) => {
+    const a = customApps.find((x) => x.id === app);
+    const r = customRecords.find((x) => x.id === id);
+    if (!a || !r) return [];
+    return a.fields
+      .filter((f) => !f.hidden && !f.auto && f.id !== 'name' && ['text', 'number', 'date', 'select', 'phone', 'email'].includes(f.kind) && r.values[f.id])
+      .slice(0, 2).map((f) => ({ label: f.label, value: f.kind === 'number' ? r.values[f.id].replace(/\B(?=(\d{3})+(?!\d))/g, '.') : r.values[f.id] }));
+  };
+
+  const render = (key: string) => {
+    const f = fields.find((x) => `rel:${x.id}` === key);
+    if (!f) return null;
+    const rel = relations.find((r) => r.id === f.relationId)!;
+    const otherApp = f.side === 'a' ? rel.appB : rel.appA;
+    const opts = optionsOf(otherApp);
+    const ids = idsOf(f);
+    return (
+      <View style={{ gap: 12 }}>
+        <Button variant="secondary" label={`Chọn ${f.label.toLowerCase()} liên kết`} onPress={() => relation.rowFor(f).onPress?.()} />
+        {ids.length === 0 ? <Empty text={`Chưa có ${f.label.toLowerCase()} nào liên kết.`} /> : ids.map((id) => (
+          <FieldsRow key={id} title={opts.find((o) => o.id === id)?.label ?? '(đã xóa)'} lines={linesFor(otherApp, id)}
+            onPress={() => router.push(routeOf(otherApp, id) as never)} />
+        ))}
+      </View>
+    );
+  };
+  return { tabs, render, dialog: relation.dialog, hiddenKeys: new Set(fields.map((f) => f.id)) };
 }

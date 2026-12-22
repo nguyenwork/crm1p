@@ -1,5 +1,6 @@
 import { ProfileDetail } from '../../components/layouts';
 import { LayoutTable } from '../../components/layouttable';
+import { useRelationTabs } from '../../components/relations';
 import { getApp } from '../../apps/registry';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -20,7 +21,7 @@ import { inRange, parseDay, PRESETS, type PresetKey } from '../../dates';
 import { avatarTones, C, caseStatus, documentStatusDots, taskStatus, tones, type CaseStatus, type TaskStatus } from '../../theme';
 import { GUTTER } from '../../layout';
 
-type CustomerTab = 'info' | 'doc' | 'act' | 'case' | 'task';
+type CustomerTab = 'info' | 'doc' | 'act' | 'case' | 'task' | `rel:${string}`;
 type CustomerForm = {
   name: string;
   type: Customer['type'];
@@ -64,6 +65,7 @@ export default function CustomerDetail() {
     updateCustomer, deleteCustomer, updateCustomerDocument, addComment, customerComments,
   } = useStore();
   const [tab, setTab] = useState<CustomerTab>('info');
+  const relTabs = useRelationTabs('customers', id as string);
   const [form, setForm] = useState<CustomerForm | null>(null);
   const [editingField, setEditingField] = useState<keyof CustomerForm | null>(null);
   const [editingAll, setEditingAll] = useState(false);
@@ -456,7 +458,10 @@ export default function CustomerDetail() {
               ['act', 'Hoạt động'],
               ['case', 'Case', own.length],
               ['task', 'Task', ownTasks.length],
+              ...(relTabs.tabs as [CustomerTab, string, number][]),
             ]} />
+          {tab.startsWith('rel:') && relTabs.render(tab)}
+          {relTabs.dialog}
 
           {tab === 'info' && (
             <View style={{ gap: 10 }}>

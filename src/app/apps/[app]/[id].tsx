@@ -4,13 +4,13 @@ import { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { displayValue, headerFieldIds, rawValue, toAppDef, type CustomApp, type CustomRecord } from '../../../apps/custom';
 import { RecordFormSheet } from '../../../components/customforms';
-import { useRelationRows } from '../../../components/relations';
+import { useRelationRows, useRelationTabs } from '../../../components/relations';
 import { CatalogDetail, ProfileDetail, RecordDetail, WorkItemDetail } from '../../../components/layouts';
 import { ActivityList, Avatar, Badge, Button, CommentOrEditBar, DetailFieldTable, DetailHeader, Empty, initials, Screen, Tabs, T } from '../../../components/ui';
 import { useStore } from '../../../data/store';
 import { avatarTones, C, tones } from '../../../theme';
 
-type Tab = 'info' | 'activity';
+type Tab = 'info' | 'activity' | `rel:${string}`;
 
 export default function CustomRecordDetail() {
   const { app: appId, id } = useLocalSearchParams<{ app: string; id: string }>();
@@ -25,6 +25,7 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
   const { deleteCustomRecord, addComment, customActivity } = useStore();
   const def = toAppDef(app);
   const relation = useRelationRows(record.id);
+  const relTabs = useRelationTabs(app.id, record.id);
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<Tab>('info');
 
@@ -32,7 +33,7 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
   const val = (id: string) => { const f = field(id); return f ? displayValue(record, f, departmentName) : ''; };
   const name = rawValue(record, field('name')!);
   const pinned = headerFieldIds(app.type);
-  const rows = app.fields.filter((f) => !pinned.includes(f.id) && !f.hidden).map((f) => (
+  const rows = app.fields.filter((f) => !pinned.includes(f.id) && !f.hidden && !relTabs.hiddenKeys.has(f.id)).map((f) => (
     f.kind === 'relation' ? relation.rowFor(f) : { key: f.id, label: f.label, value: displayValue(record, f, departmentName), locked: f.auto }
   ));
   const phone = app.fields.find((f) => f.kind === 'phone' && !f.hidden);
@@ -45,16 +46,17 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
     onDelete: () => { deleteCustomRecord(record.id); router.dismissTo(def.route as never); },
   };
   const fieldsBlock = <DetailFieldTable rows={rows} />;
-  const content = app.comments ? (
+  const allTabs: [Tab, string, number?][] = [['info', 'Thông tin'], ...(relTabs.tabs as [Tab, string, number][]), ...(app.comments ? [['activity', 'Hoạt động'] as [Tab, string]] : [])];
+  const content = allTabs.length > 1 ? (
     <>
-      <Tabs tabs={[['info', 'Thông tin'], ['activity', 'Hoạt động']]} value={tab} onChange={setTab} />
-      {tab === 'info' ? fieldsBlock : <ActivityList items={customActivity(record.id)} />}
+      <Tabs tabs={allTabs} value={tab} onChange={setTab} />
+      {tab === 'info' ? fieldsBlock : tab === 'activity' ? <ActivityList items={customActivity(record.id)} /> : relTabs.render(tab)}
     </>
   ) : fieldsBlock;
   const bottom = app.comments
     ? <CommentOrEditBar onSend={(text) => addComment(`custom:${record.id}`, text)} onEdit={() => setEditing(true)} />
     : <View style={{ flexDirection: 'row' }}><Button variant="primary" label="Sửa" onPress={() => setEditing(true)} /></View>;
-  const overlays = <><RecordFormSheet visible={editing} app={app} record={record} onClose={() => setEditing(false)} />{relation.dialog}</>;
+  const overlays = <><RecordFormSheet visible={editing} app={app} record={record} onClose={() => setEditing(false)} />{relation.dialog}{relTabs.dialog}</>;
 
   if (app.type === 'profile') {
     return (

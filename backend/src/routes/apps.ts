@@ -137,6 +137,7 @@ export async function appsRoutes(app: FastifyInstance) {
     hidden: z.boolean().optional(),
     required: z.boolean().optional(),
     options: z.array(z.string().trim().min(1).max(100)).max(100).optional(),
+    showTab: z.boolean().optional(),
   });
 
   app.patch<{ Params: { id: string; name: string } }>('/apps/:id/fields/:name', { preHandler: requireAdmin }, async (req) => {
@@ -147,12 +148,13 @@ export async function appsRoutes(app: FastifyInstance) {
     const b = patchField.parse(req.body);
     const labelOnly = f.system || f.kind === 'relation';
     if (labelOnly && (b.required !== undefined || b.options)) throw badRequest('Trường hệ thống và trường quan hệ chỉ đổi được nhãn và ẩn/hiện.');
+    if (b.showTab !== undefined && f.kind !== 'relation') throw badRequest('Chỉ trường quan hệ có tùy chọn hiển thị dạng tab.');
     if (b.options && f.kind !== 'select') throw badRequest('Chỉ trường danh sách chọn có options.');
     if (b.options && b.options.length < 2) throw badRequest('Danh sách chọn cần ít nhất 2 giá trị.');
     if (b.hidden && pinnedNames(a.type).includes(f.name)) throw badRequest('Trường cố định ở khung đầu không ẩn được.');
     if (b.label && fields.some((x) => x.name !== f.name && x.label.toLowerCase() === b.label!.toLowerCase())) throw conflict('Nhãn này đã được dùng cho trường khác trong app.');
-    await db.query('update fields set label=$3, hidden=$4, required=$5, options=$6 where app_id=$1 and name=$2',
-      [a.id, f.name, b.label ?? f.label, b.hidden ?? f.hidden, b.required ?? f.required, b.options ? JSON.stringify(b.options) : f.options ? JSON.stringify(f.options) : null]);
+    await db.query('update fields set label=$3, hidden=$4, required=$5, options=$6, show_tab=$7 where app_id=$1 and name=$2',
+      [a.id, f.name, b.label ?? f.label, b.hidden ?? f.hidden, b.required ?? f.required, b.options ? JSON.stringify(b.options) : f.options ? JSON.stringify(f.options) : null, b.showTab ?? f.show_tab]);
     await audit(db, req.authUser.id, 'update', 'field', `${a.id}.${f.name}`, b);
     return fieldJson((await getFields(db, a.id)).find((x) => x.name === f.name)!);
   });

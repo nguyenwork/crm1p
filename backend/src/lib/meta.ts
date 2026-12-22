@@ -14,10 +14,10 @@ export const WORK_STATUSES = ['Mới', 'Đang xử lý', 'Hoàn thành', 'Đã h
 
 export type AppRow = {
   id: string; name: string; type: AppType; icon: string; comments: boolean; active: boolean; is_system: boolean;
-  backing: 'table' | 'records'; sort_field: string; sort_order: 'asc' | 'desc'; search_fields: string[];
+  backing: 'table' | 'records' | 'external'; sort_field: string; sort_order: 'asc' | 'desc'; search_fields: string[];
 };
 export type FieldRow = {
-  app_id: string; name: string; label: string; kind: FieldKind; options: string[] | null; required: boolean; hidden: boolean;
+  app_id: string; name: string; label: string; kind: FieldKind; options: string[] | null; required: boolean; hidden: boolean; show_tab: boolean;
   system: boolean; auto: boolean; relation_id: string | null; side: 'a' | 'b' | null; position: number;
 };
 export type RelationRow = { id: string; app_a: string; app_b: string; type: '1-1' | '1-n' | 'n-1'; name_a: string; name_b: string };
@@ -77,7 +77,7 @@ export async function nextPosition(db: Db, appId: string) {
 }
 
 export const fieldJson = (f: FieldRow) => ({
-  name: f.name, label: f.label, kind: f.kind, options: f.options ?? undefined, required: f.required, hidden: f.hidden,
+  name: f.name, label: f.label, kind: f.kind, options: f.options ?? undefined, required: f.required, hidden: f.hidden, showTab: f.show_tab,
   system: f.system, auto: f.auto, relationId: f.relation_id ?? undefined, side: f.side ?? undefined, position: f.position,
 });
 export const appJson = (a: AppRow) => ({

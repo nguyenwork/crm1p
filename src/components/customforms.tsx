@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
 import {
-  APP_ICONS, CUSTOM_APP_TYPES, defaultFields, FIELD_KINDS, isSearchable, isSortable, SORT_ORDERS, toFieldName, FIELD_NAME_RE,
+  APP_ICONS, CUSTOM_APP_TYPES, defaultFields, FIELD_KINDS, isMany, isSearchable, isSortable, SORT_ORDERS, toFieldName, FIELD_NAME_RE,
   type CustomApp, type CustomAppType, type CustomField, type CustomRecord, type FieldKind,
 } from '../apps/custom';
 import { useStore } from '../data/store';
@@ -120,6 +120,8 @@ export function FieldFormSheet({ visible, app, field, canHide = true, onClose, o
   const [options, setOptions] = useState('');
   const [required, setRequired] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const [showTab, setShowTab] = useState(false);
+  const { relations } = useStore();
   const [error, setError] = useState('');
   // Trường hệ thống và trường quan hệ chỉ đổi được nhãn và ẩn/hiện.
   const labelOnly = !!field && (!!field.system || field.kind === 'relation');
@@ -127,9 +129,12 @@ export function FieldFormSheet({ visible, app, field, canHide = true, onClose, o
   useEffect(() => {
     if (!visible) return;
     setLabel(field?.label ?? ''); setName(field?.id ?? ''); setNameTouched(!!field); setKind(field?.kind ?? 'text');
-    setOptions((field?.options ?? []).join('\n')); setRequired(field?.required ?? false); setHidden(field?.hidden ?? false); setError('');
+    setOptions((field?.options ?? []).join('\n')); setRequired(field?.required ?? false); setHidden(field?.hidden ?? false); setShowTab(field?.showTab ?? false); setError('');
   }, [visible, field]);
 
+  // Trường quan hệ phía "nhiều" (1-n từ bên 1, n-1 từ bên n) được hiển thị thành tab.
+  const rel = field?.kind === 'relation' ? relations.find((r) => r.id === field.relationId) : undefined;
+  const canTab = !!rel && !!field?.side && isMany(rel.type, field.side);
   const changeLabel = (v: string) => { setLabel(v); if (!nameTouched) setName(toFieldName(v)); };
 
   const save = () => {
@@ -143,7 +148,7 @@ export function FieldFormSheet({ visible, app, field, canHide = true, onClose, o
       if (app.fields.some((f) => f.id === n)) return setError('Tên trường này đã tồn tại trong app.');
     }
     if (!labelOnly && kind === 'select' && opts.length < 2) return setError('Danh sách chọn cần ít nhất 2 giá trị, mỗi giá trị một dòng.');
-    if (labelOnly) onSave({ ...field!, label: l, hidden });
+    if (labelOnly) onSave({ ...field!, label: l, hidden, ...(canTab ? { showTab } : {}) });
     else onSave({ ...field, id: field?.id ?? n, label: l, kind, required, hidden, ...(kind === 'select' ? { options: opts } : {}) });
     onClose();
   };
@@ -178,6 +183,7 @@ export function FieldFormSheet({ visible, app, field, canHide = true, onClose, o
           </Row>
         )}
         {!labelOnly && <Toggle title="Bắt buộc nhập" hint="Không cho lưu bản ghi nếu để trống trường này." value={required} onChange={setRequired} />}
+        {canTab && <Toggle title="Hiển thị dạng tab" hint="Hiện danh sách bản ghi liên kết thành một tab ở màn chi tiết, như tab Case của Khách hàng." value={showTab} onChange={setShowTab} />}
         {canHide && <Toggle title="Ẩn trường" hint="Ẩn khỏi màn chi tiết, form và danh sách. Dữ liệu vẫn được giữ." value={hidden} onChange={setHidden} />}
         {error !== '' && <T size={12.5} color={C.red}>{error}</T>}
       </ScrollView>

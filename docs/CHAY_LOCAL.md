@@ -76,11 +76,13 @@ npx expo start -c
 
 ## Giới hạn hiện tại khi nối API
 - Từ API: đăng nhập, người dùng, bộ phận, app tùy chỉnh (trường, layout, bản ghi, bình luận), quan hệ.
-- Vẫn là dữ liệu mẫu trong app (khởi động lại là mất): khách hàng, case, task, tài liệu. Vì vậy chưa tạo quan hệ tới 4 app này khi nối API.
+- Vẫn là dữ liệu mẫu trong app (khởi động lại là mất): khách hàng, case, task, tài liệu. Có thể tạo quan hệ và liên kết tới các app này (server lưu id), nhưng bản ghi mẫu tạo thêm trong lúc chạy sẽ mất khi khởi động lại app, liên kết tới chúng thành "(đã xóa)".
 - Cấu hình trường bổ sung/ẩn/đổi nhãn của 4 app hệ thống chưa lưu lên server.
-- Liên kết quan hệ có phía là Người dùng/Bộ phận: chỉnh từ phía bản ghi của app tùy chỉnh.
 - Phiên đăng nhập chỉ nhớ lại khi tải lại trang trên web; trên điện thoại cần đăng nhập lại sau khi tắt app.
 - Chưa dùng HTTPS: chỉ để thử local. Triển khai thật cần reverse proxy (Caddy/Nginx) có HTTPS.
+
+## Tab quan hệ
+Trường quan hệ phía "nhiều" (ví dụ Khách hàng → Hợp đồng, quan hệ 1-n): Cài đặt → Quản lý app → chọn app → Trường → sửa trường quan hệ → bật "Hiển thị dạng tab". Màn chi tiết bản ghi sẽ có tab riêng liệt kê các bản ghi liên kết.
 
 ## Gặp lỗi
 - Docker báo `unexpected EOF` / `error reading from server: EOF` khi tải image hoặc `npm ci`: kết nối bị ngắt giữa chừng (mạng công ty/VPN/diệt virus, hoặc WSL thiếu RAM). Thử khởi động lại Docker Desktop, tắt VPN, tăng RAM cho WSL (`.wslconfig`: `memory=4GB`), hoặc dùng mục 2b.

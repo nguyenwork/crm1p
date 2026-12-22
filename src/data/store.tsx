@@ -234,6 +234,7 @@ function useStoreValue() {
         const patch: Record<string, unknown> = {};
         if (o.label !== f.label) patch.label = f.label;
         if (!!o.hidden !== !!f.hidden) patch.hidden = !!f.hidden;
+        if (o.kind === 'relation' && !!o.showTab !== !!f.showTab) patch.showTab = !!f.showTab;
         if (!o.system && f.kind !== 'relation') {
           if (!!o.required !== !!f.required) patch.required = !!f.required;
           if (f.kind === 'select' && JSON.stringify(o.options) !== JSON.stringify(f.options)) patch.options = f.options;
@@ -266,8 +267,23 @@ function useStoreValue() {
     clearSyncError: () => setSyncError(''),
     appConfigs,
     extraValues,
-    updateSystemAppConfig: (appId: string, changes: Partial<SystemAppConfig>) =>
-      setAppConfigs((all) => ({ ...all, [appId]: { ...({ extraFields: [], layout: [], overrides: {} } as SystemAppConfig), ...all[appId], ...changes } })),
+    updateSystemAppConfig: (appId: string, changes: Partial<SystemAppConfig>) => {
+      // Trường quan hệ của app hệ thống nằm ở server: đồng bộ nhãn, ẩn và hiển thị dạng tab.
+      if (API_ENABLED && changes.extraFields) {
+        const before = appConfigs[appId]?.extraFields ?? [];
+        const patches = changes.extraFields.flatMap((f) => {
+          const o = before.find((x) => x.id === f.id);
+          if (!o || f.kind !== 'relation') return [];
+          const patch: Record<string, unknown> = {};
+          if (o.label !== f.label) patch.label = f.label;
+          if (!!o.hidden !== !!f.hidden) patch.hidden = !!f.hidden;
+          if (!!o.showTab !== !!f.showTab) patch.showTab = !!f.showTab;
+          return Object.keys(patch).length ? [{ name: f.id, patch }] : [];
+        });
+        if (patches.length) sync(async () => { for (const p of patches) await api('PATCH', `/apps/${appId}/fields/${p.name}`, p.patch); });
+      }
+      setAppConfigs((all) => ({ ...all, [appId]: { ...({ extraFields: [], layout: [], overrides: {} } as SystemAppConfig), ...all[appId], ...changes } }));
+    },
     setExtraValue: (appId: string, recordId: string, fieldId: string, value: string) =>
       setExtraValues((all) => ({ ...all, [`${appId}:${recordId}`]: { ...all[`${appId}:${recordId}`], [fieldId]: value } })),
     relations,
@@ -294,11 +310,7 @@ function useStoreValue() {
       if (!rel) return;
       const other = side === 'a' ? 'b' : 'a';
       const ids = isMany(rel.type, side) ? otherIds : otherIds.slice(0, 1);
-      if (API_ENABLED) {
-        const appKey = side === 'a' ? rel.appA : rel.appB;
-        if (appKey === 'users' || appKey === 'departments') setSyncError('Hãy chỉnh liên kết này từ app ở phía bên kia của quan hệ.');
-        else sync(() => api('PUT', `/apps/${appKey}/records/${recordId}/links/${side === 'a' ? rel.nameA : rel.nameB}`, { ids }));
-      }
+      if (API_ENABLED) sync(() => api('PUT', `/relations/${relId}/links`, { side, recordId, ids }));
       const key = (x: RelationLink, sd: 'a' | 'b') => (sd === 'a' ? x.aId : x.bId);
       setRelationLinks((all) => {
         let next = all.filter((x) => !(x.relId === relId && key(x, side) === recordId));

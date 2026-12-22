@@ -11,12 +11,12 @@ const audit4: FieldDef[] = [
   { name: 'updatedBy', label: 'Chỉnh sửa bởi', kind: 'user', auto: true },
 ];
 
-type SystemApp = { id: string; name: string; type: string; icon: string; comments: boolean; backing: 'table' | 'records'; sortField: string; sortOrder: 'asc' | 'desc'; search: string[]; fields: FieldDef[] };
+type SystemApp = { id: string; name: string; type: string; icon: string; comments: boolean; backing: 'table' | 'records' | 'external'; sortField: string; sortOrder: 'asc' | 'desc'; search: string[]; fields: FieldDef[] };
 
 /** Khớp các app hệ thống của crm1p (src/apps/registry.ts, src/apps/systemFields.ts). */
 export const SYSTEM_APPS: SystemApp[] = [
   {
-    id: 'customers', name: 'Khách hàng', type: 'profile', icon: 'users', comments: false, backing: 'records', sortField: 'createdAt', sortOrder: 'desc', search: ['name', 'phone', 'cif'],
+    id: 'customers', name: 'Khách hàng', type: 'profile', icon: 'users', comments: false, backing: 'external', sortField: 'createdAt', sortOrder: 'desc', search: ['name', 'phone', 'cif'],
     fields: [
       t('name', 'Tên khách hàng', { required: true }),
       { name: 'customer_type', label: 'Loại khách hàng', kind: 'select', options: ['Cá nhân', 'Doanh nghiệp'] },
@@ -29,7 +29,7 @@ export const SYSTEM_APPS: SystemApp[] = [
     ],
   },
   {
-    id: 'cases', name: 'Case', type: 'workItem', icon: 'case', comments: true, backing: 'records', sortField: 'createdAt', sortOrder: 'desc', search: ['name'],
+    id: 'cases', name: 'Case', type: 'workItem', icon: 'case', comments: true, backing: 'external', sortField: 'createdAt', sortOrder: 'desc', search: ['name'],
     fields: [
       t('name', 'Tên case', { required: true }),
       { name: 'status', label: 'Trạng thái', kind: 'select', options: ['Mới', 'Đang xử lý', 'Hoàn thành', 'Đã hủy'], required: true },
@@ -41,7 +41,7 @@ export const SYSTEM_APPS: SystemApp[] = [
     ],
   },
   {
-    id: 'tasks', name: 'Task', type: 'workItem', icon: 'task', comments: true, backing: 'records', sortField: 'createdAt', sortOrder: 'desc', search: ['name'],
+    id: 'tasks', name: 'Task', type: 'workItem', icon: 'task', comments: true, backing: 'external', sortField: 'createdAt', sortOrder: 'desc', search: ['name'],
     fields: [
       t('name', 'Tên task', { required: true }),
       { name: 'status', label: 'Trạng thái', kind: 'select', options: ['Mới', 'Đang xử lý', 'Hoàn thành', 'Đã hủy'], required: true },
@@ -54,7 +54,7 @@ export const SYSTEM_APPS: SystemApp[] = [
     ],
   },
   {
-    id: 'documents', name: 'Tài liệu', type: 'record', icon: 'document', comments: false, backing: 'records', sortField: 'createdAt', sortOrder: 'desc', search: ['name', 'code'],
+    id: 'documents', name: 'Tài liệu', type: 'record', icon: 'document', comments: false, backing: 'external', sortField: 'createdAt', sortOrder: 'desc', search: ['name', 'code'],
     fields: [
       t('name', 'Tên tài liệu', { required: true }),
       t('code', 'Mã tài liệu'),

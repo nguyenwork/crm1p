@@ -35,6 +35,8 @@ export type CustomField = {
   label: string;
   /** Ẩn khỏi chi tiết, form và danh sách; dữ liệu vẫn giữ. */
   hidden?: boolean;
+  /** Trường quan hệ phía "nhiều": hiển thị danh sách bản ghi liên kết thành tab ở màn chi tiết (như tab Case của Khách hàng). */
+  showTab?: boolean;
   /** Với trường kiểu quan hệ: id quan hệ và bên của app này. */
   relationId?: string;
   side?: 'a' | 'b';

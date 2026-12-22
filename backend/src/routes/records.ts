@@ -11,6 +11,7 @@ type RecordRow = { id: string; data: Record<string, unknown>; created_at: Date; 
 
 async function recordsApp(db: Db, id: string): Promise<AppRow> {
   const a = await getApp(db, id);
+  if (a.backing === 'external') throw badRequest(`Dữ liệu app "${id}" chưa nằm ở server.`);
   if (a.backing !== 'records') throw badRequest(`App "${id}" lưu dữ liệu ở bảng riêng: dùng /${id} thay vì /apps/${id}/records.`);
   return a;
 }
@@ -58,6 +59,7 @@ const listQuery = z.object({
 async function existingIds(db: Db, appId: string, ids: string[]) {
   if (!ids.length) return;
   const a = await getApp(db, appId);
+  if (a.backing === 'external') return; // dữ liệu nằm ở app, server tin id gửi lên
   const sql = a.id === 'users' ? 'select id::text from users where id::text = any($1::text[])'
     : a.id === 'departments' ? 'select id::text from departments where id::text = any($1::text[])'
     : 'select id::text from records where app_id = $2 and id::text = any($1::text[])';
@@ -65,6 +67,29 @@ async function existingIds(db: Db, appId: string, ids: string[]) {
   const ok = new Set(r.rows.map((x) => x.id));
   const missing = ids.filter((i) => !ok.has(i));
   if (missing.length) throw badRequest(`Không tìm thấy bản ghi trong ${a.name}: ${missing.join(', ')}.`);
+}
+
+/** Đặt toàn bộ liên kết của một bản ghi ở một phía của quan hệ. Giữ đúng số lượng 1-1 / 1-n / n-1:
+ *  bản ghi đích chỉ được liên kết một bản ghi bên này (nếu phía này là "1") sẽ được gỡ khỏi liên kết cũ. */
+async function setLinks(db: Db, relationId: string, side: 'a' | 'b', recordId: string, ids: string[], userId: string) {
+  const rel = (await db.query<RelationRow>('select * from relations where id = $1', [relationId])).rows[0];
+  if (!rel) throw notFound('Không tìm thấy quan hệ.');
+  const uniq = [...new Set(ids)];
+  const otherSide = side === 'a' ? 'b' : 'a';
+  const ownApp = side === 'a' ? rel.app_a : rel.app_b;
+  const otherApp = side === 'a' ? rel.app_b : rel.app_a;
+  if (!isMany(rel.type, side) && uniq.length > 1) throw badRequest(`Quan hệ ${rel.type}: mỗi bản ghi chỉ liên kết được một bản ghi ở phía này.`);
+  if (ownApp === otherApp && uniq.includes(recordId)) throw badRequest('Không thể liên kết bản ghi với chính nó.');
+  await existingIds(db, ownApp, [recordId]);
+  await existingIds(db, otherApp, uniq);
+  const me = side === 'a' ? 'a_id' : 'b_id';
+  const other = side === 'a' ? 'b_id' : 'a_id';
+  await db.tx(async (tx) => {
+    await tx.query(`delete from record_links where relation_id = $1 and ${me} = $2`, [rel.id, recordId]);
+    if (uniq.length && !isMany(rel.type, otherSide)) await tx.query(`delete from record_links where relation_id = $1 and ${other} = any($2::text[])`, [rel.id, uniq]);
+    for (const o of uniq) await tx.query(`insert into record_links (relation_id, ${me}, ${other}) values ($1,$2,$3)`, [rel.id, recordId, o]);
+    await audit(tx, userId, 'update', `links:${rel.id}`, recordId, { side, ids: uniq });
+  });
 }
 
 export async function recordsRoutes(app: FastifyInstance) {
@@ -167,23 +192,16 @@ export async function recordsRoutes(app: FastifyInstance) {
     const f = fields.find((x) => x.name === req.params.field);
     if (!f || f.kind !== 'relation' || !f.relation_id || !f.side) throw notFound('Không tìm thấy trường quan hệ.');
     const { ids } = z.object({ ids: z.array(z.string()).max(1000) }).parse(req.body);
-    const uniq = [...new Set(ids)];
-    const rel = (await db.query<RelationRow>('select * from relations where id = $1', [f.relation_id])).rows[0];
-    const side = f.side;
-    const otherSide = side === 'a' ? 'b' : 'a';
-    const otherApp = side === 'a' ? rel.app_b : rel.app_a;
-    if (!isMany(rel.type, side) && uniq.length > 1) throw badRequest(`Quan hệ ${rel.type}: "${f.label}" chỉ liên kết được một bản ghi.`);
-    if (otherApp === a.id && uniq.includes(cur.id) && rel.app_a === rel.app_b) throw badRequest('Không thể liên kết bản ghi với chính nó.');
-    await existingIds(db, otherApp, uniq);
-    const me = side === 'a' ? 'a_id' : 'b_id';
-    const other = side === 'a' ? 'b_id' : 'a_id';
-    await db.tx(async (tx) => {
-      await tx.query(`delete from record_links where relation_id = $1 and ${me} = $2`, [rel.id, cur.id]);
-      if (uniq.length && !isMany(rel.type, otherSide)) await tx.query(`delete from record_links where relation_id = $1 and ${other} = any($2::text[])`, [rel.id, uniq]);
-      for (const o of uniq) await tx.query(`insert into record_links (relation_id, ${me}, ${other}) values ($1,$2,$3)`, [rel.id, cur.id, o]);
-      await audit(tx, req.authUser.id, 'update', `links:${a.id}.${f.name}`, cur.id, { ids: uniq });
-    });
+    await setLinks(db, f.relation_id, f.side, cur.id, ids, req.authUser.id);
     return (await recordsJson(db, fields, [cur]))[0];
+  });
+
+  // Đặt liên kết theo quan hệ, không cần bản ghi nằm ở server (dùng cho app có dữ liệu ở phía app, hoặc người dùng/bộ phận).
+  app.put<{ Params: { id: string } }>('/relations/:id/links', { preHandler: requireWrite }, async (req) => {
+    const rid = z.string().uuid().parse(req.params.id);
+    const b = z.object({ side: z.enum(['a', 'b']), recordId: z.string().min(1).max(200), ids: z.array(z.string().min(1).max(200)).max(1000) }).parse(req.body);
+    await setLinks(db, rid, b.side, b.recordId, b.ids, req.authUser.id);
+    return { ok: true };
   });
 
   // ---------- Bình luận (tab "Hoạt động") ----------

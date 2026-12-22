@@ -3,13 +3,13 @@ import type { CustomApp, CustomField, CustomRecord, CustomRelation } from '../ap
 import type { User, Department } from '../data/mock';
 import type { ApiUser } from './client';
 
-export type ApiField = { name: string; label: string; kind: CustomField['kind']; options?: string[]; required: boolean; hidden: boolean; system: boolean; auto: boolean; relationId?: string; side?: 'a' | 'b' };
+export type ApiField = { name: string; label: string; kind: CustomField['kind']; options?: string[]; required: boolean; hidden: boolean; showTab?: boolean; system: boolean; auto: boolean; relationId?: string; side?: 'a' | 'b' };
 export type ApiApp = { id: string; name: string; type: CustomApp['type'] | 'setting'; icon: string; comments: boolean; active: boolean; isSystem: boolean; backing: 'table' | 'records'; sortField: string; sortOrder: 'asc' | 'desc'; searchFields: string[]; fields: ApiField[] };
 export type ApiRelation = { id: string; appA: string; appB: string; type: CustomRelation['type']; nameA: string; nameB: string };
 export type ApiRecord = { id: string; createdAt: string; createdBy: string | null; updatedAt: string; updatedBy: string | null; [k: string]: unknown };
 
 export const fromApiField = (f: ApiField): CustomField => ({
-  id: f.name, label: f.label, kind: f.kind, options: f.options, required: f.required || undefined, hidden: f.hidden || undefined,
+  id: f.name, label: f.label, kind: f.kind, options: f.options, required: f.required || undefined, hidden: f.hidden || undefined, showTab: f.showTab || undefined,
   system: f.system || undefined, auto: f.auto || undefined, relationId: f.relationId, side: f.side,
 });
 

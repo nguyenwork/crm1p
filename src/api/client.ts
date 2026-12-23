@@ -79,6 +79,12 @@ export async function apiLogout() {
   if (t) await raw('POST', '/auth/logout', { refreshToken: t.refreshToken }, false).catch(() => undefined);
 }
 
+/** Mã bản ghi: 15 ký tự chữ thường và số, hiện trên URL. */
+export function newId(): string {
+  const chars = '0123456789abcdefghijklmnopqrstuvwxyz';
+  return Array.from({ length: 15 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+}
+
 /** uuid v4 để app tự đặt id cho bản ghi/quan hệ mới (backend nhận id này). */
 export function uuid(): string {
   const b = Array.from({ length: 16 }, () => Math.floor(Math.random() * 256));

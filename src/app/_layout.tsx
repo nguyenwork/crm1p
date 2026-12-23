@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BottomNav, TOP_NAV_ROUTES } from '../components/BottomNav';
 import { API_ENABLED } from '../api/client';
+import { CallShell, EmailComposerHost } from '../components/callemail';
 import { T } from '../components/ui';
 import { StoreProvider, useStore } from '../data/store';
 import { C } from '../theme';
@@ -39,6 +40,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StoreProvider>
+        <CallShell>
         <StatusBar style="dark" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
           {TOP_NAV_ROUTES.map((route) => (
@@ -47,6 +49,8 @@ export default function RootLayout() {
         </Stack>
         {showBottomNav && <BottomNav />}
         <AuthGate />
+        <EmailComposerHost />
+        </CallShell>
       </StoreProvider>
     </SafeAreaProvider>
   );

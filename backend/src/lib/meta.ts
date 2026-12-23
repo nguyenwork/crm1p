@@ -4,10 +4,10 @@ import { notFound } from './errors.js';
 
 export const APP_TYPES = ['profile', 'workItem', 'record', 'catalog'] as const;
 export type AppType = (typeof APP_TYPES)[number] | 'setting';
-export const FIELD_KINDS = ['text', 'longtext', 'number', 'date', 'phone', 'email', 'select', 'department', 'datetime', 'user', 'relation'] as const;
+export const FIELD_KINDS = ['text', 'longtext', 'number', 'date', 'phone', 'email', 'select', 'department', 'datetime', 'user', 'relation', 'file'] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 /** Kiểu quản trị viên được chọn khi thêm trường (kiểu còn lại do hệ thống tạo). */
-export const USER_FIELD_KINDS = ['text', 'longtext', 'number', 'date', 'phone', 'email', 'select'] as const;
+export const USER_FIELD_KINDS = ['text', 'longtext', 'number', 'date', 'phone', 'email', 'select', 'file'] as const;
 
 export const FIELD_NAME_RE = /^[a-z][a-z0-9_]{0,39}$/;
 export const WORK_STATUSES = ['Mới', 'Đang xử lý', 'Hoàn thành', 'Đã hủy'];

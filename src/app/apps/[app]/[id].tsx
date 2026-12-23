@@ -6,7 +6,7 @@ import { displayValue, headerFieldIds, rawValue, toAppDef, type CustomApp, type 
 import { RecordFormSheet } from '../../../components/customforms';
 import { useRelationRows, useRelationTabs } from '../../../components/relations';
 import { CatalogDetail, ProfileDetail, RecordDetail, WorkItemDetail } from '../../../components/layouts';
-import { ActivityList, Avatar, Badge, Button, CommentOrEditBar, DetailFieldTable, DetailHeader, Empty, initials, Screen, Tabs, T } from '../../../components/ui';
+import { ActivityList, AuditFrame, Avatar, Badge, Button, CommentOrEditBar, DetailFieldTable, DetailHeader, Empty, initials, Screen, Tabs, T } from '../../../components/ui';
 import { useStore } from '../../../data/store';
 import { avatarTones, C, tones } from '../../../theme';
 
@@ -22,7 +22,7 @@ export default function CustomRecordDetail() {
 }
 
 function Body({ app, record, departmentName }: { app: CustomApp; record: CustomRecord; departmentName: (id: string) => string }) {
-  const { deleteCustomRecord, addComment, customActivity } = useStore();
+  const { deleteCustomRecord, addComment, customActivity, startCall, composeEmail } = useStore();
   const def = toAppDef(app);
   const relation = useRelationRows(record.id);
   const relTabs = useRelationTabs(app.id, record.id);
@@ -33,7 +33,7 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
   const val = (id: string) => { const f = field(id); return f ? displayValue(record, f, departmentName) : ''; };
   const name = rawValue(record, field('name')!);
   const pinned = headerFieldIds(app.type);
-  const rows = app.fields.filter((f) => !pinned.includes(f.id) && !f.hidden && !relTabs.hiddenKeys.has(f.id)).map((f) => (
+  const rows = app.fields.filter((f) => !pinned.includes(f.id) && !f.hidden && !f.auto).map((f) => (
     f.kind === 'relation' ? relation.rowFor(f) : { key: f.id, label: f.label, value: displayValue(record, f, departmentName), locked: f.auto }
   ));
   const phone = app.fields.find((f) => f.kind === 'phone' && !f.hidden);
@@ -45,7 +45,13 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
     confirmTitle: `Xóa ${name}?`, confirmMessage: 'Không thể hoàn tác.',
     onDelete: () => { deleteCustomRecord(record.id); router.dismissTo(def.route as never); },
   };
-  const fieldsBlock = <DetailFieldTable rows={rows} />;
+  // Ngày tạo, người tạo, chỉnh sửa lúc, chỉnh sửa bởi: mặc định của mọi app, gom vào một khung riêng.
+  const fieldsBlock = (
+    <>
+      <DetailFieldTable rows={rows} />
+      <AuditFrame createdAt={val('createdAt')} createdBy={val('createdBy')} updatedAt={val('updatedAt')} updatedBy={val('updatedBy')} compact={app.type === 'workItem'} />
+    </>
+  );
   const allTabs: [Tab, string, number?][] = [['info', 'Thông tin'], ...(relTabs.tabs as [Tab, string, number][]), ...(app.comments ? [['activity', 'Hoạt động'] as [Tab, string]] : [])];
   const content = allTabs.length > 1 ? (
     <>
@@ -72,8 +78,8 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
         )}
         contact={{
           phone: phone ? rawValue(record, phone) : undefined, email: email ? rawValue(record, email) : undefined,
-          onCall: () => phone && Linking.openURL(`tel:${rawValue(record, phone).replace(/\s/g, '')}`),
-          onEmail: () => email && Linking.openURL(`mailto:${rawValue(record, email)}`),
+          onCall: () => phone && startCall(rawValue(record, phone), name),
+          onEmail: () => email && composeEmail({ to: rawValue(record, email), vars: { 'customer.name': name, 'customer.email': rawValue(record, email), 'record.name': name } }),
         }}>
         {content}
       </ProfileDetail>
@@ -88,8 +94,8 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
         assigneeSlot={<T size={13} w={600}>{val('assignee') || 'Chưa giao'}</T>}
         contact={{
           phone: phone ? rawValue(record, phone) : undefined, email: email ? rawValue(record, email) : undefined,
-          onCall: () => phone && Linking.openURL(`tel:${rawValue(record, phone).replace(/\s/g, '')}`),
-          onEmail: () => email && Linking.openURL(`mailto:${rawValue(record, email)}`),
+          onCall: () => phone && startCall(rawValue(record, phone), name),
+          onEmail: () => email && composeEmail({ to: rawValue(record, email), vars: { 'customer.name': name, 'customer.email': rawValue(record, email), 'record.name': name } }),
         }}>
         {content}
       </WorkItemDetail>

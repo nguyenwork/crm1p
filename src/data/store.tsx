@@ -9,13 +9,13 @@ import {
 import { getLatestCustomerDocument } from './customerDocuments';
 import { isMany, slugify, type CustomApp, type CustomField, type CustomRecord, type CustomRelation, type RelationLink } from '../apps/custom';
 import { APPS } from '../apps/registry';
-import { api, API_ENABLED, apiLogout, hasSession, restoreSession, setSessionExpiredHandler, uuid, type ApiUser } from '../api/client';
+import { api, API_ENABLED, apiLogout, hasSession, newId, restoreSession, setSessionExpiredHandler, uuid, type ApiUser } from '../api/client';
 import { fromApiApp, fromApiDepartment, fromApiRecord, fromApiUser, toApiValues, type ApiApp, type ApiRecord, type ApiRelation } from '../api/mapping';
 
 /** Cấu hình của app hệ thống do quản trị viên đặt: trường bổ sung và thứ tự layout (id trường hệ thống + trường bổ sung). */
 export type FieldOverride = { label?: string; hidden?: boolean };
 export type SystemAppConfig = { extraFields: CustomField[]; layout: string[]; overrides: Record<string, FieldOverride> };
-import { SEED_CUSTOM_APPS, SEED_CUSTOM_RECORDS } from './customApps';
+import { SEED_CUSTOM_APPS, SEED_CUSTOM_RECORDS, SEED_RELATIONS, SEED_RELATION_FIELDS, SEED_RELATION_LINKS } from './customApps';
 
 const CUSTOMER_FIELD_LABELS: Partial<Record<keyof Customer, string>> = {
   name: 'Tên khách hàng',
@@ -72,11 +72,13 @@ function useStoreValue() {
   const [comments, setComments] = useState<Record<string, Activity[]>>({});
   const [customApps, setCustomApps] = useState<CustomApp[]>(API_ENABLED ? [] : SEED_CUSTOM_APPS);
   const [customRecords, setCustomRecords] = useState<CustomRecord[]>(API_ENABLED ? [] : SEED_CUSTOM_RECORDS);
-  const [appConfigs, setAppConfigs] = useState<Record<string, SystemAppConfig>>({});
+  const [appConfigs, setAppConfigs] = useState<Record<string, SystemAppConfig>>(API_ENABLED ? {} : Object.fromEntries(Object.entries(SEED_RELATION_FIELDS).map(([k, extraFields]) => [k, { extraFields, layout: [], overrides: {} }])));
   const [extraValues, setExtraValues] = useState<Record<string, Record<string, string>>>({});
-  const [relations, setRelations] = useState<CustomRelation[]>([]);
-  const [relationLinks, setRelationLinks] = useState<RelationLink[]>([]);
+  const [relations, setRelations] = useState<CustomRelation[]>(API_ENABLED ? [] : SEED_RELATIONS);
+  const [relationLinks, setRelationLinks] = useState<RelationLink[]>(API_ENABLED ? [] : SEED_RELATION_LINKS);
   const [notifRead, setNotifRead] = useState(false);
+  const [activeCall, setActiveCall] = useState<{ phone: string; name: string; startedAt: number; caseNum?: string; logId?: string } | null>(null);
+  const [emailDraft, setEmailDraft] = useState<{ to: string; vars: Record<string, string>; subject?: string; caseNum?: string } | null>(null);
   // Giả lập thời gian tải để hiện skeleton. Khi nối API thật, thay bằng trạng thái tải của request.
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -355,7 +357,7 @@ function useStoreValue() {
       setCustomRecords((list) => list.filter((r) => r.appId !== id));
     },
     addCustomRecord: (appId: string, values: Record<string, string>) => {
-      const id = API_ENABLED ? uuid() : createId('record');
+      const id = newId();
       const now = nowIso();
       const target = customApps.find((a) => a.id === appId);
       if (API_ENABLED && target) sync(() => api('POST', `/apps/${appId}/records`, { id, ...toApiValues(values, target.fields, lookup()) }));
@@ -509,6 +511,39 @@ function useStoreValue() {
         sentAt,
         body: `Email được gửi từ Case ${parentCaseNum} (${caseTitle}) tới địa chỉ ${to} bởi ${ME}.`,
       }, ...list]);
+    },
+    activeCall,
+    /** Bắt đầu cuộc gọi: thanh cuộc gọi ghim trên cùng cho tới khi bấm Kết thúc. Gọi thật qua tổng đài (FreePBX) sẽ nối vào đây. */
+    startCall: (phone: string, name: string, caseNum?: string) => {
+      if (activeCall) return;
+      let logId: string | undefined;
+      if (caseNum) {
+        logId = createId('call');
+        const id = logId;
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        setCaseCalls((list) => [{ id, parentCaseNum: caseNum, phone, caller: ME, callee: name, calledAt: `${pad(now.getHours())}:${pad(now.getMinutes())} · ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`, duration: 'Đang gọi', status: 'Đang gọi' }, ...list]);
+      }
+      setActiveCall({ phone, name, startedAt: Date.now(), caseNum, logId });
+    },
+    endCall: () => {
+      if (!activeCall) return;
+      const secs = Math.max(0, Math.round((Date.now() - activeCall.startedAt) / 1000));
+      const text = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
+      if (activeCall.logId) setCaseCalls((list) => list.map((c) => (c.id === activeCall.logId ? { ...c, duration: text, status: 'Đã kết thúc' } : c)));
+      setActiveCall(null);
+    },
+    emailDraft,
+    composeEmail: (draft: { to: string; vars: Record<string, string>; subject?: string; caseNum?: string }) => setEmailDraft(draft),
+    closeEmail: () => setEmailDraft(null),
+    sendEmail: (mail: { to: string; subject: string; body: string }) => {
+      if (emailDraft?.caseNum) {
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const sentAt = `${pad(now.getHours())}:${pad(now.getMinutes())} · ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
+        setCaseEmails((list) => [{ id: createId('email'), parentCaseNum: emailDraft.caseNum!, from: SHARED_SUPPORT_EMAIL, to: mail.to, subject: mail.subject, sentAt, body: mail.body }, ...list]);
+      }
+      setEmailDraft(null);
     },
     logCaseCall: (parentCaseNum: string, phone: string, callee: string) => {
       const now = new Date();

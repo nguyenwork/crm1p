@@ -11,7 +11,7 @@ import { avatarTones, C, tones } from '../../theme';
 
 export default function UserDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { users, departments, deleteUser } = useStore();
+  const { users, departments, deleteUser, startCall, composeEmail } = useStore();
   const [editing, setEditing] = useState(false);
   const app = getApp('users');
   const user = users.find((u) => u.id === id);
@@ -37,8 +37,8 @@ export default function UserDetail() {
       }
       contact={{
         phone: user.phone, email: user.email,
-        onCall: () => Linking.openURL(`tel:${user.phone.replace(/\s/g, '')}`),
-        onEmail: () => Linking.openURL(`mailto:${user.email}`),
+        onCall: () => startCall(user.phone, user.name),
+        onEmail: () => composeEmail({ to: user.email, vars: { 'customer.name': user.name, 'customer.email': user.email, 'customer.phone': user.phone } }),
       }}
       menu={{
         confirmTitle: `Xóa ${user.name}?`,

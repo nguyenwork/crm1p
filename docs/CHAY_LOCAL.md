@@ -81,6 +81,10 @@ npx expo start -c
 - Phiên đăng nhập chỉ nhớ lại khi tải lại trang trên web; trên điện thoại cần đăng nhập lại sau khi tắt app.
 - Chưa dùng HTTPS: chỉ để thử local. Triển khai thật cần reverse proxy (Caddy/Nginx) có HTTPS.
 
+## Dữ liệu demo
+Ở chế độ PostgreSQL nhúng (không đặt `DATABASE_URL`), lần chạy đầu backend tự tạo: 5 bộ phận (Dịch vụ khách hàng 5 người, Dịch vụ vận hành, Đơn vị kinh doanh, Pháp chế, Kế toán mỗi nơi 2 người), 13 người dùng (mật khẩu chung `Demo#12345`, ví dụ `hunglv`), app **Hợp đồng** với 20 hợp đồng gắn với 7 khách hàng (id 1 đến 7 trong dữ liệu mẫu của app). Tắt bằng `SEED_DEMO=false` trong `backend\.env`.
+Dữ liệu demo chỉ được tạo khi chưa có app `hop-dong`. Nếu bạn đã tự tạo app Hợp đồng từ trước, dừng backend, xóa thư mục `backend\data` rồi chạy lại `npm run dev` để tạo mới (mất dữ liệu thử cũ).
+
 ## Tab quan hệ
 Trường quan hệ phía "nhiều" (ví dụ Khách hàng → Hợp đồng, quan hệ 1-n): Cài đặt → Quản lý app → chọn app → Trường → sửa trường quan hệ → bật "Hiển thị dạng tab". Màn chi tiết bản ghi sẽ có tab riêng liệt kê các bản ghi liên kết.
 

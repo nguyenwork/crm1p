@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { authenticate, requireAdmin } from '../build.js';
 import { audit } from '../lib/meta.js';
+import { idSchema } from '../lib/validation.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 
 export type UserRow = {
@@ -24,7 +25,7 @@ const base = {
   username: z.string().trim().min(3).max(60).regex(/^[A-Za-z0-9._-]+$/, 'Tên đăng nhập chỉ gồm chữ không dấu, số, . _ -'),
   password: z.string().min(8, 'Mật khẩu tối thiểu 8 ký tự.').max(200),
   access: z.enum(ACCESS),
-  departmentIds: z.array(z.string().uuid()).default([]),
+  departmentIds: z.array(idSchema).default([]),
   active: z.boolean().default(true),
 };
 const createSchema = z.object(base);
@@ -39,7 +40,7 @@ export async function usersRoutes(app: FastifyInstance) {
   const setDepartments = async (tx: typeof db, userId: string, ids: string[]) => {
     const unique = [...new Set(ids)];
     if (unique.length) {
-      const ok = await tx.query('select id from departments where id = any($1::uuid[])', [unique]);
+      const ok = await tx.query('select id from departments where id = any($1::text[])', [unique]);
       if (ok.rows.length !== unique.length) throw badRequest('Có bộ phận không tồn tại.');
     }
     await tx.query('delete from user_departments where user_id = $1', [userId]);
@@ -49,7 +50,7 @@ export async function usersRoutes(app: FastifyInstance) {
   app.get('/users', { preHandler: authenticate }, async () => ({ items: await withDepartments((await db.query<UserRow>('select * from users order by name')).rows) }));
 
   app.get<{ Params: { id: string } }>('/users/:id', { preHandler: authenticate }, async (req) => {
-    const r = await db.query<UserRow>('select * from users where id = $1', [z.string().uuid().parse(req.params.id)]);
+    const r = await db.query<UserRow>('select * from users where id = $1', [idSchema.parse(req.params.id)]);
     if (!r.rows[0]) throw notFound('Không tìm thấy người dùng.');
     return (await withDepartments(r.rows))[0];
   });
@@ -72,7 +73,7 @@ export async function usersRoutes(app: FastifyInstance) {
   });
 
   app.patch<{ Params: { id: string } }>('/users/:id', { preHandler: requireAdmin }, async (req) => {
-    const id = z.string().uuid().parse(req.params.id);
+    const id = idSchema.parse(req.params.id);
     const b = patchSchema.parse(req.body);
     const cur = await db.query<UserRow>('select * from users where id = $1', [id]);
     if (!cur.rows[0]) throw notFound('Không tìm thấy người dùng.');
@@ -98,7 +99,7 @@ export async function usersRoutes(app: FastifyInstance) {
   });
 
   app.delete<{ Params: { id: string } }>('/users/:id', { preHandler: requireAdmin }, async (req, reply) => {
-    const id = z.string().uuid().parse(req.params.id);
+    const id = idSchema.parse(req.params.id);
     if (id === req.authUser.id) throw badRequest('Không thể tự xóa chính mình.');
     const r = await db.query('delete from users where id = $1 returning id', [id]);
     if (!r.rows.length) throw notFound('Không tìm thấy người dùng.');

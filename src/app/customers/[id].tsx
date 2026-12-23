@@ -62,7 +62,7 @@ export default function CustomerDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const {
     customers, cases, tasks, customerDocuments, customerHistory,
-    updateCustomer, deleteCustomer, updateCustomerDocument, addComment, customerComments,
+    updateCustomer, deleteCustomer, updateCustomerDocument, addComment, customerComments, startCall, composeEmail,
   } = useStore();
   const [tab, setTab] = useState<CustomerTab>('info');
   const relTabs = useRelationTabs('customers', id as string);
@@ -342,8 +342,8 @@ export default function CustomerDetail() {
       }
       contact={{
         phone: c.phone, email: c.email,
-        onCall: () => Linking.openURL(`tel:${c.phone.replace(/\s/g, '')}`),
-        onEmail: () => Linking.openURL(`mailto:${c.email}`),
+        onCall: () => startCall(c.phone, c.name),
+        onEmail: () => composeEmail({ to: c.email, vars: { 'customer.name': c.name, 'customer.email': c.email, 'customer.phone': c.phone, 'customer.cif': c.cif } }),
       }}
       menu={{
         confirmTitle: `Xóa khách hàng ${c.name}?`,

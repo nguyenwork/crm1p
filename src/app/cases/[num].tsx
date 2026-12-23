@@ -52,7 +52,7 @@ export default function CaseDetail() {
   const { num } = useLocalSearchParams<{ num: string }>();
   const {
     cases, customers, tasks, departments, users, caseEmails, caseCalls,
-    setCaseStatus, updateCase, updateTask, deleteCase, logCaseEmail, logCaseCall, addComment, caseActivity,
+    setCaseStatus, updateCase, updateTask, deleteCase, startCall, composeEmail, addComment, caseActivity, currentUser,
   } = useStore();
   const [tab, setTab] = useState<CaseTab>('act');
   const [form, setForm] = useState<CaseForm | null>(null);
@@ -166,15 +166,16 @@ export default function CaseDetail() {
   const handleCall = () => {
     const phone = customer?.phone?.trim();
     if (!phone) return;
-    logCaseCall(item.num, phone, item.customer);
-    Linking.openURL(`tel:${phone.replace(/\s/g, '')}`);
+    startCall(phone, item.customer, item.num);
   };
 
   const handleSendEmail = () => {
     const email = customer?.email?.trim();
     if (!email) return;
-    logCaseEmail(item.num, email, item.title);
-    Linking.openURL(`mailto:${email}`);
+    composeEmail({
+      to: email, caseNum: item.num,
+      vars: { 'customer.name': item.customer, 'customer.email': email, 'customer.phone': customer?.phone ?? '', 'case.num': item.num, 'case.title': item.title },
+    });
   };
 
   const phoneValue = customer?.phone?.trim() ?? '';

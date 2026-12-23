@@ -1,12 +1,15 @@
 // Kiểm tra và chuẩn hóa giá trị trường theo kiểu dữ liệu (ngày dùng ISO YYYY-MM-DD).
+import { z } from 'zod';
 import type { Db } from '../db.js';
 import { badRequest } from './errors.js';
 import type { FieldRow } from './meta.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE = /^[0-9 +().-]{6,20}$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const isUuid = (s: string) => UUID.test(s);
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** Mã bản ghi: 15 ký tự chữ thường + số do hệ thống sinh (mã cũ dạng uuid vẫn hợp lệ). */
+export const isId = (s: string) => ID.test(s);
+export const idSchema = z.string().regex(ID, 'Mã không hợp lệ.');
 
 function isIsoDate(v: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
@@ -21,10 +24,11 @@ async function coerce(db: Db, f: FieldRow, v: unknown): Promise<string | number 
   if (isEmpty(v)) return undefined;
   const bad = (m: string) => badRequest(`Trường "${f.label}" (${f.name}): ${m}`);
   switch (f.kind) {
-    case 'text': case 'longtext': {
+    // Tệp đính kèm: hiện lưu tên tệp; việc tải tệp lên kho lưu trữ sẽ bổ sung sau.
+    case 'text': case 'longtext': case 'file': {
       if (typeof v !== 'string') throw bad('phải là chuỗi.');
       const s = v.trim();
-      if (s.length > (f.kind === 'text' ? 500 : 10000)) throw bad('quá dài.');
+      if (s.length > (f.kind === 'longtext' ? 10000 : 500)) throw bad('quá dài.');
       return s;
     }
     case 'phone': if (typeof v !== 'string' || !PHONE.test(v.trim())) throw bad('số điện thoại không hợp lệ.'); return v.trim();
@@ -37,11 +41,11 @@ async function coerce(db: Db, f: FieldRow, v: unknown): Promise<string | number 
     case 'date': if (typeof v !== 'string' || !isIsoDate(v)) throw bad('ngày phải có dạng YYYY-MM-DD.'); return v;
     case 'select': if (typeof v !== 'string' || !(f.options ?? []).includes(v)) throw bad(`giá trị phải thuộc: ${(f.options ?? []).join(', ')}.`); return v;
     case 'department': {
-      if (typeof v !== 'string' || !isUuid(v) || !(await db.query('select 1 from departments where id = $1', [v])).rows.length) throw bad('bộ phận không tồn tại.');
+      if (typeof v !== 'string' || !isId(v) || !(await db.query('select 1 from departments where id = $1', [v])).rows.length) throw bad('bộ phận không tồn tại.');
       return v;
     }
     case 'user': {
-      if (typeof v !== 'string' || !isUuid(v) || !(await db.query('select 1 from users where id = $1', [v])).rows.length) throw bad('người dùng không tồn tại.');
+      if (typeof v !== 'string' || !isId(v) || !(await db.query('select 1 from users where id = $1', [v])).rows.length) throw bad('người dùng không tồn tại.');
       return v;
     }
     default: throw bad('không thể gán trực tiếp.');

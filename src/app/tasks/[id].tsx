@@ -35,7 +35,7 @@ const TASK_FIELD_LABELS: Record<TaskEditField, string> = {
 
 export default function TaskDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tasks, cases, customers, users, departments, setTaskStatus, updateTask, deleteTask, addComment, taskActivity } = useStore();
+  const { tasks, cases, customers, users, departments, setTaskStatus, updateTask, deleteTask, addComment, taskActivity, startCall, composeEmail } = useStore();
   const [tab, setTab] = useState<'desc' | 'act'>('desc');
   const [form, setForm] = useState<TaskForm | null>(null);
   const [editingField, setEditingField] = useState<TaskEditField | null>(null);
@@ -180,8 +180,8 @@ export default function TaskDetail() {
       }
       contact={customer ? {
         phone: customer.phone, email: customer.email,
-        onCall: () => Linking.openURL(`tel:${customer.phone.replace(/\s/g, '')}`),
-        onEmail: () => Linking.openURL(`mailto:${customer.email}`),
+        onCall: () => startCall(customer.phone, customer.name),
+        onEmail: () => composeEmail({ to: customer.email, vars: { 'customer.name': customer.name, 'customer.email': customer.email, 'customer.phone': customer.phone, 'case.num': item.caseNum ?? '', 'case.title': item.title } }),
       } : undefined}
       menu={{
         confirmTitle: `Xóa Task "${item.title}"?`,

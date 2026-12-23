@@ -12,7 +12,7 @@ import { tones } from '../../theme';
 
 export default function DocumentDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { customerDocuments, customers, deleteCustomerDocument } = useStore();
+  const { customerDocuments, customers, deleteCustomerDocument, auditOf } = useStore();
   const [editing, setEditing] = useState(false);
   const app = getApp('documents');
   const doc = customerDocuments.find((d) => d.id === id);
@@ -26,6 +26,7 @@ export default function DocumentDetail() {
     <RecordDetail
       app={app}
       title={doc.documentType}
+      audit={auditOf('document', doc.id)}
       badge={<Badge label={status} tone={tone} />}
       menu={{
         confirmTitle: `Xóa ${doc.documentType}?`,

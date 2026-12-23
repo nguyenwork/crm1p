@@ -63,6 +63,7 @@ export default function CustomerDetail() {
   const {
     customers, cases, tasks, customerDocuments, customerHistory,
     updateCustomer, deleteCustomer, updateCustomerDocument, addComment, customerComments, startCall, composeEmail,
+    auditOf,
   } = useStore();
   const [tab, setTab] = useState<CustomerTab>('info');
   const relTabs = useRelationTabs('customers', id as string);
@@ -321,6 +322,8 @@ export default function CustomerDetail() {
   return (
     <ProfileDetail
       app={getApp('customers')}
+      audit={auditOf('customer', c.id)}
+      auditVisible={tab === 'info'}
       identity={
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Avatar text={initials(c.name)} tone={avatarTone} size={56} />
@@ -336,7 +339,6 @@ export default function CustomerDetail() {
                     <T size={12} w={600} color={C.sub} numberOfLines={1} style={{ flexShrink: 0 }}>{c.cif}</T>
                   </Pressable>
                 </View>
-                <T size={12} color={C.muted}>Tạo ngày {c.createdAt}</T>
               </View>
             </View>
       }

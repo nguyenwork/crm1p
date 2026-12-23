@@ -631,9 +631,10 @@ export function DetailFieldTable({ rows }: { rows: DetailFieldItem[] }) {
 
 
 /** Khung "Thông tin hệ thống" dùng chung cho mọi app: ngày tạo, người tạo, chỉnh sửa lúc, chỉnh sửa bởi (chỉ đọc). */
-export function AuditFrame({ createdAt, createdBy, updatedAt, updatedBy, compact }: { createdAt?: string; createdBy?: string; updatedAt?: string; updatedBy?: string; compact?: boolean }) {
+export function AuditFrame({ createdAt, createdBy, updatedAt, updatedBy }: { createdAt?: string; createdBy?: string; updatedAt?: string; updatedBy?: string }) {
   const rows: DetailFieldItem[] = [
-    ...(compact ? [] : [{ key: 'createdAt', label: 'Ngày tạo', value: createdAt || '—', locked: true }, { key: 'createdBy', label: 'Tạo bởi', value: createdBy || '—', locked: true }]),
+    { key: 'createdAt', label: 'Ngày tạo', value: createdAt || '—', locked: true },
+    { key: 'createdBy', label: 'Tạo bởi', value: createdBy || '—', locked: true },
     { key: 'updatedAt', label: 'Chỉnh sửa lúc', value: updatedAt || '—', locked: true },
     { key: 'updatedBy', label: 'Chỉnh sửa bởi', value: updatedBy || '—', locked: true },
   ];

@@ -6,7 +6,7 @@ import { displayValue, headerFieldIds, rawValue, toAppDef, type CustomApp, type 
 import { RecordFormSheet } from '../../../components/customforms';
 import { useRelationRows, useRelationTabs } from '../../../components/relations';
 import { CatalogDetail, ProfileDetail, RecordDetail, WorkItemDetail } from '../../../components/layouts';
-import { ActivityList, AuditFrame, Avatar, Badge, Button, CommentOrEditBar, DetailFieldTable, DetailHeader, Empty, initials, Screen, Tabs, T } from '../../../components/ui';
+import { ActivityList, Avatar, Badge, Button, CommentOrEditBar, DetailFieldTable, DetailHeader, Empty, initials, Screen, Tabs, T } from '../../../components/ui';
 import { useStore } from '../../../data/store';
 import { avatarTones, C, tones } from '../../../theme';
 
@@ -46,12 +46,8 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
     onDelete: () => { deleteCustomRecord(record.id); router.dismissTo(def.route as never); },
   };
   // Ngày tạo, người tạo, chỉnh sửa lúc, chỉnh sửa bởi: mặc định của mọi app, gom vào một khung riêng.
-  const fieldsBlock = (
-    <>
-      <DetailFieldTable rows={rows} />
-      <AuditFrame createdAt={val('createdAt')} createdBy={val('createdBy')} updatedAt={val('updatedAt')} updatedBy={val('updatedBy')} compact={app.type === 'workItem'} />
-    </>
-  );
+  const audit = { createdAt: val('createdAt'), createdBy: val('createdBy'), updatedAt: val('updatedAt'), updatedBy: val('updatedBy') };
+  const fieldsBlock = <DetailFieldTable rows={rows} />;
   const allTabs: [Tab, string, number?][] = [['info', 'Thông tin'], ...(relTabs.tabs as [Tab, string, number][]), ...(app.comments ? [['activity', 'Hoạt động'] as [Tab, string]] : [])];
   const content = allTabs.length > 1 ? (
     <>
@@ -59,6 +55,7 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
       {tab === 'info' ? fieldsBlock : tab === 'activity' ? <ActivityList items={customActivity(record.id)} /> : relTabs.render(tab)}
     </>
   ) : fieldsBlock;
+  const auditVisible = tab === 'info';
   const bottom = app.comments
     ? <CommentOrEditBar onSend={(text) => addComment(`custom:${record.id}`, text)} onEdit={() => setEditing(true)} />
     : <View style={{ flexDirection: 'row' }}><Button variant="primary" label="Sửa" onPress={() => setEditing(true)} /></View>;
@@ -66,7 +63,7 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
 
   if (app.type === 'profile') {
     return (
-      <ProfileDetail app={def} headerTitle={app.name} menu={menu} bottom={bottom} overlays={overlays}
+      <ProfileDetail app={def} headerTitle={app.name} menu={menu} bottom={bottom} overlays={overlays} audit={audit} auditVisible={auditVisible}
         identity={(
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Avatar text={initials(name)} tone={avatarTones[0]} size={56} />
@@ -87,9 +84,8 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
   }
   if (app.type === 'workItem') {
     return (
-      <WorkItemDetail app={def} headerTitle={app.name} menu={menu} bottom={bottom} overlays={overlays}
+      <WorkItemDetail app={def} headerTitle={app.name} menu={menu} bottom={bottom} overlays={overlays} audit={audit} auditVisible={auditVisible}
         title={<T size={20} w={700}>{name}</T>}
-        createdAt={val('createdAt')} createdBy={val('createdBy')}
         statusSlot={stateValue ? <Badge label={stateValue} tone={tones.orange} /> : <T size={13} color={C.muted}>—</T>}
         assigneeSlot={<T size={13} w={600}>{val('assignee') || 'Chưa giao'}</T>}
         contact={{
@@ -102,10 +98,10 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
     );
   }
   if (app.type === 'catalog') {
-    return <CatalogDetail app={def} title={name} menu={menu} bottom={bottom} overlays={overlays}>{content}</CatalogDetail>;
+    return <CatalogDetail app={def} title={name} menu={menu} bottom={bottom} overlays={overlays} audit={audit} auditVisible={auditVisible}>{content}</CatalogDetail>;
   }
   return (
-    <RecordDetail app={def} title={name} menu={menu} bottom={bottom} overlays={overlays}
+    <RecordDetail app={def} title={name} menu={menu} bottom={bottom} overlays={overlays} audit={audit} auditVisible={auditVisible}
       badge={stateValue ? <Badge label={stateValue} tone={tones.green} /> : undefined}>
       {content}
     </RecordDetail>

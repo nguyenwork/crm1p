@@ -53,6 +53,7 @@ export default function CaseDetail() {
   const {
     cases, customers, tasks, departments, users, caseEmails, caseCalls,
     setCaseStatus, updateCase, updateTask, deleteCase, startCall, composeEmail, addComment, caseActivity, currentUser,
+    auditOf,
   } = useStore();
   const [tab, setTab] = useState<CaseTab>('act');
   const [form, setForm] = useState<CaseForm | null>(null);
@@ -190,8 +191,7 @@ export default function CaseDetail() {
           <T size={20} w={700} style={{ lineHeight: 26 }}>{item.title}</T>
         </Pressable>
       }
-      createdAt={item.created}
-      createdBy={item.by}
+      audit={auditOf('case', item.num)}
       statusSlot={
         <View ref={statusMenu.ref} collapsable={false}>
           <Pressable accessibilityRole="button" accessibilityLabel="Đổi trạng thái case" onPress={statusMenu.open}

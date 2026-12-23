@@ -11,7 +11,7 @@ import { avatarTones, C, tones } from '../../theme';
 
 export default function UserDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { users, departments, deleteUser, startCall, composeEmail } = useStore();
+  const { users, departments, deleteUser, auditOf, startCall, composeEmail } = useStore();
   const [editing, setEditing] = useState(false);
   const app = getApp('users');
   const user = users.find((u) => u.id === id);
@@ -23,6 +23,7 @@ export default function UserDetail() {
   return (
     <ProfileDetail
       app={app}
+      audit={auditOf('user', user.id)}
       identity={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Avatar text={initials(user.name)} tone={tone} size={56} />

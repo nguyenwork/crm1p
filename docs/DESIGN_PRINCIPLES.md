@@ -30,7 +30,7 @@ Thứ tự từ trên xuống:
 ## 4. Màn chi tiết (thứ tự khung trong body)
 1. `DetailHeader`: nút quay lại + tên loại bản ghi ("Case", "Task", "Khách hàng"...). Không lặp mã/tên bản ghi ở đây.
 2. Khung định danh:
-   - Loại "Phiếu việc" (Case, Task): tiêu đề (bấm để sửa) → khung nhỏ "Thời gian tạo / Tạo bởi" → khung "Trạng thái / Người xử lý" chỉ có giá trị, không nhãn.
+   - Loại "Phiếu việc" (Case, Task): tiêu đề (bấm để sửa) → khung "Trạng thái / Người xử lý" chỉ có giá trị, không nhãn.
    - Loại "Hồ sơ" (Khách hàng, Người dùng): avatar + tên + badge loại/trạng thái.
 3. Hàng hành động: [Gọi] [Email] [⋯]. Gọi/Email giãn đều, ⋯ cố định 34×34 chứa thao tác phụ (Xóa...). App không có liên hệ thì chỉ có ⋯.
 4. Khung trường chính (`DetailFieldTable`): nhãn trái (36%), giá trị phải, căn trái.

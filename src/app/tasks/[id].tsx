@@ -35,7 +35,7 @@ const TASK_FIELD_LABELS: Record<TaskEditField, string> = {
 
 export default function TaskDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tasks, cases, customers, users, departments, setTaskStatus, updateTask, deleteTask, addComment, taskActivity, startCall, composeEmail } = useStore();
+  const { tasks, cases, customers, users, departments, setTaskStatus, updateTask, deleteTask, addComment, taskActivity, auditOf, startCall, composeEmail } = useStore();
   const [tab, setTab] = useState<'desc' | 'act'>('desc');
   const [form, setForm] = useState<TaskForm | null>(null);
   const [editingField, setEditingField] = useState<TaskEditField | null>(null);
@@ -146,8 +146,7 @@ export default function TaskDetail() {
           <T size={20} w={700} style={{ lineHeight: 26 }}>{item.title}</T>
         </Pressable>
       }
-      createdAt={item.createdAt}
-      createdBy={item.by}
+      audit={auditOf('task', item.id)}
       statusSlot={
         <View ref={statusMenu.ref} collapsable={false}>
           <Pressable accessibilityRole="button" accessibilityLabel="Đổi trạng thái task" onPress={statusMenu.open}

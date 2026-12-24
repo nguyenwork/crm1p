@@ -15,7 +15,7 @@ import { useStore } from '../../data/store';
 import { GUTTER } from '../../layout';
 import { C, caseStatus, priority, taskStatus, tones, type CaseStatus } from '../../theme';
 
-type CaseTab = 'act' | 'email' | 'call' | 'task';
+type CaseTab = 'info' | 'act' | 'email' | 'call' | 'task';
 type CaseEditField =
   | 'title' | 'departmentId' | 'source' | 'kind' | 'priority'
   | 'product' | 'contactReason' | 'resolution' | 'notes' | 'attachmentName';
@@ -55,7 +55,7 @@ export default function CaseDetail() {
     setCaseStatus, updateCase, updateTask, deleteCase, startCall, composeEmail, addComment, caseActivity, currentUser,
     auditOf,
   } = useStore();
-  const [tab, setTab] = useState<CaseTab>('act');
+  const [tab, setTab] = useState<CaseTab>('info');
   const [form, setForm] = useState<CaseForm | null>(null);
   const [editingField, setEditingField] = useState<CaseEditField | null>(null);
   const [editingAll, setEditingAll] = useState(false);
@@ -390,46 +390,51 @@ export default function CaseDetail() {
       }
     >
           {/* Một khung trường duy nhất: trường quan hệ (Khách hàng) chỉ là một dòng có nút sửa */}
-          <LayoutTable app="cases" recordId={item.num} rows={[
-            {
-              key: 'customer',
-              label: 'Khách hàng',
-              value: item.customer,
-              onPress: customer ? () => router.push(`/customers/${customer.id}`) : undefined,
-              locked: !customer,
-              rightAction: <RelationEditButton onPress={openRelink} label="Đổi khách hàng" />,
-            },
-            {
-              key: 'phone',
-              label: 'SĐT',
-              value: phoneValue || '—',
-            },
-            {
-              key: 'email',
-              label: 'Email',
-              value: emailValue || '—',
-            },
-            { key: 'department', label: 'Bộ phận', value: department?.name ?? 'Chưa phân công', editable: true, onPress: () => openFieldEditor('departmentId') },
-            { key: 'source', label: 'Nguồn tiếp nhận', value: item.source || '—', editable: true, onPress: () => openFieldEditor('source') },
-            { key: 'kind', label: 'Loại', value: item.kind || '—', editable: true, onPress: () => openFieldEditor('kind') },
-            { key: 'priority', label: 'Mức độ ưu tiên', value: item.priority ? priority[item.priority].label : '—', editable: true, onPress: () => openFieldEditor('priority') },
-            { key: 'product', label: 'Sản phẩm', value: item.product || '—', editable: true, onPress: () => openFieldEditor('product') },
-            { key: 'contactReason', label: 'Lý do liên hệ', value: item.contactReason || '—', editable: true, onPress: () => openFieldEditor('contactReason') },
-            { key: 'resolution', label: 'Nội dung xử lý', value: item.resolution || '—', editable: true, onPress: () => openFieldEditor('resolution') },
-            { key: 'notes', label: 'Ghi chú', value: item.notes || '—', editable: true, onPress: () => openFieldEditor('notes') },
-            { key: 'attachmentName', label: 'File đính kèm', value: item.attachmentName || 'Chưa có', editable: true, onPress: () => openFieldEditor('attachmentName') },
-          ]} />
+
 
           <Tabs
             value={tab}
             onChange={setTab}
             tabs={[
+              ['info', 'Thông tin'],
               ['act', 'Hoạt động'],
               ['email', 'Email', emails.length],
               ['call', 'Call', calls.length],
               ['task', 'Task', related.length],
             ]}
           />
+
+          {tab === 'info' && (
+            <LayoutTable app="cases" recordId={item.num} rows={[
+              {
+                key: 'customer',
+                label: 'Khách hàng',
+                value: item.customer,
+                onPress: customer ? () => router.push(`/customers/${customer.id}`) : undefined,
+                locked: !customer,
+                rightAction: <RelationEditButton onPress={openRelink} label="Đổi khách hàng" />,
+              },
+              {
+                key: 'phone',
+                label: 'SĐT',
+                value: phoneValue || '—',
+              },
+              {
+                key: 'email',
+                label: 'Email',
+                value: emailValue || '—',
+              },
+              { key: 'department', label: 'Bộ phận', value: department?.name ?? 'Chưa phân công', editable: true, onPress: () => openFieldEditor('departmentId') },
+              { key: 'source', label: 'Nguồn tiếp nhận', value: item.source || '—', editable: true, onPress: () => openFieldEditor('source') },
+              { key: 'kind', label: 'Loại', value: item.kind || '—', editable: true, onPress: () => openFieldEditor('kind') },
+              { key: 'priority', label: 'Mức độ ưu tiên', value: item.priority ? priority[item.priority].label : '—', editable: true, onPress: () => openFieldEditor('priority') },
+              { key: 'product', label: 'Sản phẩm', value: item.product || '—', editable: true, onPress: () => openFieldEditor('product') },
+              { key: 'contactReason', label: 'Lý do liên hệ', value: item.contactReason || '—', editable: true, onPress: () => openFieldEditor('contactReason') },
+              { key: 'resolution', label: 'Nội dung xử lý', value: item.resolution || '—', editable: true, onPress: () => openFieldEditor('resolution') },
+              { key: 'notes', label: 'Ghi chú', value: item.notes || '—', editable: true, onPress: () => openFieldEditor('notes') },
+              { key: 'attachmentName', label: 'File đính kèm', value: item.attachmentName || 'Chưa có', editable: true, onPress: () => openFieldEditor('attachmentName') },
+            ]} />
+          )}
 
           {tab === 'act' && <ActivityList items={caseActivity(item.num)} />}
 

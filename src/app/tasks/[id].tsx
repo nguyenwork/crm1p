@@ -36,7 +36,7 @@ const TASK_FIELD_LABELS: Record<TaskEditField, string> = {
 export default function TaskDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { tasks, cases, customers, users, departments, setTaskStatus, updateTask, deleteTask, addComment, taskActivity, auditOf, startCall, composeEmail } = useStore();
-  const [tab, setTab] = useState<'desc' | 'act'>('desc');
+  const [tab, setTab] = useState<'info' | 'desc' | 'act'>('info');
   const [form, setForm] = useState<TaskForm | null>(null);
   const [editingField, setEditingField] = useState<TaskEditField | null>(null);
   const [editingAll, setEditingAll] = useState(false);
@@ -300,14 +300,18 @@ export default function TaskDetail() {
         </>
       }
     >
-          <LayoutTable app="tasks" recordId={item.id} rows={[
-            { key: 'case', label: 'Liên quan', value: `Case ${item.caseNum}`, onPress: () => router.push(`/cases/${item.caseNum}`), rightAction: <RelationEditButton onPress={() => openRelation('case')} label="Đổi case liên quan" /> },
-            { key: 'customer', label: 'Khách hàng', value: item.customer, onPress: customer ? () => router.push(`/customers/${customer.id}`) : undefined, locked: !customer, rightAction: <RelationEditButton onPress={() => openRelation('customer')} label="Đổi khách hàng" /> },
-            { key: 'prio', label: 'Mức độ ưu tiên', value: priority[item.prio].label, editable: true, onPress: () => openFieldEditor('prio') },
-            { key: 'due', label: 'Hạn hoàn thành', value: item.due, editable: true, onPress: () => openFieldEditor('due') },
-          ]} />
 
-          <Tabs value={tab} onChange={setTab} tabs={[['desc', 'Mô tả'], ['act', 'Hoạt động']]} />
+
+          <Tabs value={tab} onChange={setTab} tabs={[['info', 'Thông tin'], ['desc', 'Mô tả'], ['act', 'Hoạt động']]} />
+
+          {tab === 'info' && (
+            <LayoutTable app="tasks" recordId={item.id} rows={[
+              { key: 'case', label: 'Liên quan', value: `Case ${item.caseNum}`, onPress: () => router.push(`/cases/${item.caseNum}`), rightAction: <RelationEditButton onPress={() => openRelation('case')} label="Đổi case liên quan" /> },
+              { key: 'customer', label: 'Khách hàng', value: item.customer, onPress: customer ? () => router.push(`/customers/${customer.id}`) : undefined, locked: !customer, rightAction: <RelationEditButton onPress={() => openRelation('customer')} label="Đổi khách hàng" /> },
+              { key: 'prio', label: 'Mức độ ưu tiên', value: priority[item.prio].label, editable: true, onPress: () => openFieldEditor('prio') },
+              { key: 'due', label: 'Hạn hoàn thành', value: item.due, editable: true, onPress: () => openFieldEditor('due') },
+            ]} />
+          )}
 
           {tab === 'desc' && (
             <Pressable accessibilityRole="button" onPress={() => openFieldEditor('description')}>

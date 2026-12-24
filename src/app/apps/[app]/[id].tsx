@@ -55,7 +55,6 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
       {tab === 'info' ? fieldsBlock : tab === 'activity' ? <ActivityList items={customActivity(record.id)} /> : relTabs.render(tab)}
     </>
   ) : fieldsBlock;
-  const auditVisible = tab === 'info';
   const bottom = app.comments
     ? <CommentOrEditBar onSend={(text) => addComment(`custom:${record.id}`, text)} onEdit={() => setEditing(true)} />
     : <View style={{ flexDirection: 'row' }}><Button variant="primary" label="Sửa" onPress={() => setEditing(true)} /></View>;
@@ -63,7 +62,7 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
 
   if (app.type === 'profile') {
     return (
-      <ProfileDetail app={def} headerTitle={app.name} menu={menu} bottom={bottom} overlays={overlays} audit={audit} auditVisible={auditVisible}
+      <ProfileDetail app={def} headerTitle={app.name} menu={menu} bottom={bottom} overlays={overlays} audit={audit}
         identity={(
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Avatar text={initials(name)} tone={avatarTones[0]} size={56} />
@@ -84,7 +83,7 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
   }
   if (app.type === 'workItem') {
     return (
-      <WorkItemDetail app={def} headerTitle={app.name} menu={menu} bottom={bottom} overlays={overlays} audit={audit} auditVisible={auditVisible}
+      <WorkItemDetail app={def} headerTitle={app.name} menu={menu} bottom={bottom} overlays={overlays} audit={audit}
         title={<T size={20} w={700}>{name}</T>}
         statusSlot={stateValue ? <Badge label={stateValue} tone={tones.orange} /> : <T size={13} color={C.muted}>—</T>}
         assigneeSlot={<T size={13} w={600}>{val('assignee') || 'Chưa giao'}</T>}
@@ -98,10 +97,10 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
     );
   }
   if (app.type === 'catalog') {
-    return <CatalogDetail app={def} title={name} menu={menu} bottom={bottom} overlays={overlays} audit={audit} auditVisible={auditVisible}>{content}</CatalogDetail>;
+    return <CatalogDetail app={def} title={name} menu={menu} bottom={bottom} overlays={overlays} audit={audit}>{content}</CatalogDetail>;
   }
   return (
-    <RecordDetail app={def} title={name} menu={menu} bottom={bottom} overlays={overlays} audit={audit} auditVisible={auditVisible}
+    <RecordDetail app={def} title={name} menu={menu} bottom={bottom} overlays={overlays} audit={audit}
       badge={stateValue ? <Badge label={stateValue} tone={tones.green} /> : undefined}>
       {content}
     </RecordDetail>

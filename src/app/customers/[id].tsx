@@ -323,7 +323,6 @@ export default function CustomerDetail() {
     <ProfileDetail
       app={getApp('customers')}
       audit={auditOf('customer', c.id)}
-      auditVisible={tab === 'info'}
       identity={
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Avatar text={initials(c.name)} tone={avatarTone} size={56} />

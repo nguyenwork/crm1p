@@ -5,7 +5,6 @@ import { CaseCard } from '../components/cards';
 import { DateFilter, type DateValue } from '../components/DateFilter';
 import { Icon } from '../components/Icon';
 import { HomeHeader, Popover, Screen, T, usePopover } from '../components/ui';
-import { useOpenChats } from '../api/chat';
 import { ME, TODAY } from '../data/mock';
 import { useStore } from '../data/store';
 import { inRange, parseDay, PRESETS, rangeText } from '../dates';
@@ -27,7 +26,7 @@ const greetingFor = (hour: number) => {
 };
 
 export default function Home() {
-  const { cases, tasks, caseCalls, currentUser } = useStore();
+  const { cases, tasks, caseCalls, chats, currentUser } = useStore();
   const { width: windowWidth } = useWindowDimensions();
   const [slideIndex, setSlideIndex] = useState(0);
   const [pagerWidth, setPagerWidth] = useState(0);
@@ -39,8 +38,8 @@ export default function Home() {
   const preset = typeof date === 'string' ? PRESETS[date as keyof typeof PRESETS] : null;
   const range = preset ?? (date as { from: Date; to: Date });
   const dateShown = preset ? `${preset.label} · ${rangeText(range)}` : rangeText(range);
-  const openChats = useOpenChats();
   const me = currentUser?.name ?? ME;
+  const myOpenChats = chats.filter((c) => c.status === 'Đang mở' && c.agent === me).length;
   const myCases = cases.filter((c) => c.assignee === me);
   const myTasks = tasks.filter((t) => t.assignee === me);
   const myCalls = caseCalls.filter((c) => c.caller === me);
@@ -51,8 +50,7 @@ export default function Home() {
     { value: String(active.length), label: 'Case đang xử lý', tag: 'Của tôi', tone: tones.green },
     { value: String(openTasks.length), label: 'Task được giao', tag: 'Của tôi', tone: tones.blue },
     { value: String(todayCalls.length), label: 'Cuộc gọi thực hiện', tag: 'Hôm nay', tone: tones.purple },
-    // Số chat Omnichannel đang mở của người dùng (qua backend); "—" khi chưa cấu hình Rocket.Chat.
-    { value: openChats.total === null ? '—' : String(openChats.total), label: 'Chat đang mở', tag: 'Rocket.Chat', tone: tones.yellow },
+    { value: String(myOpenChats), label: 'Chat đang mở', tag: 'Của tôi', tone: tones.yellow },
   ];
   const inPeriod = (text?: string) => { const d = text ? parseDay(text) : null; return !!d && inRange(d, range); };
   const countBy = (rows: [string, string][], values: string[]) => rows.map(([label, color]) => ({ label, color, count: values.filter((v) => v === label).length }));

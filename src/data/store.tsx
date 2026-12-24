@@ -6,6 +6,7 @@ import {
   type Activity, type Case, type CaseCallRecord, type CaseEmailRecord, type Customer, type CustomerDocument,
   type CustomerFieldChange, type CustomerHistoryEntry, type Department, type Task, type User,
 } from './mock';
+import { CHATS, type ChatConversation } from './chats';
 import { getLatestCustomerDocument } from './customerDocuments';
 import { isMany, slugify, type CustomApp, type CustomField, type CustomRecord, type CustomRelation, type RelationLink } from '../apps/custom';
 import { APPS } from '../apps/registry';
@@ -78,6 +79,7 @@ function useStoreValue() {
   const [relations, setRelations] = useState<CustomRelation[]>(API_ENABLED ? [] : SEED_RELATIONS);
   const [relationLinks, setRelationLinks] = useState<RelationLink[]>(API_ENABLED ? [] : SEED_RELATION_LINKS);
   const [notifRead, setNotifRead] = useState(false);
+  const [chats, setChats] = useState<ChatConversation[]>(CHATS);
   /** "Thông tin hệ thống" của các app hệ thống (Case, Task, Khách hàng, Chứng từ, Người dùng, Bộ phận): ngày/người tạo, ngày/người sửa. */
   const [sysAudit, setSysAudit] = useState<Record<string, AuditInfo>>({});
   const [activeCall, setActiveCall] = useState<{ phone: string; name: string; startedAt: number; caseNum?: string; logId?: string } | null>(null);
@@ -266,6 +268,16 @@ function useStoreValue() {
     customers,
     customerDocuments,
     customerHistory,
+    chats,
+    /** Agent nhận cuộc chat đang ở hàng chờ. */
+    takeChat: (id: string) => setChats((list) => list.map((c) => c.id === id && c.status === 'Hàng chờ'
+      ? { ...c, status: 'Đang mở', agent: ME, unread: 0, messages: [...c.messages, { id: createId('msg'), from: 'system', author: 'Hệ thống', text: `${ME} đã nhận cuộc chat.`, at: stampText() }] } : c)),
+    sendChatMessage: (id: string, text: string) => setChats((list) => list.map((c) => c.id === id && c.status === 'Đang mở'
+      ? { ...c, messages: [...c.messages, { id: createId('msg'), from: 'agent', author: ME, text, at: stampText() }] } : c)),
+    closeChat: (id: string) => setChats((list) => list.map((c) => c.id === id && c.status !== 'Đã đóng'
+      ? { ...c, status: 'Đã đóng', unread: 0, messages: [...c.messages, { id: createId('msg'), from: 'system', author: 'Hệ thống', text: 'Cuộc chat đã được đóng.', at: stampText() }] } : c)),
+    markChatRead: (id: string) => setChats((list) => list.some((c) => c.id === id && c.unread > 0) ? list.map((c) => c.id === id ? { ...c, unread: 0 } : c) : list),
+    linkChatCase: (id: string, caseNum: string) => setChats((list) => list.map((c) => c.id === id ? { ...c, caseNum } : c)),
     /** Thông tin hệ thống của app hệ thống: lấy từ dữ liệu có sẵn, bổ sung bằng lần tạo/sửa trong phiên. */
     auditOf: (kind: 'case' | 'task' | 'customer' | 'document' | 'user' | 'department', id: string): AuditInfo => {
       const a = sysAudit[`${kind}:${id}`] ?? {};

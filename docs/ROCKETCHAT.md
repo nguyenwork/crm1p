@@ -1,30 +1,23 @@
-# Tab Chat (Rocket.Chat Omnichannel)
+# Tab Chat (Omnichannel)
 
-## Luồng nghiệp vụ
-1. Khách hàng chủ động mở chat (widget Omnichannel).
-2. Rocket.Chat tự điều hướng cuộc chat tới một agent (không có thao tác "agent chủ động mở chat").
-3. Agent trả lời trong tab **Chat** của app (Rocket.Chat nhúng bằng WebView; web dùng iframe).
-4. Agent bấm **Tạo case**: chọn một trong các cuộc chat đang mở của mình; app khớp khách hàng theo SĐT (9 số cuối) hoặc email và điền sẵn tiêu đề, nguồn "Chat", lý do liên hệ.
-5. Trang chủ hiện số **Chat đang mở** của chính người dùng đăng nhập (làm mới mỗi 30 giây).
+## Hiện trạng: giao diện trong app, dữ liệu mẫu
+Chưa nhúng Rocket.Chat. Tab **Chat** là giao diện native của app, chạy bằng dữ liệu mẫu (`src/data/chats.ts`, store: `chats`, `takeChat`, `sendChatMessage`, `closeChat`, `linkChatCase`).
 
-## Cấu hình backend (`backend/.env`)
-```
-ROCKETCHAT_URL=https://chat.congty.vn
-ROCKETCHAT_ADMIN_USER_ID=<userId của tài khoản quản trị Rocket.Chat>
-ROCKETCHAT_ADMIN_TOKEN=<Personal Access Token của tài khoản đó>
-```
-- Tạo token: đăng nhập Rocket.Chat bằng tài khoản quản trị > My Account > Personal Access Tokens.
-- Username người dùng CRM và Rocket.Chat phải giống nhau (khớp theo username).
-- Token này chỉ nằm ở backend; app không bao giờ giữ.
-- Backend gọi: `users.createToken` (đăng nhập một lần), `users.info`, `livechat/rooms?open=true&agents[]=…` (chat đang mở).
-  Tài khoản quản trị cần quyền tương ứng (tạo token cho người khác, xem phòng Omnichannel). Tên trường SĐT/email của khách trong phòng chat có thể khác theo phiên bản; nếu thiếu, agent chọn khách thủ công trong form.
-- Không đặt `ROCKETCHAT_URL` = tắt tích hợp: tab Chat vẫn mở được nếu app có `EXPO_PUBLIC_ROCKETCHAT_URL`, nhưng phải đăng nhập tay và không có số liệu.
+Luồng nghiệp vụ:
+1. Khách chủ động mở chat; hệ thống chuyển cho agent đang rảnh (khách chưa có agent nằm ở **Hàng chờ**).
+2. Agent vào tab Chat: **Của tôi** (đang mở), **Hàng chờ** (bấm *Nhận chat*), **Đã đóng**.
+3. Màn cuộc chat: thông tin khách (tự khớp khách hàng theo SĐT 9 số cuối hoặc email), Gọi/Email, khung tin nhắn, ô trả lời.
+4. Agent bấm **Tạo case**: form có sẵn tiêu đề, nguồn "Chat", lý do liên hệ và khách hàng (nếu khớp); case được gắn với cuộc chat.
+5. **Đóng chat** khi xong. Trang chủ hiện số **Chat đang mở** của chính người dùng.
 
-## Cấu hình phía Rocket.Chat (tên menu có thể khác theo phiên bản)
-- **Omnichannel**: bật, tạo Department (nên khớp Bộ phận trong CRM), thêm agent.
-- **Định tuyến**: Admin > Omnichannel > Routing, chọn *Auto Selection* hoặc *Load Balancing* để khách tự chuyển tới agent đang rảnh.
-- **Bản web (iframe)**: cho phép nhúng từ domain của app (Admin > General > Iframe Integration / không gửi `X-Frame-Options: DENY`). Tự đăng nhập trên web cần bật Admin > Accounts > Iframe; nếu chưa, đăng nhập tay một lần. Trên điện thoại (WebView) không bị giới hạn này và token được nạp sẵn.
+## Khi nối Rocket.Chat
+Chỉ cần thay nguồn dữ liệu của `chats` trong store bằng API; giao diện giữ nguyên.
+Backend đã có sẵn (chưa dùng bởi app, có test) trong `backend/src/routes/chat.ts`:
+- `GET /api/v1/chat/open`: các phòng Omnichannel đang mở của người dùng (qua `livechat/rooms?open=true&agents[]=…`).
+- `GET /api/v1/chat/session`: token đăng nhập Rocket.Chat cho người dùng (qua `users.createToken`), dùng nếu sau này muốn nhúng WebView.
 
-## Chưa làm
-- Gắn cuộc chat (transcript) vào case khi tạo case.
-- Webhook từ Rocket.Chat để đẩy sự kiện chat mới về CRM theo thời gian thực (hiện app hỏi lại mỗi 30 giây).
+Cấu hình backend (`backend/.env`, mẫu trong `.env.example`): `ROCKETCHAT_URL`, `ROCKETCHAT_ADMIN_USER_ID`, `ROCKETCHAT_ADMIN_TOKEN` (Personal Access Token của tài khoản quản trị). Username CRM và Rocket.Chat phải giống nhau. Tên trường SĐT/email trong phòng chat có thể khác theo phiên bản Rocket.Chat.
+
+Phía Rocket.Chat: bật Omnichannel, tạo Department (khớp Bộ phận CRM), thêm agent, đặt Routing là *Auto Selection* hoặc *Load Balancing*.
+
+Việc còn lại khi nối thật: nhận tin nhắn theo thời gian thực (WebSocket hoặc webhook), gửi tin trả lời qua API, đồng bộ trạng thái nhận/đóng chat.

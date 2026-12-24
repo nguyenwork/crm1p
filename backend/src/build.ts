@@ -7,6 +7,7 @@ import type { Config } from './config.js';
 import type { Db } from './db.js';
 import { forbidden, HttpError } from './lib/errors.js';
 import { appsRoutes } from './routes/apps.js';
+import { chatRoutes } from './routes/chat.js';
 import { authRoutes } from './routes/auth.js';
 import { departmentsRoutes } from './routes/departments.js';
 import { recordsRoutes } from './routes/records.js';
@@ -19,6 +20,8 @@ declare module 'fastify' {
   interface FastifyInstance {
     db: Db;
     config: Config;
+    /** fetch dùng để gọi Rocket.Chat (thay được khi test). */
+    fetchFn: typeof fetch;
   }
   interface FastifyRequest {
     authUser: AuthUser;
@@ -50,10 +53,11 @@ export async function requireWrite(req: FastifyRequest, reply: FastifyReply) {
   if (req.authUser.access === 'Chỉ xem') throw forbidden('Tài khoản chỉ có quyền xem.');
 }
 
-export async function buildApp(db: Db, config: Config, opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
+export async function buildApp(db: Db, config: Config, opts: { logger?: boolean; fetchFn?: typeof fetch } = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1_000_000 });
   app.decorate('db', db);
   app.decorate('config', config);
+  app.decorate('fetchFn', opts.fetchFn ?? fetch);
   app.decorateRequest('authUser', undefined as unknown as AuthUser);
 
   await app.register(cors, { origin: config.corsOrigins });
@@ -83,6 +87,7 @@ export async function buildApp(db: Db, config: Config, opts: { logger?: boolean 
     await api.register(appsRoutes);
     await api.register(relationsRoutes);
     await api.register(recordsRoutes);
+    await api.register(chatRoutes);
   }, { prefix: '/api/v1' });
 
   return app;

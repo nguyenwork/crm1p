@@ -368,9 +368,9 @@ export function CustomerFormSheet({ visible, onClose, onSaved }: { visible: bool
 }
 
 // ======================= CASE (thêm) =======================
-export function CaseFormSheet({ visible, onClose, onSaved }: { visible: boolean; onClose: () => void; onSaved?: (num: string) => void }) {
+export function CaseFormSheet({ visible, onClose, onSaved, prefill }: { visible: boolean; onClose: () => void; onSaved?: (num: string) => void; prefill?: { title?: string; customerId?: string; source?: string; contactReason?: string } }) {
   const { customers, departments, addCase } = useStore();
-  const blank = () => ({ title: '', customerId: '', departmentId: departments[0]?.id ?? '', source: CASE_SOURCES[0] as string, kind: CASE_KINDS[0] as string, priority: 'Normal' as keyof typeof priority, product: '', contactReason: '' });
+  const blank = () => ({ title: '', customerId: '', departmentId: departments[0]?.id ?? '', source: CASE_SOURCES[0] as string, kind: CASE_KINDS[0] as string, priority: 'Normal' as keyof typeof priority, product: '', contactReason: '', ...prefill });
   const [f, setF] = useState(blank);
   const [error, setError] = useState('');
   useEffect(() => { if (visible) { setF(blank()); setError(''); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps

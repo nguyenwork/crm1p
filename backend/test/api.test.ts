@@ -192,3 +192,36 @@ describe('xóa app', () => {
     expect((await call('GET', '/apps/hop-dong', admin)).status).toBe(404);
   });
 });
+
+describe('Rocket.Chat', () => {
+  const rcConfig = loadConfig({ JWT_SECRET: 'x'.repeat(40), ROCKETCHAT_URL: 'https://chat.test/', ROCKETCHAT_ADMIN_USER_ID: 'adm', ROCKETCHAT_ADMIN_TOKEN: 'tok' });
+  it('báo 503 khi chưa cấu hình', async () => {
+    expect((await call('GET', '/chat/session', staff)).status).toBe(503);
+    expect((await call('GET', '/chat/open', staff)).status).toBe(503);
+  });
+  it('cấp token và đọc chat đang mở của đúng người dùng', async () => {
+    const seen: string[] = [];
+    const fetchFn = (async (url: string, init?: { headers?: Record<string, string> }) => {
+      seen.push(String(url));
+      expect(init?.headers?.['X-Auth-Token']).toBe('tok');
+      const u = String(url);
+      const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200 });
+      if (u.includes('users.createToken')) return json({ success: true, data: { userId: 'rc1', authToken: 'T0KEN' } });
+      if (u.includes('users.info')) return json({ user: { _id: 'rc1' } });
+      if (u.includes('livechat/rooms')) return json({ total: 1, rooms: [{ _id: 'r1', fname: 'Nguyễn Văn A', ts: '2026-12-24T01:00:00Z', v: { phone: [{ phoneNumber: '0901234567' }], visitorEmails: [{ address: 'a@x.vn' }] } }] });
+      return new Response('{}', { status: 404 });
+    }) as unknown as typeof fetch;
+    const db = pgliteDb(new PGlite());
+    await migrate(db);
+    await seed(db, { ADMIN_USERNAME: 'admin', ADMIN_PASSWORD: 'Admin#12345' });
+    const a2 = await buildApp(db, rcConfig, { fetchFn });
+    const tok = (await (async () => JSON.parse((await a2.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { username: 'admin', password: 'Admin#12345' } })).body).accessToken)());
+    const s = await a2.inject({ method: 'GET', url: '/api/v1/chat/session', headers: H(tok) });
+    expect(JSON.parse(s.body)).toEqual({ url: 'https://chat.test', userId: 'rc1', authToken: 'T0KEN' });
+    const o = JSON.parse((await a2.inject({ method: 'GET', url: '/api/v1/chat/open', headers: H(tok) })).body);
+    expect(o.total).toBe(1);
+    expect(o.items[0]).toMatchObject({ id: 'r1', visitorName: 'Nguyễn Văn A', phone: '0901234567', email: 'a@x.vn' });
+    expect(seen.some((u) => u.includes('agents[]=rc1') || u.includes('agents%5B%5D=rc1'))).toBe(true);
+    await a2.close();
+  }, 60000);
+});

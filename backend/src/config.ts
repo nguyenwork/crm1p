@@ -6,6 +6,8 @@ export type Config = {
   accessTtl: string;
   refreshTtlDays: number;
   loginRateLimit: number;
+  /** Rocket.Chat (Omnichannel). Bỏ trống ROCKETCHAT_URL = tắt tích hợp. */
+  rocketchat: { url: string; adminUserId: string; adminToken: string };
 };
 
 export function loadConfig(env = process.env): Config {
@@ -20,5 +22,10 @@ export function loadConfig(env = process.env): Config {
     accessTtl: env.ACCESS_TTL ?? '15m',
     refreshTtlDays: Number(env.REFRESH_TTL_DAYS ?? 30),
     loginRateLimit: Number(env.LOGIN_RATE_LIMIT ?? 10),
+    rocketchat: {
+      url: (env.ROCKETCHAT_URL ?? '').replace(/\/+$/, ''),
+      adminUserId: env.ROCKETCHAT_ADMIN_USER_ID ?? '',
+      adminToken: env.ROCKETCHAT_ADMIN_TOKEN ?? '',
+    },
   };
 }

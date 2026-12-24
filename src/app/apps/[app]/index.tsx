@@ -27,7 +27,7 @@ function Inner({ app, records, loading, departmentName, adding, setAdding, depar
   app: CustomApp; records: CustomRecord[]; loading: boolean; departmentName: (id: string) => string; adding: boolean; setAdding: (v: boolean) => void; departments: string[];
 }) {
   const def = toAppDef(app);
-  const val = (r: CustomRecord, f: CustomField) => displayValue(r, f, departmentName);
+  const val = (r: CustomRecord, f: CustomField | undefined) => displayValue(r, f, departmentName);
   const byKind = (kind: CustomField['kind']) => app.fields.find((f) => f.kind === kind && !f.auto && !f.hidden);
   const stateField = app.fields.find((f) => f.id === 'status') ?? app.fields.find((f) => f.kind === 'select');
   const searchFields = app.fields.filter((f) => app.searchFieldIds.includes(f.id));
@@ -57,7 +57,7 @@ function Inner({ app, records, loading, departmentName, adding, setAdding, depar
     const name = rawValue(r, app.fields[0]);
     const state = stateField ? rawValue(r, stateField) : '';
     const badge = state ? { label: state, tone: stateTone(state) } : undefined;
-    const dept = val(r, app.fields.find((f) => f.id === 'department')!);
+    const dept = val(r, app.fields.find((f) => f.id === 'department'));
     if (app.type === 'profile') {
       const contact = byKind('phone') ?? byKind('email');
       return <ProfileRow name={name} index={index} subline={contact ? val(r, contact) : dept} detail={contact ? dept : undefined} badge={badge} onPress={() => open(r)} />;
@@ -65,13 +65,13 @@ function Inner({ app, records, loading, departmentName, adding, setAdding, depar
     if (app.type === 'workItem') {
       return (
         <WorkItemRow title={name} badge={badge ?? { label: '—', tone: { bg: C.soft, fg: C.muted } }} related={dept || 'Chưa phân bộ phận'}
-          createdAt={val(r, app.fields.find((f) => f.id === 'createdAt')!)} createdBy={r.createdBy} onPress={() => open(r)} />
+          createdAt={val(r, app.fields.find((f) => f.id === 'createdAt'))} createdBy={r.createdBy} onPress={() => open(r)} />
       );
     }
     if (app.type === 'catalog') {
-      return <CatalogRow name={name} description={rawValue(r, app.fields.find((f) => f.id === 'note')!)} meta={lines(r).map((l) => `${l.label}: ${l.value}`).filter((x) => !x.endsWith(': ')).join(' · ') || dept} onPress={() => open(r)} />;
+      return <CatalogRow name={name} description={rawValue(r, app.fields.find((f) => f.id === 'note'))} meta={lines(r).map((l) => `${l.label}: ${l.value}`).filter((x) => !x.endsWith(': ')).join(' · ') || dept} onPress={() => open(r)} />;
     }
-    return <FieldsRow title={name} badge={badge} lines={[{ label: 'Bộ phận', value: dept }, ...lines(r)]} onPress={() => open(r)} />;
+    return <FieldsRow title={name} badge={badge} lines={[...(dept ? [{ label: 'Bộ phận', value: dept }] : []), ...lines(r)]} onPress={() => open(r)} />;
   };
 
   return (

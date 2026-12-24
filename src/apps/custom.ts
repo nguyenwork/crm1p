@@ -117,7 +117,8 @@ export const fmtStamp = (iso: string) => {
   return Number.isNaN(d.getTime()) ? '' : `${pad(d.getHours())}:${pad(d.getMinutes())} · ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 };
 
-export function rawValue(rec: CustomRecord, f: CustomField): string {
+export function rawValue(rec: CustomRecord, f: CustomField | undefined): string {
+  if (!f) return '';
   if (f.id === 'createdAt') return rec.createdAt;
   if (f.id === 'createdBy') return rec.createdBy;
   if (f.id === 'updatedAt') return rec.updatedAt;
@@ -125,7 +126,8 @@ export function rawValue(rec: CustomRecord, f: CustomField): string {
   return rec.values[f.id] ?? '';
 }
 
-export function displayValue(rec: CustomRecord, f: CustomField, departmentName: (id: string) => string): string {
+export function displayValue(rec: CustomRecord, f: CustomField | undefined, departmentName: (id: string) => string): string {
+  if (!f) return '';
   const v = rawValue(rec, f);
   if (f.kind === 'datetime') return fmtStamp(v);
   if (f.kind === 'department') return v ? departmentName(v) : '';

@@ -1,7 +1,7 @@
 // Dữ liệu khởi tạo, chạy lại nhiều lần vẫn an toàn: app hệ thống + tài khoản quản trị đầu tiên.
 import { hash } from '@node-rs/argon2';
 import type { Db } from './db.js';
-import { insertFields, type FieldDef } from './lib/meta.js';
+import { insertFields, nextPosition, type FieldDef } from './lib/meta.js';
 
 const t = (name: string, label: string, extra: Partial<FieldDef> = {}): FieldDef => ({ name, label, kind: 'text', ...extra });
 const audit4: FieldDef[] = [
@@ -84,6 +84,56 @@ export async function seed(db: Db, env: Record<string, string | undefined> = pro
       if (password.length < 8) throw new Error('ADMIN_PASSWORD tối thiểu 8 ký tự.');
       await tx.query('insert into users (name, email, username, password_hash, access) values ($1,$2,$3,$4,$5)',
         [env.ADMIN_NAME || 'Quản trị viên', (env.ADMIN_EMAIL || `${username}@example.com`).toLowerCase(), username, await hash(password), 'Quản trị viên']);
+    }
+  });
+}
+
+/** Dữ liệu demo: bộ phận, người dùng, app Hợp đồng + 20 hợp đồng gắn 7 khách hàng. Chạy lại không tạo trùng. */
+export async function seedDemo(db: Db) {
+  const { DEMO_DEPARTMENTS, DEMO_USERS, DEMO_PASSWORD, DEMO_CONTRACTS, CONTRACT_TYPES, CONTRACT_STATUSES } = await import('./demo-data.js');
+  await db.tx(async (tx) => {
+    const deptId = new Map<string, string>();
+    for (const d of DEMO_DEPARTMENTS) {
+      const ex = await tx.query<{ id: string }>('select id from departments where name = $1', [d.name]);
+      deptId.set(d.name, ex.rows[0]?.id ?? (await tx.query<{ id: string }>('insert into departments (name, description) values ($1,$2) returning id', [d.name, d.description])).rows[0].id);
+    }
+    const passwordHash = await hash(DEMO_PASSWORD);
+    for (const u of DEMO_USERS) {
+      if ((await tx.query('select 1 from users where username = $1', [u.username])).rows.length) continue;
+      const r = await tx.query<{ id: string }>('insert into users (name, email, username, password_hash, access, position) values ($1,$2,$3,$4,$5,$6) returning id',
+        [u.name, `${u.username}@congty.example`, u.username, passwordHash, u.access, u.position]);
+      await tx.query('insert into user_departments (user_id, department_id) values ($1,$2)', [r.rows[0].id, deptId.get(u.department)]);
+    }
+
+    if ((await tx.query('select 1 from apps where id = $1', ['hop-dong'])).rows.length) return;
+    const owner = (await tx.query<{ id: string }>(`select id from users where access = 'Quản trị viên' order by created_at limit 1`)).rows[0]?.id ?? null;
+    await tx.query(`insert into apps (id, name, type, icon, comments, sort_field, sort_order, search_fields) values ('hop-dong', 'Hợp đồng', 'record', 'document', true, 'signed_date', 'desc', '{name}')`);
+    const audit4: FieldDef[] = [
+      { name: 'createdAt', label: 'Ngày tạo', kind: 'datetime', auto: true }, { name: 'createdBy', label: 'Tạo bởi', kind: 'user', auto: true },
+      { name: 'updatedAt', label: 'Chỉnh sửa lúc', kind: 'datetime', auto: true }, { name: 'updatedBy', label: 'Chỉnh sửa bởi', kind: 'user', auto: true },
+    ];
+    // Hợp đồng không có trường Bộ phận.
+    await insertFields(tx, 'hop-dong', ([
+      { name: 'name', label: 'Số hợp đồng', kind: 'text', required: true },
+      { name: 'status', label: 'Trạng thái', kind: 'select', options: CONTRACT_STATUSES, required: true },
+      { name: 'contract_type', label: 'Loại hợp đồng', kind: 'select', options: CONTRACT_TYPES, required: true },
+      { name: 'contract_value', label: 'Giá trị hợp đồng (VNĐ)', kind: 'number' },
+      { name: 'signed_date', label: 'Ngày ký', kind: 'date' },
+      { name: 'maturity_date', label: 'Ngày đáo hạn', kind: 'date' },
+      { name: 'contract_file', label: 'File hợp đồng', kind: 'file' },
+      { name: 'note', label: 'Ghi chú', kind: 'longtext' },
+      ...audit4,
+    ] as FieldDef[]).map((f) => ({ ...f, system: ['name', 'note'].includes(f.name) || !!f.auto })));
+    const rel = (await tx.query<{ id: string }>(`insert into relations (app_a, app_b, type, name_a, name_b) values ('customers', 'hop-dong', '1-n', 'contracts', 'customer') returning id`)).rows[0].id;
+    await insertFields(tx, 'customers', [{ name: 'contracts', label: 'Hợp đồng', kind: 'relation', relationId: rel, side: 'a' }], await nextPosition(tx, 'customers'));
+    await tx.query(`update fields set show_tab = true where app_id = 'customers' and name = 'contracts'`);
+    await insertFields(tx, 'hop-dong', [{ name: 'customer', label: 'Khách hàng', kind: 'relation', relationId: rel, side: 'b' }], await nextPosition(tx, 'hop-dong'));
+
+    for (const [i, c] of DEMO_CONTRACTS.entries()) {
+      const data = { name: c.name, status: c.status, contract_type: c.type, contract_value: c.value, signed_date: c.signed, maturity_date: c.maturity, contract_file: c.file, ...(c.note ? { note: c.note } : {}) };
+      const at = `${c.signed}T09:${String(i).padStart(2, '0')}:00Z`;
+      const r = await tx.query<{ id: string }>('insert into records (app_id, data, created_by, updated_by, created_at, updated_at) values ($1,$2,$3,$3,$4,$4) returning id', ['hop-dong', JSON.stringify(data), owner, at]);
+      await tx.query('insert into record_links (relation_id, a_id, b_id) values ($1,$2,$3)', [rel, c.customerId, r.rows[0].id]);
     }
   });
 }

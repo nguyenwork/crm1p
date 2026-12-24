@@ -32,12 +32,11 @@ Loại "Sự kiện" (Email, Cuộc gọi ghi nhận) không có màn riêng: l�
 - Có Gọi/Email: bắt buộc nếu có SĐT/email; ⋯ chứa Xóa (Người dùng: ưu tiên tắt "Hoạt động").
 
 ### 2. Phiếu việc (Work item)
-- Trường mặc định: Tiêu đề, Trạng thái, Người xử lý, Mức ưu tiên, Hạn (Task) hoặc Nguồn/Loại (Case), Tạo bởi, Thời gian tạo, trường quan hệ (Khách hàng, Case liên quan, Bộ phận).
+- Trường mặc định: Tiêu đề, Trạng thái, Người xử lý, Mức ưu tiên, Hạn (Task) hoặc Nguồn/Loại (Case), trường quan hệ (Khách hàng, Case liên quan, Bộ phận).
 - Danh sách: tiêu đề + mã + badge trạng thái + dòng phụ (khách hàng) + thời gian/Tạo bởi; có FilterBar trạng thái + ngày.
 - Chi tiết, thứ tự khung (đã chốt):
   1. Tiêu đề (bấm để sửa).
-  2. Khung nhỏ: Thời gian tạo | Tạo bởi.
-  3. Khung Trạng thái | Người xử lý (chỉ giá trị, bấm để đổi).
+  2. Khung Trạng thái | Người xử lý (chỉ giá trị, bấm để đổi).
   4. (Task) khung nổi bật Hạn hoàn thành.
   5. Hàng hành động: [Gọi] [Email] [⋯] hướng tới khách hàng của bản ghi.
   6. Khung trường: tất cả trường nằm chung các khung theo nhóm nghĩa. Trường quan hệ (Khách hàng, Case liên quan, Bộ phận...) chỉ là một dòng như trường khác, có nút sửa icon bên cạnh; không tách khung riêng cho trường quan hệ. SĐT/Email của khách là dòng chỉ đọc ngay dưới trường Khách hàng.
@@ -138,3 +137,7 @@ Dành cho quản trị viên: menu **Khác → Quản trị viên → Cài đặ
 4. (Xong) Danh sách: `ListView` dùng chung + dòng theo loại + khai báo `list` trong registry.
 5. (Hoãn) Bộ lọc đã lưu theo người dùng, chế độ Kanban cho Phiếu việc, chọn nhiều để thao tác hàng loạt (xem Khung danh sách).
 6. Khi thêm app mới: chọn loại, thêm khai báo, chỉ viết phần riêng.
+
+
+## Khung "Thông tin hệ thống" (mọi loại app)
+Ngày tạo, Tạo bởi, Chỉnh sửa lúc, Chỉnh sửa bởi (chỉ đọc) nằm trong một khung riêng ở CUỐI nội dung chi tiết, do layout chung (`src/components/layouts.tsx`, prop `audit`) vẽ — app mới chỉ cần truyền `audit`, không tự vẽ các trường này. Tab nhiều nội dung thì dùng `auditVisible` để chỉ hiện ở tab Thông tin. Các trường này không đưa vào bảng trường, danh sách hay header.

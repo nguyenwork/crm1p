@@ -13,7 +13,7 @@ import { GUTTER } from '../../layout';
 
 export default function DepartmentDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { departments, users, cases, deleteDepartment, removeDepartmentMember } = useStore();
+  const { departments, users, cases, deleteDepartment, removeDepartmentMember, auditOf } = useStore();
   const app = getApp('departments');
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -28,6 +28,7 @@ export default function DepartmentDetail() {
   return (
     <CatalogDetail
       app={app}
+      audit={auditOf('department', department.id)}
       title={department.name}
       menu={{
         confirmTitle: `Xóa bộ phận ${department.name}?`,

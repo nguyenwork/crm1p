@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { idSchema } from '../lib/validation.js';
 import { authenticate, requireAdmin } from '../build.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { audit } from '../lib/meta.js';
@@ -25,7 +26,7 @@ export async function departmentsRoutes(app: FastifyInstance) {
   });
 
   app.patch<{ Params: { id: string } }>('/departments/:id', { preHandler: requireAdmin }, async (req) => {
-    const id = z.string().uuid().parse(req.params.id);
+    const id = idSchema.parse(req.params.id);
     const b = schema.partial().parse(req.body);
     if (b.name && (await db.query('select 1 from departments where id <> $1 and lower(name) = lower($2)', [id, b.name])).rows.length) throw conflict('Tên bộ phận đã tồn tại.');
     const r = await db.query<DeptRow>('update departments set name = coalesce($2, name), description = coalesce($3, description) where id = $1 returning id, name, description', [id, b.name ?? null, b.description ?? null]);
@@ -36,8 +37,8 @@ export async function departmentsRoutes(app: FastifyInstance) {
 
   /** Xóa bộ phận đang được dùng (người dùng hoặc bản ghi) bắt buộc chọn bộ phận nhận dữ liệu: ?replacementId=. */
   app.delete<{ Params: { id: string }; Querystring: { replacementId?: string } }>('/departments/:id', { preHandler: requireAdmin }, async (req, reply) => {
-    const id = z.string().uuid().parse(req.params.id);
-    const replacementId = req.query.replacementId ? z.string().uuid().parse(req.query.replacementId) : undefined;
+    const id = idSchema.parse(req.params.id);
+    const replacementId = req.query.replacementId ? idSchema.parse(req.query.replacementId) : undefined;
     if (!(await db.query('select 1 from departments where id = $1', [id])).rows.length) throw notFound('Không tìm thấy bộ phận.');
     await db.tx(async (tx) => {
       const usedByUsers = (await tx.query('select 1 from user_departments where department_id = $1 limit 1', [id])).rows.length > 0;

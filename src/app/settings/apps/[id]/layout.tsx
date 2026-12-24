@@ -35,9 +35,9 @@ export default function LayoutOption() {
           </View>
         )}
         <View style={{ gap: 8 }}>
-          <T size={12} color={C.muted}>Khung trường: thứ tự từ trên xuống như ở màn chi tiết</T>
+          <T size={12} color={C.muted}>Khung trường: thứ tự từ trên xuống như ở màn chi tiết. Trường quan hệ có nhãn "Tab" cũng hiện thành tab, thứ tự tab theo thứ tự ở đây (sau các tab mặc định).</T>
           {app.movable.map((f, i) => (
-            <FieldRow key={f.id} field={f} dim={f.hidden} subtitle={`${f.id} · ${kindLabel(f.kind)}${f.hidden ? ' · Đang ẩn' : ''}`}
+            <FieldRow key={f.id} field={f} dim={f.hidden} subtitle={`${f.id} · ${kindLabel(f.kind)}${f.showTab ? ' · Tab' : ''}${f.hidden ? ' · Đang ẩn' : ''}`}
               actions={(
                 <>
                   <IconButton name="up" label={`Đưa ${f.label} lên`} disabled={i === 0} onPress={() => app.move(f.id, -1)} />

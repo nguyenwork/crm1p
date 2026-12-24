@@ -9,13 +9,13 @@ import {
 import { getLatestCustomerDocument } from './customerDocuments';
 import { isMany, slugify, type CustomApp, type CustomField, type CustomRecord, type CustomRelation, type RelationLink } from '../apps/custom';
 import { APPS } from '../apps/registry';
-import { api, API_ENABLED, apiLogout, hasSession, restoreSession, setSessionExpiredHandler, uuid, type ApiUser } from '../api/client';
+import { api, API_ENABLED, apiLogout, hasSession, newId, restoreSession, setSessionExpiredHandler, uuid, type ApiUser } from '../api/client';
 import { fromApiApp, fromApiDepartment, fromApiRecord, fromApiUser, toApiValues, type ApiApp, type ApiRecord, type ApiRelation } from '../api/mapping';
 
 /** Cấu hình của app hệ thống do quản trị viên đặt: trường bổ sung và thứ tự layout (id trường hệ thống + trường bổ sung). */
 export type FieldOverride = { label?: string; hidden?: boolean };
 export type SystemAppConfig = { extraFields: CustomField[]; layout: string[]; overrides: Record<string, FieldOverride> };
-import { SEED_CUSTOM_APPS, SEED_CUSTOM_RECORDS } from './customApps';
+import { SEED_CUSTOM_APPS, SEED_CUSTOM_RECORDS, SEED_RELATIONS, SEED_RELATION_FIELDS, SEED_RELATION_LINKS } from './customApps';
 
 const CUSTOMER_FIELD_LABELS: Partial<Record<keyof Customer, string>> = {
   name: 'Tên khách hàng',
@@ -57,6 +57,7 @@ const compareDocuments = (before?: CustomerDocument, after?: CustomerDocument, c
   });
 
 const fmtDay = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+export type AuditInfo = { createdAt?: string; createdBy?: string; updatedAt?: string; updatedBy?: string };
 const nowClock = () => { const n = new Date(); return `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`; };
 
 function useStoreValue() {
@@ -72,11 +73,15 @@ function useStoreValue() {
   const [comments, setComments] = useState<Record<string, Activity[]>>({});
   const [customApps, setCustomApps] = useState<CustomApp[]>(API_ENABLED ? [] : SEED_CUSTOM_APPS);
   const [customRecords, setCustomRecords] = useState<CustomRecord[]>(API_ENABLED ? [] : SEED_CUSTOM_RECORDS);
-  const [appConfigs, setAppConfigs] = useState<Record<string, SystemAppConfig>>({});
+  const [appConfigs, setAppConfigs] = useState<Record<string, SystemAppConfig>>(API_ENABLED ? {} : Object.fromEntries(Object.entries(SEED_RELATION_FIELDS).map(([k, extraFields]) => [k, { extraFields, layout: [], overrides: {} }])));
   const [extraValues, setExtraValues] = useState<Record<string, Record<string, string>>>({});
-  const [relations, setRelations] = useState<CustomRelation[]>([]);
-  const [relationLinks, setRelationLinks] = useState<RelationLink[]>([]);
+  const [relations, setRelations] = useState<CustomRelation[]>(API_ENABLED ? [] : SEED_RELATIONS);
+  const [relationLinks, setRelationLinks] = useState<RelationLink[]>(API_ENABLED ? [] : SEED_RELATION_LINKS);
   const [notifRead, setNotifRead] = useState(false);
+  /** "Thông tin hệ thống" của các app hệ thống (Case, Task, Khách hàng, Chứng từ, Người dùng, Bộ phận): ngày/người tạo, ngày/người sửa. */
+  const [sysAudit, setSysAudit] = useState<Record<string, AuditInfo>>({});
+  const [activeCall, setActiveCall] = useState<{ phone: string; name: string; startedAt: number; caseNum?: string; logId?: string } | null>(null);
+  const [emailDraft, setEmailDraft] = useState<{ to: string; vars: Record<string, string>; subject?: string; caseNum?: string } | null>(null);
   // Giả lập thời gian tải để hiện skeleton. Khi nối API thật, thay bằng trạng thái tải của request.
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -184,6 +189,12 @@ function useStoreValue() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const nextId = useRef(0);
+  const stampText = () => `${nowClock()} · ${fmtDay(TODAY)}`;
+  /** Ghi nhận tạo/sửa cho một bản ghi của app hệ thống. */
+  const touch = (key: string, created = false) => setSysAudit((all) => ({
+    ...all,
+    [key]: { ...all[key], ...(created ? { createdAt: stampText(), createdBy: ME } : {}), updatedAt: stampText(), updatedBy: ME },
+  }));
   const createId = (prefix: string) => `${prefix}-${Date.now()}-${nextId.current++}`;
   // Ngày lấy theo TODAY của dữ liệu mẫu, giờ phút lấy theo đồng hồ máy.
   const nowIso = () => { const n = new Date(); const d = new Date(TODAY); d.setHours(n.getHours(), n.getMinutes(), 0, 0); return d.toISOString(); };
@@ -255,6 +266,17 @@ function useStoreValue() {
     customers,
     customerDocuments,
     customerHistory,
+    /** Thông tin hệ thống của app hệ thống: lấy từ dữ liệu có sẵn, bổ sung bằng lần tạo/sửa trong phiên. */
+    auditOf: (kind: 'case' | 'task' | 'customer' | 'document' | 'user' | 'department', id: string): AuditInfo => {
+      const a = sysAudit[`${kind}:${id}`] ?? {};
+      const base: AuditInfo =
+        kind === 'case' ? (() => { const c = cases.find((x) => x.num === id); return { createdAt: c?.created, createdBy: c?.by }; })()
+        : kind === 'task' ? (() => { const t = tasks.find((x) => x.id === id); return { createdAt: t?.createdAt, createdBy: t?.by }; })()
+        : kind === 'customer' ? { createdAt: customers.find((x) => x.id === id)?.createdAt }
+        : kind === 'document' ? (() => { const d = customerDocuments.find((x) => x.id === id); return { createdAt: d ? new Date(d.createdAt).toLocaleDateString('vi-VN') : undefined }; })()
+        : {};
+      return { ...base, ...a };
+    },
     caseEmails,
     caseCalls,
     currentUser: API_ENABLED ? (session ? users.find((u) => u.id === session.id) ?? fromApiUser(session) : undefined) : users.find((u) => u.name === ME),
@@ -355,7 +377,7 @@ function useStoreValue() {
       setCustomRecords((list) => list.filter((r) => r.appId !== id));
     },
     addCustomRecord: (appId: string, values: Record<string, string>) => {
-      const id = API_ENABLED ? uuid() : createId('record');
+      const id = newId();
       const now = nowIso();
       const target = customApps.find((a) => a.id === appId);
       if (API_ENABLED && target) sync(() => api('POST', `/apps/${appId}/records`, { id, ...toApiValues(values, target.fields, lookup()) }));
@@ -382,17 +404,20 @@ function useStoreValue() {
       const d = TODAY;
       const createdAt = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
       setCustomers((list) => [{ ...customer, id, createdAt }, ...list]);
+      touch(`customer:${id}`, true);
       return id;
     },
     addCase: (values: Pick<Case, 'title' | 'customer' | 'departmentId' | 'source' | 'kind' | 'priority' | 'product' | 'contactReason'>) => {
       const next = String(Math.max(12300, ...cases.map((c) => Number(c.num) || 0)) + 1);
       const created = `${nowClock()} · ${fmtDay(TODAY)}`;
       setCases((list) => [{ ...values, num: next, status: 'New', created, by: ME, assignee: ME, resolution: '', notes: '', attachmentName: null }, ...list]);
+      touch(`case:${next}`, true);
       return next;
     },
     addTask: (values: Pick<Task, 'title' | 'prio' | 'due' | 'caseNum' | 'customer' | 'description'>) => {
       const id = createId('task');
       setTasks((list) => [{ ...values, id, status: 'Not Started', by: ME, assignee: ME, createdAt: `${nowClock()} · ${fmtDay(TODAY)}` }, ...list]);
+      touch(`task:${id}`, true);
       return id;
     },
     deleteCustomer: (id: string) => setCustomers((list) => list.filter((customer) => customer.id !== id)),
@@ -407,6 +432,7 @@ function useStoreValue() {
         return [{ field, oldValue: oldValue == null ? '' : String(oldValue), newValue: newValue == null ? '' : String(newValue) }];
       });
       setCustomers((list) => list.map((customer) => customer.id === id ? { ...customer, ...changes } : customer));
+      touch(`customer:${id}`);
       if (changes.name && changes.name !== current.name) {
         const nextName = changes.name;
         setCases((list) => list.map((item) => item.customer === current.name ? { ...item, customer: nextName } : item));
@@ -421,6 +447,7 @@ function useStoreValue() {
       const created = { ...document, id: createId('document'), createdAt: new Date().toISOString() };
       const previousLatest = getLatestCustomerDocument(customerDocuments, document.customerId);
       setCustomerDocuments((list) => [...list, created]);
+      touch(`document:${created.id}`, true);
       if (logChanges) recordCustomerChanges(document.customerId, compareDocuments(previousLatest ?? undefined, created, customers.find((customer) => customer.id === document.customerId)));
     },
     updateCustomerDocument: (id: string, changes: Omit<CustomerDocument, 'id' | 'createdAt'>, logChanges = true) => {
@@ -429,6 +456,7 @@ function useStoreValue() {
       const latest = getLatestCustomerDocument(customerDocuments, previous.customerId);
       const updated = { ...previous, ...changes };
       setCustomerDocuments((list) => list.map((document) => document.id === id ? updated : document));
+      touch(`document:${id}`);
       if (logChanges && latest?.id === id) recordCustomerChanges(previous.customerId, compareDocuments(previous, updated, customers.find((customer) => customer.id === previous.customerId)));
     },
     deleteCustomerDocument: (id: string) => {
@@ -447,11 +475,14 @@ function useStoreValue() {
     },
     addUser: (user: Omit<User, 'id'>) => {
       if (API_ENABLED) sync(() => api('POST', '/users', user));
-      setUsers((list) => [...list, { ...user, id: createId('user') }]);
+      const uid = createId('user');
+      setUsers((list) => [...list, { ...user, id: uid }]);
+      touch(`user:${uid}`, true);
     },
     updateUser: (id: string, changes: Partial<Omit<User, 'id'>>) => {
       if (API_ENABLED) sync(() => api('PATCH', `/users/${id}`, Object.fromEntries(Object.entries(changes).filter(([k, v]) => k !== 'password' || v))));
       setUsers((list) => list.map((user) => (user.id === id ? { ...user, ...changes, password: '' } : user)));
+      touch(`user:${id}`);
     },
     deleteUser: (id: string) => {
       if (API_ENABLED) sync(() => api('DELETE', `/users/${id}`));
@@ -471,11 +502,14 @@ function useStoreValue() {
     },
     addDepartment: (department: Omit<Department, 'id'>) => {
       if (API_ENABLED) sync(() => api('POST', '/departments', department));
-      setDepartments((list) => [...list, { ...department, id: createId('department') }]);
+      const did = createId('department');
+      setDepartments((list) => [...list, { ...department, id: did }]);
+      touch(`department:${did}`, true);
     },
     updateDepartment: (id: string, changes: Omit<Department, 'id'>) => {
       if (API_ENABLED) sync(() => api('PATCH', `/departments/${id}`, changes));
       setDepartments((list) => list.map((department) => (department.id === id ? { ...department, ...changes } : department)));
+      touch(`department:${id}`);
     },
     deleteDepartment: (id: string, replacementId?: string) => {
       const inUse = users.some((user) => user.departmentIds.includes(id)) || cases.some((item) => item.departmentId === id);
@@ -491,10 +525,14 @@ function useStoreValue() {
       setDepartments((list) => list.filter((department) => department.id !== id));
       return true;
     },
-    setCaseStatus: (num: string, status: CaseStatus) =>
-      setCases((list) => list.map((c) => (c.num === num ? { ...c, status } : c))),
-    updateCase: (num: string, changes: Partial<Case>) =>
-      setCases((list) => list.map((c) => (c.num === num ? { ...c, ...changes } : c))),
+    setCaseStatus: (num: string, status: CaseStatus) => {
+      setCases((list) => list.map((c) => (c.num === num ? { ...c, status } : c)));
+      touch(`case:${num}`);
+    },
+    updateCase: (num: string, changes: Partial<Case>) => {
+      setCases((list) => list.map((c) => (c.num === num ? { ...c, ...changes } : c)));
+      touch(`case:${num}`);
+    },
     deleteCase: (num: string) => setCases((list) => list.filter((c) => c.num !== num)),
     logCaseEmail: (parentCaseNum: string, to: string, caseTitle: string) => {
       const now = new Date();
@@ -509,6 +547,39 @@ function useStoreValue() {
         sentAt,
         body: `Email được gửi từ Case ${parentCaseNum} (${caseTitle}) tới địa chỉ ${to} bởi ${ME}.`,
       }, ...list]);
+    },
+    activeCall,
+    /** Bắt đầu cuộc gọi: thanh cuộc gọi ghim trên cùng cho tới khi bấm Kết thúc. Gọi thật qua tổng đài (FreePBX) sẽ nối vào đây. */
+    startCall: (phone: string, name: string, caseNum?: string) => {
+      if (activeCall) return;
+      let logId: string | undefined;
+      if (caseNum) {
+        logId = createId('call');
+        const id = logId;
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        setCaseCalls((list) => [{ id, parentCaseNum: caseNum, phone, caller: ME, callee: name, calledAt: `${pad(now.getHours())}:${pad(now.getMinutes())} · ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`, duration: 'Đang gọi', status: 'Đang gọi' }, ...list]);
+      }
+      setActiveCall({ phone, name, startedAt: Date.now(), caseNum, logId });
+    },
+    endCall: () => {
+      if (!activeCall) return;
+      const secs = Math.max(0, Math.round((Date.now() - activeCall.startedAt) / 1000));
+      const text = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
+      if (activeCall.logId) setCaseCalls((list) => list.map((c) => (c.id === activeCall.logId ? { ...c, duration: text, status: 'Đã kết thúc' } : c)));
+      setActiveCall(null);
+    },
+    emailDraft,
+    composeEmail: (draft: { to: string; vars: Record<string, string>; subject?: string; caseNum?: string }) => setEmailDraft(draft),
+    closeEmail: () => setEmailDraft(null),
+    sendEmail: (mail: { to: string; subject: string; body: string }) => {
+      if (emailDraft?.caseNum) {
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const sentAt = `${pad(now.getHours())}:${pad(now.getMinutes())} · ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
+        setCaseEmails((list) => [{ id: createId('email'), parentCaseNum: emailDraft.caseNum!, from: SHARED_SUPPORT_EMAIL, to: mail.to, subject: mail.subject, sentAt, body: mail.body }, ...list]);
+      }
+      setEmailDraft(null);
     },
     logCaseCall: (parentCaseNum: string, phone: string, callee: string) => {
       const now = new Date();
@@ -525,10 +596,14 @@ function useStoreValue() {
         status: 'Đã ghi nhận cuộc gọi',
       }, ...list]);
     },
-    setTaskStatus: (id: string, status: TaskStatus) =>
-      setTasks((list) => list.map((t) => (t.id === id ? { ...t, status } : t))),
-    updateTask: (id: string, changes: Partial<Task>) =>
-      setTasks((list) => list.map((t) => (t.id === id ? { ...t, ...changes } : t))),
+    setTaskStatus: (id: string, status: TaskStatus) => {
+      setTasks((list) => list.map((t) => (t.id === id ? { ...t, status } : t)));
+      touch(`task:${id}`);
+    },
+    updateTask: (id: string, changes: Partial<Task>) => {
+      setTasks((list) => list.map((t) => (t.id === id ? { ...t, ...changes } : t)));
+      touch(`task:${id}`);
+    },
     deleteTask: (id: string) => setTasks((list) => list.filter((t) => t.id !== id)),
     addComment: (key: string, text: string) => {
       const rec = key.startsWith('custom:') ? customRecords.find((r) => r.id === key.slice(7)) : undefined;

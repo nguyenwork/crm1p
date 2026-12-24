@@ -5,7 +5,7 @@ import type { Db } from '../db.js';
 import { authenticate, requireWrite } from '../build.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { audit, getApp, getFields, isMany, type AppRow, type FieldRow, type RelationRow } from '../lib/meta.js';
-import { isUuid, validateRecord } from '../lib/validation.js';
+import { isId, validateRecord } from '../lib/validation.js';
 
 type RecordRow = { id: string; data: Record<string, unknown>; created_at: Date; created_by: string | null; updated_at: Date; updated_by: string | null };
 
@@ -17,7 +17,7 @@ async function recordsApp(db: Db, id: string): Promise<AppRow> {
 }
 
 async function getRecord(db: Db, appId: string, id: string): Promise<RecordRow> {
-  if (!isUuid(id)) throw notFound('Không tìm thấy bản ghi.');
+  if (!isId(id)) throw notFound('Không tìm thấy bản ghi.');
   const r = await db.query<RecordRow>('select id, data, created_at, created_by, updated_at, updated_by from records where id = $1 and app_id = $2', [id, appId]);
   if (!r.rows[0]) throw notFound('Không tìm thấy bản ghi.');
   return r.rows[0];
@@ -142,10 +142,10 @@ export async function recordsRoutes(app: FastifyInstance) {
     const fields = await getFields(db, a.id);
     // Cho phép app tự sinh id (uuid) để màn hình mở bản ghi mới ngay, không phải đợi phản hồi.
     const { id: clientId, ...input } = z.record(z.string(), z.unknown()).parse(req.body);
-    if (clientId !== undefined && (typeof clientId !== 'string' || !isUuid(clientId))) throw badRequest('id phải là uuid.');
+    if (clientId !== undefined && (typeof clientId !== 'string' || !isId(clientId))) throw badRequest('id phải gồm chữ, số, gạch ngang/dưới (tối đa 64 ký tự).');
     const data = await validateRecord(db, fields, input, false);
     for (const k of Object.keys(data)) if (data[k] === null) delete data[k];
-    const r = await db.query<{ id: string }>('insert into records (id, app_id, data, created_by, updated_by) values (coalesce($4::uuid, gen_random_uuid()),$1,$2,$3,$3) returning id', [a.id, JSON.stringify(data), req.authUser.id, clientId ?? null]);
+    const r = await db.query<{ id: string }>('insert into records (id, app_id, data, created_by, updated_by) values (coalesce($4::text, new_id()),$1,$2,$3,$3) returning id', [a.id, JSON.stringify(data), req.authUser.id, clientId ?? null]);
     await audit(db, req.authUser.id, 'create', `record:${a.id}`, r.rows[0].id);
     const rec = await getRecord(db, a.id, r.rows[0].id);
     return reply.status(201).send((await recordsJson(db, fields, [rec]))[0]);

@@ -22,7 +22,7 @@ export default function CustomRecordDetail() {
 }
 
 function Body({ app, record, departmentName }: { app: CustomApp; record: CustomRecord; departmentName: (id: string) => string }) {
-  const { deleteCustomRecord, addComment, customActivity } = useStore();
+  const { deleteCustomRecord, addComment, customActivity, startCall, composeEmail } = useStore();
   const def = toAppDef(app);
   const relation = useRelationRows(record.id);
   const relTabs = useRelationTabs(app.id, record.id);
@@ -33,7 +33,7 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
   const val = (id: string) => { const f = field(id); return f ? displayValue(record, f, departmentName) : ''; };
   const name = rawValue(record, field('name')!);
   const pinned = headerFieldIds(app.type);
-  const rows = app.fields.filter((f) => !pinned.includes(f.id) && !f.hidden && !relTabs.hiddenKeys.has(f.id)).map((f) => (
+  const rows = app.fields.filter((f) => !pinned.includes(f.id) && !f.hidden && !f.auto).map((f) => (
     f.kind === 'relation' ? relation.rowFor(f) : { key: f.id, label: f.label, value: displayValue(record, f, departmentName), locked: f.auto }
   ));
   const phone = app.fields.find((f) => f.kind === 'phone' && !f.hidden);
@@ -45,6 +45,8 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
     confirmTitle: `Xóa ${name}?`, confirmMessage: 'Không thể hoàn tác.',
     onDelete: () => { deleteCustomRecord(record.id); router.dismissTo(def.route as never); },
   };
+  // Ngày tạo, người tạo, chỉnh sửa lúc, chỉnh sửa bởi: mặc định của mọi app, gom vào một khung riêng.
+  const audit = { createdAt: val('createdAt'), createdBy: val('createdBy'), updatedAt: val('updatedAt'), updatedBy: val('updatedBy') };
   const fieldsBlock = <DetailFieldTable rows={rows} />;
   const allTabs: [Tab, string, number?][] = [['info', 'Thông tin'], ...(relTabs.tabs as [Tab, string, number][]), ...(app.comments ? [['activity', 'Hoạt động'] as [Tab, string]] : [])];
   const content = allTabs.length > 1 ? (
@@ -53,6 +55,7 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
       {tab === 'info' ? fieldsBlock : tab === 'activity' ? <ActivityList items={customActivity(record.id)} /> : relTabs.render(tab)}
     </>
   ) : fieldsBlock;
+  const auditVisible = tab === 'info';
   const bottom = app.comments
     ? <CommentOrEditBar onSend={(text) => addComment(`custom:${record.id}`, text)} onEdit={() => setEditing(true)} />
     : <View style={{ flexDirection: 'row' }}><Button variant="primary" label="Sửa" onPress={() => setEditing(true)} /></View>;
@@ -60,7 +63,7 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
 
   if (app.type === 'profile') {
     return (
-      <ProfileDetail app={def} headerTitle={app.name} menu={menu} bottom={bottom} overlays={overlays}
+      <ProfileDetail app={def} headerTitle={app.name} menu={menu} bottom={bottom} overlays={overlays} audit={audit} auditVisible={auditVisible}
         identity={(
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Avatar text={initials(name)} tone={avatarTones[0]} size={56} />
@@ -72,8 +75,8 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
         )}
         contact={{
           phone: phone ? rawValue(record, phone) : undefined, email: email ? rawValue(record, email) : undefined,
-          onCall: () => phone && Linking.openURL(`tel:${rawValue(record, phone).replace(/\s/g, '')}`),
-          onEmail: () => email && Linking.openURL(`mailto:${rawValue(record, email)}`),
+          onCall: () => phone && startCall(rawValue(record, phone), name),
+          onEmail: () => email && composeEmail({ to: rawValue(record, email), vars: { 'customer.name': name, 'customer.email': rawValue(record, email), 'record.name': name } }),
         }}>
         {content}
       </ProfileDetail>
@@ -81,25 +84,24 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
   }
   if (app.type === 'workItem') {
     return (
-      <WorkItemDetail app={def} headerTitle={app.name} menu={menu} bottom={bottom} overlays={overlays}
+      <WorkItemDetail app={def} headerTitle={app.name} menu={menu} bottom={bottom} overlays={overlays} audit={audit} auditVisible={auditVisible}
         title={<T size={20} w={700}>{name}</T>}
-        createdAt={val('createdAt')} createdBy={val('createdBy')}
         statusSlot={stateValue ? <Badge label={stateValue} tone={tones.orange} /> : <T size={13} color={C.muted}>—</T>}
         assigneeSlot={<T size={13} w={600}>{val('assignee') || 'Chưa giao'}</T>}
         contact={{
           phone: phone ? rawValue(record, phone) : undefined, email: email ? rawValue(record, email) : undefined,
-          onCall: () => phone && Linking.openURL(`tel:${rawValue(record, phone).replace(/\s/g, '')}`),
-          onEmail: () => email && Linking.openURL(`mailto:${rawValue(record, email)}`),
+          onCall: () => phone && startCall(rawValue(record, phone), name),
+          onEmail: () => email && composeEmail({ to: rawValue(record, email), vars: { 'customer.name': name, 'customer.email': rawValue(record, email), 'record.name': name } }),
         }}>
         {content}
       </WorkItemDetail>
     );
   }
   if (app.type === 'catalog') {
-    return <CatalogDetail app={def} title={name} menu={menu} bottom={bottom} overlays={overlays}>{content}</CatalogDetail>;
+    return <CatalogDetail app={def} title={name} menu={menu} bottom={bottom} overlays={overlays} audit={audit} auditVisible={auditVisible}>{content}</CatalogDetail>;
   }
   return (
-    <RecordDetail app={def} title={name} menu={menu} bottom={bottom} overlays={overlays}
+    <RecordDetail app={def} title={name} menu={menu} bottom={bottom} overlays={overlays} audit={audit} auditVisible={auditVisible}
       badge={stateValue ? <Badge label={stateValue} tone={tones.green} /> : undefined}>
       {content}
     </RecordDetail>

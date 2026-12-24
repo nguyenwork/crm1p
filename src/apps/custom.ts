@@ -14,7 +14,7 @@ export const CUSTOM_APP_TYPES: { key: CustomAppType; label: string; hint: string
 ];
 export const typeLabel = (t: AppType) => CUSTOM_APP_TYPES.find((x) => x.key === t)?.label ?? (t === 'setting' ? 'Cài đặt' : t);
 
-export type FieldKind = 'text' | 'longtext' | 'number' | 'date' | 'phone' | 'email' | 'select' | 'department' | 'datetime' | 'user' | 'relation';
+export type FieldKind = 'text' | 'longtext' | 'number' | 'date' | 'phone' | 'email' | 'select' | 'department' | 'datetime' | 'user' | 'relation' | 'file';
 /** Kiểu trường mà quản trị viên được chọn khi thêm trường (department/datetime/user là kiểu hệ thống). */
 export const FIELD_KINDS: { key: FieldKind; label: string }[] = [
   { key: 'text', label: 'Văn bản ngắn' },
@@ -24,6 +24,7 @@ export const FIELD_KINDS: { key: FieldKind; label: string }[] = [
   { key: 'phone', label: 'Điện thoại' },
   { key: 'email', label: 'Email' },
   { key: 'select', label: 'Danh sách chọn' },
+  { key: 'file', label: 'Tệp đính kèm' },
 ];
 export const kindLabel = (k: FieldKind) =>
   FIELD_KINDS.find((x) => x.key === k)?.label ?? (k === 'department' ? 'Bộ phận' : k === 'datetime' ? 'Ngày giờ' : k === 'relation' ? 'Quan hệ' : 'Người dùng');

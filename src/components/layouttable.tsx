@@ -1,6 +1,6 @@
 // Bảng trường của màn chi tiết app hệ thống: áp thứ tự layout, nhãn đã đổi, trường ẩn, trường bổ sung và trường quan hệ.
 import { useState } from 'react';
-import { isMany, type CustomField } from '../apps/custom';
+import type { CustomField } from '../apps/custom';
 import type { AppId } from '../apps/registry';
 import { useAppFields } from '../apps/useAppFields';
 import { useStore } from '../data/store';
@@ -17,8 +17,6 @@ export function LayoutTable({ app, recordId, rows }: { app: AppId; recordId: str
   const [error, setError] = useState('');
   const values = extraValues[`${app}:${recordId}`] ?? {};
   const byKey = new Map(rows.map((r) => [r.key, r]));
-  const { relations } = useStore();
-  const isTabbed = (f: CustomField) => { const rel = relations.find((r) => r.id === f.relationId); return !!rel && !!f.side && isMany(rel.type, f.side); };
 
   const extraRow = (f: CustomField): DetailFieldItem => ({
     key: f.id, label: f.label, editable: true,
@@ -28,7 +26,7 @@ export function LayoutTable({ app, recordId, rows }: { app: AppId; recordId: str
 
   const ordered = config.movable.flatMap((f): DetailFieldItem[] => {
     if (f.hidden) return [];
-    if (f.kind === 'relation') return f.showTab && !f.hidden && isTabbed(f) ? [] : [relation.rowFor(f)];
+    if (f.kind === 'relation') return [relation.rowFor(f)];
     if (f.system) { const r = byKey.get(f.id); return r ? [{ ...r, label: f.label }] : []; }
     return [extraRow(f)];
   });

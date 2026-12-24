@@ -233,7 +233,9 @@ export function InfoTable({ rows }: { rows: { label: string; value: string; onPr
  */
 export function Tabs<K extends string>({ tabs, value, onChange }: { tabs: [K, string, number?][]; value: K; onChange: (k: K) => void }) {
   const [width, setWidth] = useState(0);
-  const tabWidth = width ? width / Math.min(3, tabs.length) : undefined;
+  // Hơn 3 tab: lộ một phần tab kế tiếp để người dùng biết có thể vuốt ngang.
+  const visible = tabs.length > 3 ? 3.4 : tabs.length;
+  const tabWidth = width ? width / visible : undefined;
   return (
     <View style={{ width: '100%', borderBottomWidth: 1, borderColor: C.lineSoft }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} scrollEnabled={tabs.length > 3}>
@@ -627,6 +629,22 @@ export function DetailFieldTable({ rows }: { rows: DetailFieldItem[] }) {
   );
 }
 
+
+/** Khung "Thông tin hệ thống" dùng chung cho mọi app: ngày tạo, người tạo, chỉnh sửa lúc, chỉnh sửa bởi (chỉ đọc). */
+export function AuditFrame({ createdAt, createdBy, updatedAt, updatedBy }: { createdAt?: string; createdBy?: string; updatedAt?: string; updatedBy?: string }) {
+  const rows: DetailFieldItem[] = [
+    { key: 'createdAt', label: 'Ngày tạo', value: createdAt || '—', locked: true },
+    { key: 'createdBy', label: 'Tạo bởi', value: createdBy || '—', locked: true },
+    { key: 'updatedAt', label: 'Chỉnh sửa lúc', value: updatedAt || '—', locked: true },
+    { key: 'updatedBy', label: 'Chỉnh sửa bởi', value: updatedBy || '—', locked: true },
+  ];
+  return (
+    <View style={{ gap: 8 }}>
+      <T size={13} w={700} color={C.sub}>Thông tin hệ thống</T>
+      <DetailFieldTable rows={rows} />
+    </View>
+  );
+}
 
 // ---- Hộp thoại xác nhận (dùng cho xóa) ----
 export function ConfirmDialog({ visible, title, message, confirmLabel = 'Xóa', onConfirm, onCancel }: { visible: boolean; title: string; message?: string; confirmLabel?: string; onConfirm: () => void; onCancel: () => void }) {

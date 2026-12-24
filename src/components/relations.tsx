@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { FIELD_NAME_RE, isMany, RELATION_TYPES, toFieldName, type CustomField, type CustomRelation, type RelationType } from '../apps/custom';
 import { useAppDirectory } from '../apps/recordOptions';
 import { APPS } from '../apps/registry';
-import { useFieldsOf } from '../apps/useAppFields';
+import { orderedIds, useFieldsOf } from '../apps/useAppFields';
 import { router } from 'expo-router';
 import { useStore } from '../data/store';
 import { C, R } from '../theme';
@@ -167,8 +167,13 @@ export function useRelationTabs(appKey: string, recordId: string) {
   const { optionsOf } = useAppDirectory();
   const relation = useRelationRows(recordId);
 
-  const fields = fieldsOf(appKey).filter((f) => {
-    if (f.kind !== 'relation' || !f.showTab || f.hidden || !f.side) return false;
+  const { appConfigs } = useStore();
+  // Thứ tự tab = thứ tự các trường này ở màn Layout.
+  const all = fieldsOf(appKey);
+  const ordered = appKey in APPS ? orderedIds(all, appConfigs[appKey]?.layout ?? []).map((id) => all.find((x) => x.id === id)!) : all;
+  const fields = ordered.filter((f) => {
+    // Ẩn trường chỉ ẩn khỏi khung thông tin; tab vẫn hiển thị.
+    if (f.kind !== 'relation' || !f.showTab || !f.side) return false;
     const rel = relations.find((r) => r.id === f.relationId);
     return !!rel && isMany(rel.type, f.side);
   });

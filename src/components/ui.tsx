@@ -516,31 +516,44 @@ export function SkeletonList({ count = 5 }: { count?: number }) {
 
 // ---- Bottom sheet: nền tối mờ tại chỗ (fade), chỉ khung trắng trượt lên nhẹ nhàng ----
 export function BottomSheet({ visible, onClose, children, maxHeight = '90%', padding = 20 }: { visible: boolean; onClose: () => void; children: ReactNode; maxHeight?: `${number}%`; padding?: number }) {
-  const y = useRef(new Animated.Value(80)).current;
+  const y = useRef(new Animated.Value(600)).current;
+  const fade = useRef(new Animated.Value(0)).current;
   const close = useRef(onClose);
   close.current = onClose;
+  // Giữ Modal tới khi chạy xong hiệu ứng đóng: nền mờ dần, tờ giấy trượt xuống.
+  const [mounted, setMounted] = useState(visible);
 
   useEffect(() => {
     if (visible) {
+      setMounted(true);
       y.setValue(80);
-      Animated.timing(y, { toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: USE_NATIVE_DRIVER }).start();
+      Animated.parallel([
+        Animated.timing(y, { toValue: 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: USE_NATIVE_DRIVER }),
+        Animated.timing(fade, { toValue: 1, duration: 220, useNativeDriver: USE_NATIVE_DRIVER }),
+      ]).start();
+    } else {
+      Animated.parallel([
+        Animated.timing(y, { toValue: 600, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: USE_NATIVE_DRIVER }),
+        Animated.timing(fade, { toValue: 0, duration: 200, useNativeDriver: USE_NATIVE_DRIVER }),
+      ]).start(({ finished }) => { if (finished) setMounted(false); });
     }
-  }, [visible, y]);
+  }, [visible, y, fade]);
 
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
     onPanResponderMove: (_, g) => y.setValue(Math.max(0, g.dy)),
     onPanResponderRelease: (_, g) => {
       if (g.dy > 120 || g.vy > 0.9) {
-        Animated.timing(y, { toValue: 600, duration: 160, useNativeDriver: USE_NATIVE_DRIVER }).start(() => { y.setValue(0); close.current(); });
+        Animated.timing(y, { toValue: 600, duration: 160, useNativeDriver: USE_NATIVE_DRIVER }).start(() => { close.current(); });
       } else {
         Animated.spring(y, { toValue: 0, useNativeDriver: USE_NATIVE_DRIVER, bounciness: 4 }).start();
       }
     },
   })).current;
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.32)' }}>
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.32)', opacity: fade }]} />
         <Pressable accessibilityLabel="Đóng" style={StyleSheet.absoluteFill} onPress={onClose} />
         <Animated.View style={{ maxHeight, backgroundColor: C.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, transform: [{ translateY: y }] }}>
           <View {...pan.panHandlers} style={{ height: 28, alignItems: 'center', justifyContent: 'center' }}>
@@ -630,18 +643,20 @@ export function DetailFieldTable({ rows }: { rows: DetailFieldItem[] }) {
 }
 
 
-/** Khung "Thông tin hệ thống" dùng chung cho mọi app: ngày tạo, người tạo, chỉnh sửa lúc, chỉnh sửa bởi (chỉ đọc). */
+/** Khung "Thông tin hệ thống" dùng chung cho mọi app, gọn một khối nhỏ ở đầu màn chi tiết: Tạo (lúc, bởi) | Sửa (lúc, bởi). Chỉ đọc. */
 export function AuditFrame({ createdAt, createdBy, updatedAt, updatedBy }: { createdAt?: string; createdBy?: string; updatedAt?: string; updatedBy?: string }) {
-  const rows: DetailFieldItem[] = [
-    { key: 'createdAt', label: 'Ngày tạo', value: createdAt || '—', locked: true },
-    { key: 'createdBy', label: 'Tạo bởi', value: createdBy || '—', locked: true },
-    { key: 'updatedAt', label: 'Chỉnh sửa lúc', value: updatedAt || '—', locked: true },
-    { key: 'updatedBy', label: 'Chỉnh sửa bởi', value: updatedBy || '—', locked: true },
-  ];
+  const cell = (label: string, at?: string, by?: string, end?: boolean) => (
+    <View style={{ flex: 1, minWidth: 0, gap: 1, alignItems: end ? 'flex-end' : 'flex-start' }}>
+      <T size={10.5} w={600} color={C.muted} style={{ textTransform: 'uppercase', letterSpacing: 0.4 }}>{label}</T>
+      <T size={12} w={600} numberOfLines={1}>{at || '—'}</T>
+      <T size={11.5} color={C.sub} numberOfLines={1}>{by || '—'}</T>
+    </View>
+  );
   return (
-    <View style={{ gap: 8 }}>
-      <T size={13} w={700} color={C.sub}>Thông tin hệ thống</T>
-      <DetailFieldTable rows={rows} />
+    <View accessibilityLabel="Thông tin hệ thống" style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: C.soft }}>
+      {cell('Tạo', createdAt, createdBy)}
+      <View style={{ width: 1, backgroundColor: C.line }} />
+      {cell('Sửa lần cuối', updatedAt, updatedBy, true)}
     </View>
   );
 }

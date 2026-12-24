@@ -9,7 +9,7 @@ import type { AuditInfo } from '../data/store';
 import { ActionRow, AuditFrame, BottomBar, DetailHeader, OverflowDeleteMenu, Screen, T } from './ui';
 
 type Menu = ComponentProps<typeof OverflowDeleteMenu>;
-/** Khung "Thông tin hệ thống" (ngày tạo, tạo bởi, chỉnh sửa lúc, chỉnh sửa bởi) luôn nằm cuối nội dung; mọi loại app đều có. */
+/** Khung "Thông tin hệ thống" (ngày tạo, tạo bởi, chỉnh sửa lúc, chỉnh sửa bởi) luôn là khối nhỏ gọn ngay dưới thanh tiêu đề; mọi loại app đều có. */
 type Audit = { audit?: AuditInfo; auditVisible?: boolean };
 type Contact = { phone?: string; email?: string; onCall?: () => void; onEmail?: () => void };
 
@@ -22,8 +22,8 @@ function Scaffold({ headerTitle, app, children, bottom, overlays, gap = 14, audi
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <DetailHeader title={headerTitle ?? app.label} fallback={app.route} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 28, gap }}>
-          {children}
           {audit && auditVisible ? <AuditFrame {...audit} /> : null}
+          {children}
         </ScrollView>
         {bottom && <BottomBar>{bottom}</BottomBar>}
       </KeyboardAvoidingView>
@@ -58,7 +58,7 @@ export function ProfileDetail({ app, headerTitle, identity, contact, menu, child
   );
 }
 
-// ---------- PHIẾU VIỆC: tiêu đề → trạng thái/người xử lý → (nổi bật) → hành động → khung trường/tabs → Thông tin hệ thống → thanh dưới ----------
+// ---------- PHIẾU VIỆC: tiêu đề → trạng thái/người xử lý → (nổi bật) → hành động → khung trường/tabs → thanh dưới ----------
 export function WorkItemDetail({ app, headerTitle, title, audit, auditVisible, statusSlot, assigneeSlot, highlight, contact, menu, children, bottom, overlays }: {
   app: AppDef; headerTitle: string; title: ReactNode;
   statusSlot: ReactNode; assigneeSlot: ReactNode; highlight?: ReactNode; contact?: Contact; menu: Menu;

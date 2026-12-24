@@ -537,7 +537,7 @@ function useStoreValue() {
     logCaseEmail: (parentCaseNum: string, to: string, caseTitle: string) => {
       const now = new Date();
       const pad = (n: number) => String(n).padStart(2, '0');
-      const sentAt = `${pad(now.getHours())}:${pad(now.getMinutes())} · ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
+      const sentAt = `${nowClock()} · ${fmtDay(TODAY)}`;
       setCaseEmails((list) => [{
         id: createId('email'),
         parentCaseNum,
@@ -552,14 +552,9 @@ function useStoreValue() {
     /** Bắt đầu cuộc gọi: thanh cuộc gọi ghim trên cùng cho tới khi bấm Kết thúc. Gọi thật qua tổng đài (FreePBX) sẽ nối vào đây. */
     startCall: (phone: string, name: string, caseNum?: string) => {
       if (activeCall) return;
-      let logId: string | undefined;
-      if (caseNum) {
-        logId = createId('call');
-        const id = logId;
-        const now = new Date();
-        const pad = (n: number) => String(n).padStart(2, '0');
-        setCaseCalls((list) => [{ id, parentCaseNum: caseNum, phone, caller: ME, callee: name, calledAt: `${pad(now.getHours())}:${pad(now.getMinutes())} · ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`, duration: 'Đang gọi', status: 'Đang gọi' }, ...list]);
-      }
+      // Mọi cuộc gọi đều được ghi nhận (kể cả không gắn với case) để thống kê ở trang chủ.
+      const logId = createId('call');
+      setCaseCalls((list) => [{ id: logId, parentCaseNum: caseNum ?? '', phone, caller: ME, callee: name, calledAt: `${nowClock()} · ${fmtDay(TODAY)}`, duration: 'Đang gọi', status: 'Đang gọi' }, ...list]);
       setActiveCall({ phone, name, startedAt: Date.now(), caseNum, logId });
     },
     endCall: () => {
@@ -576,7 +571,7 @@ function useStoreValue() {
       if (emailDraft?.caseNum) {
         const now = new Date();
         const pad = (n: number) => String(n).padStart(2, '0');
-        const sentAt = `${pad(now.getHours())}:${pad(now.getMinutes())} · ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
+        const sentAt = `${nowClock()} · ${fmtDay(TODAY)}`;
         setCaseEmails((list) => [{ id: createId('email'), parentCaseNum: emailDraft.caseNum!, from: SHARED_SUPPORT_EMAIL, to: mail.to, subject: mail.subject, sentAt, body: mail.body }, ...list]);
       }
       setEmailDraft(null);
@@ -584,7 +579,7 @@ function useStoreValue() {
     logCaseCall: (parentCaseNum: string, phone: string, callee: string) => {
       const now = new Date();
       const pad = (n: number) => String(n).padStart(2, '0');
-      const calledAt = `${pad(now.getHours())}:${pad(now.getMinutes())} · ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
+      const calledAt = `${nowClock()} · ${fmtDay(TODAY)}`;
       setCaseCalls((list) => [{
         id: createId('call'),
         parentCaseNum,

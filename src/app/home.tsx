@@ -5,27 +5,18 @@ import { CaseCard } from '../components/cards';
 import { DateFilter, type DateValue } from '../components/DateFilter';
 import { Icon } from '../components/Icon';
 import { HomeHeader, Popover, Screen, T, usePopover } from '../components/ui';
-import { ME } from '../data/mock';
+import { ME, TODAY } from '../data/mock';
 import { useStore } from '../data/store';
-import { PRESETS, rangeText } from '../dates';
+import { inRange, parseDay, PRESETS, rangeText } from '../dates';
 import { C, caseStatus, chartColors, R, tones } from '../theme';
 import { GUTTER } from '../layout';
 
-// Số liệu mẫu của 1 tuần; khoảng ngày khác được quy đổi theo tỷ lệ (giống thiết kế)
-const METRICS = {
-  Case: [['New', 1, chartColors[0]], ['Assigned', 2, caseStatus.Assigned.dot], ['In Progress', 5, chartColors[2]], ['On Hold', 1, chartColors[3]], ['Closed', 5, chartColors[4]], ['Waiting with customer', 3, caseStatus['Waiting with customer'].dot], ['Cancelled', 1, caseStatus.Cancelled.dot]],
-  Task: [['Not Started', 3, chartColors[0]], ['Started', 4, chartColors[2]], ['Completed', 7, chartColors[4]], ['Deferred', 1, chartColors[3]], ['Canceled', 1, chartColors[5]]],
-  Call: [['Answered', 14, chartColors[2]], ['Missed', 2, chartColors[1]], ['Abandoned', 1, chartColors[0]]],
-} satisfies Record<string, [string, number, string][]>;
-type Metric = keyof typeof METRICS;
-const METRIC_KEYS = Object.keys(METRICS) as Metric[];
-
-const STATS = [
-  { value: 12, label: 'Case đang xử lý', tag: 'Đang mở', tone: tones.green },
-  { value: 8, label: 'Task được giao', tag: 'Hiện tại', tone: tones.blue },
-  { value: 17, label: 'Cuộc gọi thực hiện', tag: 'Hôm nay', tone: tones.purple },
-  { value: 5, label: 'Chat đang mở', tag: 'Hôm nay', tone: tones.yellow },
-];
+// Nhãn + màu từng cột của biểu đồ "Hiệu suất xử lý"; số liệu tính từ dữ liệu của người dùng đang đăng nhập.
+const CASE_ROWS: [string, string][] = [['New', chartColors[0]], ['Assigned', caseStatus.Assigned.dot], ['In Progress', chartColors[2]], ['On Hold', chartColors[3]], ['Closed', chartColors[4]], ['Waiting with customer', caseStatus['Waiting with customer'].dot], ['Cancelled', caseStatus.Cancelled.dot]];
+const TASK_ROWS: [string, string][] = [['Not Started', chartColors[0]], ['Started', chartColors[2]], ['Completed', chartColors[4]], ['Deferred', chartColors[3]], ['Canceled', chartColors[5]]];
+// Cuộc gọi: "Nhỡ" và "Bỏ cuộc" sẽ có số liệu khi nối tổng đài FreePBX.
+const CALL_ROWS: [string, string][] = [['Answered', chartColors[2]], ['Missed', chartColors[1]], ['Abandoned', chartColors[0]]];
+const METRIC_KEYS = ['Case', 'Task', 'Call'] as const;
 
 const greetingFor = (hour: number) => {
   if (hour >= 5 && hour < 11) return 'Chào buổi sáng,';
@@ -35,7 +26,7 @@ const greetingFor = (hour: number) => {
 };
 
 export default function Home() {
-  const { cases, currentUser } = useStore();
+  const { cases, tasks, caseCalls, currentUser } = useStore();
   const { width: windowWidth } = useWindowDimensions();
   const [slideIndex, setSlideIndex] = useState(0);
   const [pagerWidth, setPagerWidth] = useState(0);
@@ -46,9 +37,28 @@ export default function Home() {
 
   const preset = typeof date === 'string' ? PRESETS[date as keyof typeof PRESETS] : null;
   const range = preset ?? (date as { from: Date; to: Date });
-  const days = date === 'month' ? 31 : Math.round((range.to.getTime() - range.from.getTime()) / 86400000) + 1;
   const dateShown = preset ? `${preset.label} · ${rangeText(range)}` : rangeText(range);
-  const active = cases.filter((c) => c.status !== 'Closed' && c.status !== 'Cancelled').slice(0, 3);
+  const me = currentUser?.name ?? ME;
+  const myCases = cases.filter((c) => c.assignee === me);
+  const myTasks = tasks.filter((t) => t.assignee === me);
+  const myCalls = caseCalls.filter((c) => c.caller === me);
+  const active = myCases.filter((c) => c.status !== 'Closed' && c.status !== 'Cancelled');
+  const openTasks = myTasks.filter((t) => t.status !== 'Completed' && t.status !== 'Canceled');
+  const todayCalls = myCalls.filter((c) => parseDay(c.calledAt)?.getTime() === new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate()).getTime());
+  const stats = [
+    { value: String(active.length), label: 'Case đang xử lý', tag: 'Của tôi', tone: tones.green },
+    { value: String(openTasks.length), label: 'Task được giao', tag: 'Của tôi', tone: tones.blue },
+    { value: String(todayCalls.length), label: 'Cuộc gọi thực hiện', tag: 'Hôm nay', tone: tones.purple },
+    // Chưa có dữ liệu: sẽ lấy số chat đang mở của người dùng từ Rocket.Chat khi kết nối.
+    { value: '—', label: 'Chat đang mở', tag: 'Rocket.Chat', tone: tones.yellow },
+  ];
+  const inPeriod = (text?: string) => { const d = text ? parseDay(text) : null; return !!d && inRange(d, range); };
+  const countBy = (rows: [string, string][], values: string[]) => rows.map(([label, color]) => ({ label, color, count: values.filter((v) => v === label).length }));
+  const metricRows = {
+    Case: countBy(CASE_ROWS, myCases.filter((c) => inPeriod(c.created)).map((c) => c.status)),
+    Task: countBy(TASK_ROWS, myTasks.filter((t) => inPeriod(t.createdAt)).map((t) => t.status)),
+    Call: countBy(CALL_ROWS, myCalls.filter((c) => inPeriod(c.calledAt)).map(() => 'Answered')),
+  };
   const greeting = greetingFor(new Date().getHours());
   const slideWidth = pagerWidth > 0 ? pagerWidth : Math.max(260, Math.floor(windowWidth * 0.89) - 34);
 
@@ -76,7 +86,7 @@ export default function Home() {
         </View>
 
         <View style={{ gap: 10 }}>
-          {[STATS.slice(0, 2), STATS.slice(2, 4)].map((row, rowIndex) => (
+          {[stats.slice(0, 2), stats.slice(2, 4)].map((row, rowIndex) => (
             <View key={rowIndex} style={{ flexDirection: 'row', gap: 10 }}>
               {row.map((x) => (
                 <View key={x.label} style={[s.stat, { backgroundColor: x.tone.bg }]}>
@@ -127,7 +137,7 @@ export default function Home() {
               onScrollEndDrag={(e) => syncSlideFromOffset(e.nativeEvent.contentOffset.x, true)}
             >
               {METRIC_KEYS.map((key) => {
-                const rows = METRICS[key].map(([label, n, color]) => ({ label, color, count: Math.round((n * days) / 7) }));
+                const rows = metricRows[key];
                 const max = Math.max(1, ...rows.map((r) => r.count));
                 return (
                   <View key={key} style={{ width: slideWidth, paddingHorizontal: 2, gap: 12 }}>
@@ -165,7 +175,8 @@ export default function Home() {
             <T size={15} w={600}>Case đang xử lý</T>
             <T size={13} w={600} color={C.green} onPress={() => router.push('/cases?active=1')}>Xem tất cả</T>
           </View>
-          {active.map((c) => <CaseCard key={c.num} item={c} />)}
+          {active.slice(0, 3).map((c) => <CaseCard key={c.num} item={c} />)}
+          {active.length === 0 && <T size={13} color={C.muted}>Không có case nào đang giao cho bạn.</T>}
         </View>
       </ScrollView>
 

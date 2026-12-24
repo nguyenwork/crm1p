@@ -1,6 +1,6 @@
 // Cuộc gọi đang diễn ra (ghim trên cùng, người dùng vẫn thao tác app bình thường) và soạn email ngay trong app.
-import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EMAIL_TEMPLATES, renderTemplate } from '../data/emailTemplates';
 import { useStore } from '../data/store';
@@ -11,8 +11,22 @@ import { BottomSheet, Chip, T, font } from './ui';
 
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
-function CallBar() {
-  const { activeCall, endCall } = useStore();
+const BAR_H = 54; // chiều cao phần nội dung của thanh cuộc gọi, chưa tính vùng tai thỏ
+
+/** Hiệu ứng vào/ra: giữ thanh gắn trong lúc chạy hiệu ứng thoát rồi mới gỡ. p chạy 0 → 1. */
+function useTransition(visible: boolean, duration = 260) {
+  const p = useRef(new Animated.Value(0)).current;
+  const [mounted, setMounted] = useState(visible);
+  useEffect(() => {
+    if (visible) setMounted(true);
+    Animated.timing(p, { toValue: visible ? 1 : 0, duration: visible ? duration : 200, easing: visible ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic), useNativeDriver: false })
+      .start(({ finished }) => { if (finished && !visible) setMounted(false); });
+  }, [visible, p, duration]);
+  return { mounted, p };
+}
+
+function CallBar({ call, p }: { call: NonNullable<ReturnType<typeof useStore>['activeCall']>; p: Animated.Value }) {
+  const { endCall, activeCall } = useStore();
   const insets = useSafeAreaInsets();
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -21,21 +35,24 @@ function CallBar() {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [activeCall]);
-  if (!activeCall) return null;
+  // Phần tai thỏ luôn chiếm chỗ; thanh trượt xuống từ đó. Nền xanh hiện dần để không lộ vệt khi chưa có cuộc gọi.
   return (
-    <View accessibilityRole="alert" style={{ paddingTop: insets.top + 6, paddingBottom: 8, paddingHorizontal: '4%', backgroundColor: C.greenDark, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="phone" size={16} color={C.white} />
-      </View>
-      <View style={{ flex: 1, gap: 1 }}>
-        <T size={13.5} w={700} color={C.white} numberOfLines={1}>{activeCall.name || activeCall.phone}</T>
-        <T size={12} color="rgba(255,255,255,0.85)" numberOfLines={1}>{activeCall.phone} · Đang gọi · {clock(Math.max(0, Math.floor((now - activeCall.startedAt) / 1000)))}</T>
-      </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Kết thúc cuộc gọi" onPress={endCall}
-        style={{ height: 34, paddingHorizontal: 14, borderRadius: R.pill, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center' }}>
-        <T size={12.5} w={700} color={C.white}>Kết thúc</T>
-      </Pressable>
-    </View>
+    <Animated.View accessibilityRole="alert" style={{ height: p.interpolate({ inputRange: [0, 1], outputRange: [insets.top, insets.top + BAR_H] }), overflow: 'hidden' }}>
+      <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: C.greenDark, opacity: p }} />
+      <Animated.View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: BAR_H, paddingHorizontal: '4%', flexDirection: 'row', alignItems: 'center', gap: 10, opacity: p, transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] }) }] }}>
+        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="phone" size={16} color={C.white} />
+        </View>
+        <View style={{ flex: 1, gap: 1 }}>
+          <T size={13.5} w={700} color={C.white} numberOfLines={1}>{call.name || call.phone}</T>
+          <T size={12} color="rgba(255,255,255,0.85)" numberOfLines={1}>{call.phone} · Đang gọi · {clock(Math.max(0, Math.floor((now - call.startedAt) / 1000)))}</T>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Kết thúc cuộc gọi" onPress={endCall}
+          style={{ height: 34, paddingHorizontal: 14, borderRadius: R.pill, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center' }}>
+          <T size={12.5} w={700} color={C.white}>Kết thúc</T>
+        </Pressable>
+      </Animated.View>
+    </Animated.View>
   );
 }
 
@@ -43,10 +60,13 @@ function CallBar() {
 export function CallShell({ children }: { children: ReactNode }) {
   const { activeCall } = useStore();
   const insets = useSafeAreaInsets();
+  const { mounted, p } = useTransition(activeCall !== null);
+  const last = useRef(activeCall);
+  if (activeCall) last.current = activeCall;
   return (
     <View style={{ flex: 1 }}>
-      <CallBar />
-      <SafeAreaInsetsContext.Provider value={activeCall ? { ...insets, top: 0 } : insets}>
+      {mounted && last.current ? <CallBar call={last.current} p={p} /> : null}
+      <SafeAreaInsetsContext.Provider value={mounted ? { ...insets, top: 0 } : insets}>
         <View style={{ flex: 1 }}>{children}</View>
       </SafeAreaInsetsContext.Provider>
     </View>

@@ -15,7 +15,6 @@ export type ChatConversation = {
   department: string;
   startedAt: string;
   unread: number;
-  caseNum?: string;
   messages: ChatMessage[];
 };
 
@@ -44,7 +43,7 @@ export const CHATS: ChatConversation[] = [
     m('1', 'visitor', 'Lê Quang Huy', 'Mình cần cập nhật số CCCD mới.', `07:58 · ${D}`),
     m('2', 'agent', 'Lê Văn Hùng', 'Anh gửi ảnh hai mặt CCCD giúp em nhé.', `08:00 · ${D}`),
   ] },
-  { id: 'chat-5', visitorName: 'Công ty An Phát', phone: '028 3822 1111', email: 'cskh@anphat.vn', status: 'Đã đóng', agent: ME, department: 'Dịch vụ khách hàng', startedAt: `16:10 · 23/12/2026`, unread: 0, caseNum: '12335', messages: [
+  { id: 'chat-5', visitorName: 'Công ty An Phát', phone: '028 3822 1111', email: 'cskh@anphat.vn', status: 'Đã đóng', agent: ME, department: 'Dịch vụ khách hàng', startedAt: `16:10 · 23/12/2026`, unread: 0, messages: [
     m('1', 'visitor', 'Công ty An Phát', 'Bên mình cần xuất hóa đơn điều chỉnh cho hợp đồng tháng 12.', `16:10 · 23/12/2026`),
     m('2', 'agent', ME, 'Dạ, em đã tạo yêu cầu chuyển bộ phận Kế toán xử lý, anh/chị chờ phản hồi qua email nhé.', `16:14 · 23/12/2026`),
     m('3', 'visitor', 'Công ty An Phát', 'Cảm ơn bạn.', `16:15 · 23/12/2026`),

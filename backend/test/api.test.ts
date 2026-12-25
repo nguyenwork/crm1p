@@ -162,7 +162,7 @@ describe('quan hệ', () => {
     expect((await call('DELETE', `/relations/${relId}`, admin)).status).toBe(204);
     const meta = (await call('GET', '/apps', admin)).body;
     expect(JSON.stringify(meta.apps)).not.toContain('"contracts"');
-    expect(meta.relations).toHaveLength(0);
+    expect(meta.relations.some((r: { id: string }) => r.id === relId)).toBe(false);
   });
 });
 

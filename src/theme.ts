@@ -8,6 +8,7 @@ const classic = {
   line: '#DCE8E3', lineSoft: '#E8EFEC', soft: '#F1F7F4',
   green: '#247A60', greenDark: '#1B6350', greenInk: '#0D5240',
   mint: '#BFE6D3', mintSoft: '#E6F5EE', red: '#B4443C', redSoft: '#FBE6E4',
+  accent: '#247A60', accentSoft: '#E6F5EE', accentInk: '#0D5240',
 };
 
 export type Tone = { bg: string; fg: string };
@@ -27,6 +28,7 @@ const monochrome = {
   line: '#D7D7D7', lineSoft: '#D7D7D7', soft: '#EDEDED',
   green: '#161616', greenDark: '#161616', greenInk: '#FFFFFF',
   mint: '#161616', mintSoft: '#EDEDED', red: '#4D4D4D', redSoft: '#EDEDED',
+  accent: '#161616', accentSoft: '#EDEDED', accentInk: '#161616',
 };
 const monochromeTones = {
   green: { bg: '#EDEDED', fg: '#161616' },
@@ -54,6 +56,10 @@ const autumn = {
   mintSoft: '#E9E5E1',
   red: '#B3261E',
   redSoft: '#FBE3E0',
+  // Màu nhấn hiện đại cho hành động chính, bộ lọc đang chọn, tin nhắn của mình (chữ trắng trên accent đạt ≥ 4.5:1).
+  accent: '#2F5FD8',
+  accentSoft: '#E8EEFC',
+  accentInk: '#1D3FA8',
 };
 const autumnTones = {
   green: { bg: '#E3EFE4', fg: '#1E5B2F' },

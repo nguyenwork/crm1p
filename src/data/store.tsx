@@ -6,7 +6,7 @@ import {
   type Activity, type Case, type CaseCallRecord, type CaseEmailRecord, type Customer, type CustomerDocument,
   type CustomerFieldChange, type CustomerHistoryEntry, type Department, type Task, type User,
 } from './mock';
-import { CHATS, type ChatConversation } from './chats';
+import { CHATS, matchCustomer, type ChatConversation } from './chats';
 import { getLatestCustomerDocument } from './customerDocuments';
 import { isMany, slugify, type CustomApp, type CustomField, type CustomRecord, type CustomRelation, type RelationLink } from '../apps/custom';
 import { APPS } from '../apps/registry';
@@ -259,6 +259,31 @@ function useStoreValue() {
     await api('PUT', `/apps/${appId}/layout`, { names: kept.map((f) => f.id) });
   };
 
+  /** Đặt các bản ghi liên kết của một bản ghi theo một quan hệ; tự giữ đúng ràng buộc 1-1, 1-n, n-1. */
+  const updateLinks = (relId: string, side: 'a' | 'b', recordId: string, otherIds: string[]) => {
+    const rel = relations.find((r) => r.id === relId);
+    if (!rel) return;
+    const other = side === 'a' ? 'b' : 'a';
+    const ids = isMany(rel.type, side) ? otherIds : otherIds.slice(0, 1);
+    if (API_ENABLED) sync(() => api('PUT', `/relations/${relId}/links`, { side, recordId, ids }));
+    const key = (x: RelationLink, sd: 'a' | 'b') => (sd === 'a' ? x.aId : x.bId);
+    setRelationLinks((all) => {
+      let next = all.filter((x) => !(x.relId === relId && key(x, side) === recordId));
+      for (const oid of ids) {
+        // Bên kia chỉ được một liên kết thì gỡ liên kết cũ của bản ghi đó.
+        if (!isMany(rel.type, other)) next = next.filter((x) => !(x.relId === relId && key(x, other) === oid));
+        next.push(side === 'a' ? { relId, aId: recordId, bId: oid } : { relId, aId: oid, bId: recordId });
+      }
+      return next;
+    });
+  };
+  /** Nối bản ghi của app này với bản ghi app kia theo quan hệ giữa hai app (tìm theo cặp app, không phụ thuộc id quan hệ). */
+  const linkByApps = (appA: string, appB: string, side: 'a' | 'b', recordId: string, otherIds: string[], mode: 'replace' | 'add' = 'replace') => {
+    const rel = relations.find((r) => r.appA === appA && r.appB === appB);
+    if (!rel) return;
+    const current = relationLinks.filter((l) => l.relId === rel.id && (side === 'a' ? l.aId : l.bId) === recordId).map((l) => (side === 'a' ? l.bId : l.aId));
+    updateLinks(rel.id, side, recordId, mode === 'add' ? [...new Set([...current, ...otherIds])] : otherIds);
+  };
   return {
     loading,
     cases,
@@ -270,14 +295,18 @@ function useStoreValue() {
     customerHistory,
     chats,
     /** Agent nhận cuộc chat đang ở hàng chờ. */
-    takeChat: (id: string) => setChats((list) => list.map((c) => c.id === id && c.status === 'Hàng chờ'
-      ? { ...c, status: 'Đang mở', agent: ME, unread: 0, messages: [...c.messages, { id: createId('msg'), from: 'system', author: 'Hệ thống', text: `${ME} đã nhận cuộc chat.`, at: stampText() }] } : c)),
+    takeChat: (id: string) => {
+      const chat = chats.find((c) => c.id === id);
+      const customer = chat ? matchCustomer(customers, chat) : undefined;
+      if (customer) linkByApps('customers', 'chats', 'b', id, [customer.id]);
+      setChats((list) => list.map((c) => c.id === id && c.status === 'Hàng chờ'
+      ? { ...c, status: 'Đang mở', agent: ME, unread: 0, messages: [...c.messages, { id: createId('msg'), from: 'system', author: 'Hệ thống', text: `${ME} đã nhận cuộc chat.`, at: stampText() }] } : c));
+    },
     sendChatMessage: (id: string, text: string) => setChats((list) => list.map((c) => c.id === id && c.status === 'Đang mở'
       ? { ...c, messages: [...c.messages, { id: createId('msg'), from: 'agent', author: ME, text, at: stampText() }] } : c)),
     closeChat: (id: string) => setChats((list) => list.map((c) => c.id === id && c.status !== 'Đã đóng'
       ? { ...c, status: 'Đã đóng', unread: 0, messages: [...c.messages, { id: createId('msg'), from: 'system', author: 'Hệ thống', text: 'Cuộc chat đã được đóng.', at: stampText() }] } : c)),
     markChatRead: (id: string) => setChats((list) => list.some((c) => c.id === id && c.unread > 0) ? list.map((c) => c.id === id ? { ...c, unread: 0 } : c) : list),
-    linkChatCase: (id: string, caseNum: string) => setChats((list) => list.map((c) => c.id === id ? { ...c, caseNum } : c)),
     /** Thông tin hệ thống của app hệ thống: lấy từ dữ liệu có sẵn, bổ sung bằng lần tạo/sửa trong phiên. */
     auditOf: (kind: 'case' | 'task' | 'customer' | 'document' | 'user' | 'department', id: string): AuditInfo => {
       const a = sysAudit[`${kind}:${id}`] ?? {};
@@ -338,24 +367,8 @@ function useStoreValue() {
       mapAppFields(rel.appB, (f) => f.map((x) => (x.relationId === id && x.side === 'b' ? { ...x, label: labelB } : x)));
     },
     deleteRelation: removeRelation,
-    /** Đặt các bản ghi liên kết của một bản ghi theo một quan hệ; tự giữ đúng ràng buộc 1-1, 1-n, n-1. */
-    setRelationLinks: (relId: string, side: 'a' | 'b', recordId: string, otherIds: string[]) => {
-      const rel = relations.find((r) => r.id === relId);
-      if (!rel) return;
-      const other = side === 'a' ? 'b' : 'a';
-      const ids = isMany(rel.type, side) ? otherIds : otherIds.slice(0, 1);
-      if (API_ENABLED) sync(() => api('PUT', `/relations/${relId}/links`, { side, recordId, ids }));
-      const key = (x: RelationLink, sd: 'a' | 'b') => (sd === 'a' ? x.aId : x.bId);
-      setRelationLinks((all) => {
-        let next = all.filter((x) => !(x.relId === relId && key(x, side) === recordId));
-        for (const oid of ids) {
-          // Bên kia chỉ được một liên kết thì gỡ liên kết cũ của bản ghi đó.
-          if (!isMany(rel.type, other)) next = next.filter((x) => !(x.relId === relId && key(x, other) === oid));
-          next.push(side === 'a' ? { relId, aId: recordId, bId: oid } : { relId, aId: oid, bId: recordId });
-        }
-        return next;
-      });
-    },
+    setRelationLinks: updateLinks,
+    linkByApps,
     customApps,
     customRecords,
     addCustomApp: (app: Omit<CustomApp, 'id'>) => {
@@ -564,9 +577,12 @@ function useStoreValue() {
     /** Bắt đầu cuộc gọi: thanh cuộc gọi ghim trên cùng cho tới khi bấm Kết thúc. Gọi thật qua tổng đài (FreePBX) sẽ nối vào đây. */
     startCall: (phone: string, name: string, caseNum?: string) => {
       if (activeCall) return;
+      const customer = matchCustomer(customers, { phone, email: '' });
       // Mọi cuộc gọi đều được ghi nhận (kể cả không gắn với case) để thống kê ở trang chủ.
       const logId = createId('call');
       setCaseCalls((list) => [{ id: logId, parentCaseNum: caseNum ?? '', phone, caller: ME, callee: name, calledAt: `${nowClock()} · ${fmtDay(TODAY)}`, duration: 'Đang gọi', status: 'Đang gọi' }, ...list]);
+      // Cuộc gọi thuộc về khách hàng (quan hệ n-1) để xem lịch sử tương tác ở bản ghi khách hàng.
+      if (customer) linkByApps('customers', 'calls', 'b', logId, [customer.id]);
       setActiveCall({ phone, name, startedAt: Date.now(), caseNum, logId });
     },
     endCall: () => {

@@ -162,7 +162,7 @@ const routeOf = (app: string, id: string) => (app in APPS ? `${APPS[app as keyof
 
 /** Tab cho các trường quan hệ phía "nhiều" đã bật "Hiển thị dạng tab": mỗi trường một tab liệt kê bản ghi liên kết. */
 export function useRelationTabs(appKey: string, recordId: string) {
-  const { relations, relationLinks, customApps, customRecords } = useStore();
+  const { relations, relationLinks, customApps, customRecords, chats, caseCalls } = useStore();
   const fieldsOf = useFieldsOf();
   const { optionsOf } = useAppDirectory();
   const relation = useRelationRows(recordId);
@@ -185,6 +185,8 @@ export function useRelationTabs(appKey: string, recordId: string) {
 
   /** Vài dòng phụ cho bản ghi của app tùy chỉnh: các trường văn bản/số/ngày đang hiện, bỏ tên và trường tự điền. */
   const linesFor = (app: string, id: string) => {
+    if (app === 'chats') { const c = chats.find((x) => x.id === id); return c ? [{ label: 'Trạng thái', value: c.status }, { label: 'Agent', value: c.agent || '—' }] : []; }
+    if (app === 'calls') { const c = caseCalls.find((x) => x.id === id); return c ? [{ label: 'Người gọi', value: c.caller }, { label: 'Thời lượng', value: c.duration }] : []; }
     const a = customApps.find((x) => x.id === app);
     const r = customRecords.find((x) => x.id === id);
     if (!a || !r) return [];

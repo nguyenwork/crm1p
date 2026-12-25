@@ -1,5 +1,7 @@
 // Dữ liệu mẫu cho app tùy chỉnh (chế độ không nối API): app "Hợp đồng" loại Chứng từ, 20 hợp đồng gắn với 7 khách hàng.
 // Khớp với backend/src/demo-data.ts (dùng khi nối API).
+import { CASES, CASE_CALLS, CUSTOMERS } from './mock';
+import { CHATS, matchCustomer } from './chats';
 import { type CustomApp, type CustomField, type CustomRecord, type CustomRelation, type RelationLink } from '../apps/custom';
 
 const auto = (id: string, label: string, kind: 'datetime' | 'user'): CustomField => ({ id, label, kind, system: true, auto: true });
@@ -25,9 +27,26 @@ export const SEED_CUSTOM_APPS: CustomApp[] = [{
 }];
 
 /** Quan hệ 1-n: một khách hàng có nhiều hợp đồng; hợp đồng hiển thị thành tab ở màn chi tiết khách hàng. */
-export const SEED_RELATIONS: CustomRelation[] = [{ id: 'rel-hd-kh', appA: 'customers', appB: 'hop-dong', type: '1-n', nameA: 'contracts', nameB: 'customer' }];
+export const SEED_RELATIONS: CustomRelation[] = [
+  { id: 'rel-hd-kh', appA: 'customers', appB: 'hop-dong', type: '1-n', nameA: 'contracts', nameB: 'customer' },
+  // Một khách hàng có thể chat nhiều lần; một cuộc chat có thể phát sinh nhiều case.
+  { id: 'rel-chat-kh', appA: 'customers', appB: 'chats', type: '1-n', nameA: 'chats', nameB: 'customer' },
+  { id: 'rel-chat-case', appA: 'chats', appB: 'cases', type: '1-n', nameA: 'cases', nameB: 'chat' },
+  // Cuộc gọi thuộc về một khách hàng: lịch sử tương tác nằm ở bản ghi khách hàng.
+  { id: 'rel-call-kh', appA: 'customers', appB: 'calls', type: '1-n', nameA: 'calls', nameB: 'customer' },
+];
 export const SEED_RELATION_FIELDS: Record<string, CustomField[]> = {
-  customers: [{ id: 'contracts', label: 'Hợp đồng', kind: 'relation', relationId: 'rel-hd-kh', side: 'a', showTab: true }],
+  customers: [
+    { id: 'contracts', label: 'Hợp đồng', kind: 'relation', relationId: 'rel-hd-kh', side: 'a', showTab: true },
+    { id: 'chats', label: 'Chat', kind: 'relation', relationId: 'rel-chat-kh', side: 'a', showTab: true },
+    { id: 'calls', label: 'Cuộc gọi', kind: 'relation', relationId: 'rel-call-kh', side: 'a', showTab: true },
+  ],
+  chats: [
+    { id: 'customer', label: 'Khách hàng', kind: 'relation', relationId: 'rel-chat-kh', side: 'b' },
+    { id: 'cases', label: 'Case', kind: 'relation', relationId: 'rel-chat-case', side: 'a', showTab: true },
+  ],
+  cases: [{ id: 'chat', label: 'Chat', kind: 'relation', relationId: 'rel-chat-case', side: 'b' }],
+  calls: [{ id: 'customer', label: 'Khách hàng', kind: 'relation', relationId: 'rel-call-kh', side: 'b' }],
 };
 
 // [khách hàng, số hợp đồng, loại, giá trị, ngày ký, ngày đáo hạn, trạng thái, file, ghi chú, tạo lúc]
@@ -60,4 +79,10 @@ export const SEED_CUSTOM_RECORDS: CustomRecord[] = ROWS.map(([, name, type, valu
   createdAt: created, createdBy: 'Trần Hải Nguyên', updatedAt: created, updatedBy: 'Trần Hải Nguyên',
 }));
 
-export const SEED_RELATION_LINKS: RelationLink[] = ROWS.map(([customerId], i) => ({ relId: 'rel-hd-kh', aId: customerId, bId: `hd-${i + 1}` }));
+const customerOfCase = (num: string) => { const name = CASES.find((c) => c.num === num)?.customer; return CUSTOMERS.find((c) => c.name === name)?.id; };
+export const SEED_RELATION_LINKS: RelationLink[] = [
+  ...ROWS.map(([customerId], i): RelationLink => ({ relId: 'rel-hd-kh', aId: customerId, bId: `hd-${i + 1}` })),
+  ...CHATS.flatMap((chat): RelationLink[] => { const c = matchCustomer(CUSTOMERS, chat); return c ? [{ relId: 'rel-chat-kh', aId: c.id, bId: chat.id }] : []; }),
+  { relId: 'rel-chat-case', aId: 'chat-5', bId: '12335' },
+  ...CASE_CALLS.flatMap((call): RelationLink[] => { const id = customerOfCase(call.parentCaseNum) ?? matchCustomer(CUSTOMERS, { phone: call.phone, email: '' })?.id; return id ? [{ relId: 'rel-call-kh', aId: id, bId: call.id }] : []; }),
+];

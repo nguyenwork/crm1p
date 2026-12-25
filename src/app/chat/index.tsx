@@ -18,7 +18,11 @@ export const clockOf = (stamp: string) => stamp.split(' · ')[0];
 export const statusColor = (s: ChatStatus) => (s === 'Đang mở' ? C.green : s === 'Hàng chờ' ? tones.orange.fg : C.muted);
 
 export default function Chat() {
-  const { chats, currentUser } = useStore();
+  const { chats, currentUser, relations, relationLinks } = useStore();
+  const caseCount = (chatId: string) => {
+    const rel = relations.find((r) => r.appA === 'chats' && r.appB === 'cases');
+    return rel ? relationLinks.filter((l) => l.relId === rel.id && l.aId === chatId).length : 0;
+  };
   const me = currentUser?.name ?? ME;
   const [tab, setTab] = useState<Tab>('mine');
   const mine = chats.filter((c) => c.status === 'Đang mở' && c.agent === me);
@@ -52,13 +56,13 @@ export default function Chat() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <T size={12.5} color={c.unread ? C.ink : C.sub} w={c.unread ? 600 : 400} numberOfLines={1} style={{ flex: 1 }}>{lastLine(c)}</T>
                 {c.unread > 0 && (
-                  <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: C.greenDark, alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
                     <T size={11} w={700} color={C.white}>{c.unread}</T>
                   </View>
                 )}
               </View>
               {tab === 'queue' && <T size={11.5} color={tones.orange.fg}>Đang chờ từ {clockOf(c.startedAt)} · {c.department}</T>}
-              {c.caseNum && <T size={11.5} color={C.muted}>Đã tạo Case {c.caseNum}</T>}
+              {caseCount(c.id) > 0 && <T size={11.5} color={C.muted}>{caseCount(c.id)} case liên quan</T>}
             </View>
           </Pressable>
         ))}

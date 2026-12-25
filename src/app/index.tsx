@@ -89,8 +89,8 @@ export default function Login() {
 
           <View style={s.options}>
             <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: remember }} onPress={() => setRemember(!remember)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={[s.check, remember && { backgroundColor: C.mint, borderColor: C.mint }]}>
-                {remember && <Icon name="check" size={14} color={C.greenInk} width={2.4} />}
+              <View style={[s.check, remember && { backgroundColor: C.accent, borderColor: C.accent }]}>
+                {remember && <Icon name="check" size={14} color={C.white} width={2.4} />}
               </View>
               <T size={13}>Ghi nhớ đăng nhập</T>
             </Pressable>
@@ -99,8 +99,8 @@ export default function Login() {
 
           <View style={{ flexDirection: 'row', gap: 12, marginTop: 22 }}>
             <Pressable accessibilityRole="button" onPress={submit} style={s.primary}>
-              <T size={16} w={600} color={C.greenInk}>Đăng nhập</T>
-              <Icon name="arrow" size={18} color={C.greenInk} width={2} />
+              <T size={16} w={600} color={C.white}>Đăng nhập</T>
+              <Icon name="arrow" size={18} color={C.white} width={2} />
             </Pressable>
             <Pressable accessibilityLabel="Đăng nhập bằng sinh trắc học" onPress={biometric} style={s.bioButton}>
               <Icon name="finger" size={24} color={C.greenDark} />
@@ -127,7 +127,7 @@ export default function Login() {
         <View style={[s.dialogIcon, { backgroundColor: C.redSoft }]}><Icon name="alert" size={28} color={C.red} /></View>
         <T size={18} w={700} style={s.dialogTitle}>{message && API_ENABLED ? 'Không đăng nhập được' : 'Sai tên đăng nhập hoặc mật khẩu'}</T>
         <T color={C.muted} style={s.dialogText}>{message && API_ENABLED ? message : 'Vui lòng kiểm tra lại thông tin. Nếu quên mật khẩu, hãy liên hệ IT hoặc Admin.'}</T>
-        <Pressable onPress={() => { setDialog(null); setMessage(''); }} style={[s.dialogButton, { backgroundColor: C.mint }]}><T size={15} w={600} color={C.greenInk}>Thử lại</T></Pressable>
+        <Pressable onPress={() => { setDialog(null); setMessage(''); }} style={[s.dialogButton, { backgroundColor: C.accent }]}><T size={15} w={600} color={C.white}>Thử lại</T></Pressable>
       </Dialog>
 
       <Dialog visible={dialog === 'bio'} onClose={() => setDialog(null)}>
@@ -156,7 +156,7 @@ const s = StyleSheet.create({
   eye: { position: 'absolute', right: 0, top: 0, width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
   options: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 },
   check: { width: 20, height: 20, borderRadius: R.control, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
-  primary: { flex: 1, height: 52, borderRadius: R.button, backgroundColor: C.mint, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  primary: { flex: 1, height: 52, borderRadius: R.button, backgroundColor: C.accent, boxShadow: '0 6px 16px rgba(47,95,216,0.28)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   bioButton: { width: 52, height: 52, borderRadius: R.button, borderWidth: 1, borderColor: C.line, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
   contact: { flex: 1, height: 44, borderWidth: 1, borderColor: C.line, borderRadius: R.control, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   scrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.42)' },

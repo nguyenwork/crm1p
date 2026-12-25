@@ -144,9 +144,10 @@ export function SearchBox(props: TextInputProps) {
 }
 
 export function Chip({ label, count, active, onPress }: { label: string; count?: number; active: boolean; onPress: () => void }) {
-  const color = active ? C.greenInk : C.sub;
+  const color = active ? C.accentInk : C.sub;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={[s.chip, { backgroundColor: active ? C.mint : C.soft }]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress}
+      style={[s.chip, { backgroundColor: active ? C.accentSoft : C.white, borderWidth: 1, borderColor: active ? C.accent : C.lineSoft }]}>
       <T size={12.5} w={600} color={color}>{label}</T>
       {count !== undefined && <T size={12.5} w={600} color={color} style={{ opacity: 0.65 }}>{count}</T>}
     </Pressable>
@@ -241,7 +242,7 @@ export function Tabs<K extends string>({ tabs, value, onChange }: { tabs: [K, st
       <ScrollView horizontal showsHorizontalScrollIndicator={false} scrollEnabled={tabs.length > 3}>
         {tabs.map(([k, label, count]) => (
           <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: k === value }} onPress={() => onChange(k)}
-            style={[s.tab, { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: tabWidth ?? `${100 / Math.min(3, tabs.length)}%` }, k === value && { borderColor: C.green }]}>
+            style={[s.tab, { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: tabWidth ?? `${100 / Math.min(3, tabs.length)}%` }, k === value && { borderColor: C.accent }]}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 3 }}>
               <T size={13} w={600} color={k === value ? C.ink : C.muted} numberOfLines={1}>{label}</T>
               {count !== undefined && <T size={12} w={500} color={C.muted}>({count})</T>}
@@ -433,9 +434,9 @@ const s = StyleSheet.create({
 // ---- Nút: 3 mức nhấn mạnh (chính / phụ / nguy hiểm) ----
 export function Button({ label, onPress, variant = 'secondary', style }: { label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger' | 'dangerOutline'; style?: StyleProp<ViewStyle> }) {
   const { scale, onPressIn, onPressOut } = usePressScale(0.97);
-  // Kiểu "navbar": viên thuốc, viền đậm 1.5, nút chính nền đen (giống tab đang chọn của thanh điều hướng).
+  // Viên thuốc; nút chính nền màu nhấn (accent), nút phụ viền mảnh.
   const look = {
-    primary: { bg: C.ink, fg: C.white, border: C.ink },
+    primary: { bg: C.accent, fg: C.white, border: C.accent },
     secondary: { bg: C.white, fg: C.ink, border: C.ink },
     danger: { bg: C.red, fg: '#FFFFFF', border: C.red },
     dangerOutline: { bg: C.white, fg: C.red, border: C.red },

@@ -13,6 +13,13 @@ const audit4: FieldDef[] = [
 
 type SystemApp = { id: string; name: string; type: string; icon: string; comments: boolean; backing: 'table' | 'records' | 'external'; sortField: string; sortOrder: 'asc' | 'desc'; search: string[]; fields: FieldDef[] };
 
+/** Quan hệ giữa app hệ thống (khớp src/data/customApps.ts của app): chat/cuộc gọi thuộc về khách hàng, một chat có nhiều case. */
+const SYSTEM_RELATIONS: { a: string; b: string; type: '1-n'; nameA: string; nameB: string; labelA: string; labelB: string; tabA?: boolean }[] = [
+  { a: 'customers', b: 'chats', type: '1-n', nameA: 'chats', nameB: 'customer', labelA: 'Chat', labelB: 'Khách hàng', tabA: true },
+  { a: 'chats', b: 'cases', type: '1-n', nameA: 'cases', nameB: 'chat', labelA: 'Case', labelB: 'Chat', tabA: true },
+  { a: 'customers', b: 'calls', type: '1-n', nameA: 'calls', nameB: 'customer', labelA: 'Cuộc gọi', labelB: 'Khách hàng', tabA: true },
+];
+
 /** Khớp các app hệ thống của crm1p (src/apps/registry.ts, src/apps/systemFields.ts). */
 export const SYSTEM_APPS: SystemApp[] = [
   {
@@ -27,6 +34,14 @@ export const SYSTEM_APPS: SystemApp[] = [
       { name: 'note', label: 'Ghi chú', kind: 'longtext' },
       ...audit4,
     ],
+  },
+  {
+    id: 'chats', name: 'Chat', type: 'record', icon: 'chat', comments: false, backing: 'external', sortField: 'createdAt', sortOrder: 'desc', search: ['name'],
+    fields: [t('name', 'Tên khách', { required: true }), { name: 'phone', label: 'Số điện thoại', kind: 'phone' }, { name: 'email', label: 'Email', kind: 'email' }, { name: 'status', label: 'Trạng thái', kind: 'select', options: ['Hàng chờ', 'Đang mở', 'Đã đóng'] }, ...audit4],
+  },
+  {
+    id: 'calls', name: 'Cuộc gọi', type: 'record', icon: 'phone', comments: false, backing: 'external', sortField: 'createdAt', sortOrder: 'desc', search: ['name'],
+    fields: [t('name', 'Người nhận', { required: true }), { name: 'phone', label: 'Số điện thoại', kind: 'phone' }, { name: 'status', label: 'Trạng thái', kind: 'select', options: ['Đang gọi', 'Đã kết thúc'] }, ...audit4],
   },
   {
     id: 'cases', name: 'Case', type: 'workItem', icon: 'case', comments: true, backing: 'external', sortField: 'createdAt', sortOrder: 'desc', search: ['name'],
@@ -76,6 +91,13 @@ export async function seed(db: Db, env: Record<string, string | undefined> = pro
       await tx.query('insert into apps (id, name, type, icon, comments, is_system, backing, sort_field, sort_order, search_fields) values ($1,$2,$3,$4,$5,true,$6,$7,$8,$9)',
         [a.id, a.name, a.type, a.icon, a.comments, a.backing, a.sortField, a.sortOrder, a.search]);
       await insertFields(tx, a.id, a.fields.map((f) => ({ ...f, system: true })));
+    }
+    for (const r of SYSTEM_RELATIONS) {
+      if ((await tx.query('select 1 from relations where app_a = $1 and app_b = $2 and name_a = $3', [r.a, r.b, r.nameA])).rows.length) continue;
+      const id = (await tx.query<{ id: string }>('insert into relations (app_a, app_b, type, name_a, name_b) values ($1,$2,$3,$4,$5) returning id', [r.a, r.b, r.type, r.nameA, r.nameB])).rows[0].id;
+      await insertFields(tx, r.a, [{ name: r.nameA, label: r.labelA, kind: 'relation', relationId: id, side: 'a' }], await nextPosition(tx, r.a));
+      if (r.tabA) await tx.query('update fields set show_tab = true where app_id = $1 and name = $2', [r.a, r.nameA]);
+      await insertFields(tx, r.b, [{ name: r.nameB, label: r.labelB, kind: 'relation', relationId: id, side: 'b' }], await nextPosition(tx, r.b));
     }
     const hasUser = (await tx.query('select 1 from users limit 1')).rows.length > 0;
     const username = env.ADMIN_USERNAME;

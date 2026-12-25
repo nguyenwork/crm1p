@@ -10,6 +10,12 @@ Luồng nghiệp vụ:
 4. Agent bấm **Tạo case**: form có sẵn tiêu đề, nguồn "Chat", lý do liên hệ và khách hàng (nếu khớp); case được gắn với cuộc chat.
 5. **Đóng chat** khi xong. Trang chủ hiện số **Chat đang mở** của chính người dùng.
 
+## Chat và Cuộc gọi là app hệ thống có quan hệ
+- **Chat** (`/chat`): n-1 với **Khách hàng** (một khách chat nhiều lần), 1-n với **Case** (một chat có thể phát sinh nhiều case). Chat khớp khách theo SĐT/email; khi nhận chat hoặc tạo case, app tự nối quan hệ.
+- **Cuộc gọi** (`/calls`): n-1 với **Khách hàng**; cuộc gọi bấm từ app tự gắn khách theo số điện thoại.
+- Ở bản ghi khách hàng có tab **Chat** và **Cuộc gọi** (lịch sử tương tác); ở chat có tab **Case**; ở case có trường **Chat**. Tên/nhãn/thứ tự các trường quan hệ chỉnh được ở Cài đặt, Quản lý app như mọi app khác.
+- Backend (`seed.ts`) tự tạo app `chats`, `calls` và 3 quan hệ khi khởi động; dữ liệu chat/cuộc gọi vẫn là dữ liệu mẫu trong app.
+
 ## Khi nối Rocket.Chat
 Chỉ cần thay nguồn dữ liệu của `chats` trong store bằng API; giao diện giữ nguyên.
 Backend đã có sẵn (chưa dùng bởi app, có test) trong `backend/src/routes/chat.ts`:

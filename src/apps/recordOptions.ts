@@ -18,6 +18,8 @@ export function useAppDirectory() {
       case 'tasks': return s.tasks.map((t) => ({ id: t.id, label: t.title }));
       case 'users': return s.users.map((u) => ({ id: u.id, label: u.name }));
       case 'departments': return s.departments.map((d) => ({ id: d.id, label: d.name }));
+      case 'chats': return s.chats.map((c) => ({ id: c.id, label: `${c.visitorName} · ${c.startedAt}` }));
+      case 'calls': return s.caseCalls.map((c) => ({ id: c.id, label: `${c.callee || c.phone} · ${c.calledAt}` }));
       case 'documents': return s.customerDocuments.map((d) => ({ id: d.id, label: `${d.documentType} ${d.number}` }));
       default: return s.customRecords.filter((r) => r.appId === key).map((r) => ({ id: r.id, label: r.values.name || r.id }));
     }

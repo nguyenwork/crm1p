@@ -7,7 +7,7 @@ import { Icon, type IconName } from './Icon';
 import { T } from './ui';
 import { useStore } from '../data/store';
 
-export const TOP_NAV_ROUTES = ['/home', '/customers', '/cases', '/chat', '/tasks', '/users', '/departments', '/documents', '/settings'] as const;
+export const TOP_NAV_ROUTES = ['/home', '/customers', '/cases', '/chat', '/calls', '/tasks', '/users', '/departments', '/documents', '/settings'] as const;
 
 const items: { href: '/home' | '/customers' | '/cases'; icon: IconName; label: string }[] = [
   { href: '/home', icon: 'home', label: 'Trang chủ' },
@@ -164,6 +164,7 @@ export function BottomNav() {
                 <ModuleRow icon="users" label="Khách hàng" active={path === '/customers'} onPress={() => navigate('/customers')} />
                 <ModuleRow icon="case" label="Case" active={path === '/cases'} onPress={() => navigate('/cases')} />
                 <ModuleRow icon="task" label="Task" active={path === '/tasks'} onPress={() => navigate('/tasks')} />
+                <ModuleRow icon="phone" label="Cuộc gọi" active={path.startsWith('/calls')} onPress={() => navigate('/calls')} />
                 <ModuleRow icon="chat" label="Chat" active={path.startsWith('/chat')} onPress={() => navigate('/chat')} />
                 <ModuleRow icon="document" label="Giấy tờ" active={path === '/documents'} onPress={() => navigate('/documents')} />
               </View>

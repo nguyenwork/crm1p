@@ -25,5 +25,7 @@ export const SYSTEM_FIELDS: Record<AppId, CustomField[]> = {
     f('position', 'Chức vụ'), f('username', 'Tên đăng nhập'), f('password', 'Mật khẩu'), f('email', 'Email', 'email'), f('phone', 'Điện thoại', 'phone'),
     f('department', 'Bộ phận', 'department'), f('access', 'Quyền truy cập', 'select'), f('active', 'Hoạt động', 'select'),
   ],
+  chats: [f('visitorName', 'Tên khách'), f('phone', 'Điện thoại', 'phone'), f('email', 'Email', 'email'), f('status', 'Trạng thái', 'select', ['Hàng chờ', 'Đang mở', 'Đã đóng']), f('agent', 'Agent phụ trách'), f('department', 'Bộ phận', 'department'), f('startedAt', 'Bắt đầu lúc')],
+  calls: [f('callee', 'Người nhận'), f('phone', 'Điện thoại', 'phone'), f('caller', 'Người gọi'), f('calledAt', 'Thời điểm gọi'), f('duration', 'Thời lượng'), f('status', 'Trạng thái', 'select', ['Đang gọi', 'Đã kết thúc', 'Đã kết nối', 'Đã ghi nhận cuộc gọi']), f('case', 'Case')],
   departments: [f('description', 'Mô tả', 'longtext'), f('caseCount', 'Số lượng case')],
 };

@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BottomNav, TOP_NAV_ROUTES } from '../components/BottomNav';
 import { API_ENABLED } from '../api/client';
+import { ChatBubbles } from '../components/chatbubbles';
 import { CallShell, EmailComposerHost } from '../components/callemail';
 import { T } from '../components/ui';
 import { StoreProvider, useStore } from '../data/store';
@@ -48,6 +49,7 @@ export default function RootLayout() {
           ))}
         </Stack>
         {showBottomNav && <BottomNav />}
+        <ChatBubbles />
         <AuthGate />
         <EmailComposerHost />
         </CallShell>

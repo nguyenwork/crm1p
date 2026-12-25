@@ -9,14 +9,13 @@ import { useStore } from '../data/store';
 
 export const TOP_NAV_ROUTES = ['/home', '/customers', '/cases', '/chat', '/tasks', '/users', '/departments', '/documents', '/settings'] as const;
 
-const items: { href: '/home' | '/customers' | '/cases' | '/chat'; icon: IconName; label: string }[] = [
+const items: { href: '/home' | '/customers' | '/cases'; icon: IconName; label: string }[] = [
   { href: '/home', icon: 'home', label: 'Trang chủ' },
   { href: '/customers', icon: 'users', label: 'Khách hàng' },
   { href: '/cases', icon: 'case', label: 'Case' },
-  { href: '/chat', icon: 'chat', label: 'Chat' },
 ];
 
-type TabKey = '/home' | '/customers' | '/cases' | '/chat' | 'more';
+type TabKey = '/home' | '/customers' | '/cases' | 'more';
 type LayoutRect = { x: number; width: number };
 
 // Web không có native driver của Animated; dùng JS driver để không bị cảnh báo.
@@ -165,6 +164,7 @@ export function BottomNav() {
                 <ModuleRow icon="users" label="Khách hàng" active={path === '/customers'} onPress={() => navigate('/customers')} />
                 <ModuleRow icon="case" label="Case" active={path === '/cases'} onPress={() => navigate('/cases')} />
                 <ModuleRow icon="task" label="Task" active={path === '/tasks'} onPress={() => navigate('/tasks')} />
+                <ModuleRow icon="chat" label="Chat" active={path.startsWith('/chat')} onPress={() => navigate('/chat')} />
                 <ModuleRow icon="document" label="Giấy tờ" active={path === '/documents'} onPress={() => navigate('/documents')} />
               </View>
 

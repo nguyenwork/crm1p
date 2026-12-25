@@ -1,6 +1,6 @@
 import { GUTTER, HEADER_GUTTER, LABEL_COL } from '../layout';
 import { router, type Href } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
 import { Animated, Easing, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextProps, type ViewStyle, type StyleProp } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACTIVE_THEME, avatarTones, C, R, tones, type Tone } from '../theme';
@@ -484,8 +484,18 @@ export function ActionRow({ phone, email, onCall, onEmail, menu }: {
 }
 
 // ---- Nút nổi (hành động chính của màn danh sách), nằm trên thanh điều hướng, gần ngón cái ----
+// Màn nào có nút nổi thì đăng ký ở đây để các thành phần nổi khác (bong bóng chat) tự xếp phía trên nút đó.
+let fabCount = 0;
+const fabListeners = new Set<() => void>();
+const setFabCount = (n: number) => { fabCount = n; fabListeners.forEach((l) => l()); };
+export function useHasFab() {
+  return useSyncExternalStore((cb) => { fabListeners.add(cb); return () => { fabListeners.delete(cb); }; }, () => fabCount > 0, () => false);
+}
+export const FAB_SIZE = 56;
+
 export function Fab({ label, onPress }: { label: string; onPress: () => void }) {
   const { bottom } = useSafeAreaInsets();
+  useEffect(() => { setFabCount(fabCount + 1); return () => setFabCount(fabCount - 1); }, []);
   const { scale, onPressIn, onPressOut } = usePressScale(0.94);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut}

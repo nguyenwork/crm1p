@@ -196,6 +196,12 @@ export async function recordsRoutes(app: FastifyInstance) {
     return (await recordsJson(db, fields, [cur]))[0];
   });
 
+  // Toàn bộ liên kết của mọi quan hệ (kể cả giữa các app hệ thống có dữ liệu ở phía app) để app dựng lại sau khi tải.
+  app.get('/relation-links', { preHandler: authenticate }, async () => {
+    const r = await db.query<{ relation_id: string; a_id: string; b_id: string }>('select relation_id, a_id, b_id from record_links');
+    return { items: r.rows.map((x) => ({ relId: x.relation_id, aId: x.a_id, bId: x.b_id })) };
+  });
+
   // Đặt liên kết theo quan hệ, không cần bản ghi nằm ở server (dùng cho app có dữ liệu ở phía app, hoặc người dùng/bộ phận).
   app.put<{ Params: { id: string } }>('/relations/:id/links', { preHandler: requireWrite }, async (req) => {
     const rid = z.string().uuid().parse(req.params.id);

@@ -293,15 +293,18 @@ export default function CustomerDetail() {
     return (!documentRange || Boolean(issue && inRange(issue, documentRange)))
       && `${document.documentType} ${document.number} ${document.issuingPlace}`.toLowerCase().includes(documentQ);
   });
-  const documentStatusesAvailable = ['Hết hạn', 'Thay thế', 'Đang hoạt động'];
+  const documentStatusesAvailable = ['Đang hoạt động', 'Hết hạn', 'Thay thế'];
+  const documentRank = (status: string) => documentStatusesAvailable.indexOf(status);
   const documentFilterStatuses = documentStatusesAvailable.map((status) => ({
     key: status,
     dot: status === 'Đang hoạt động' ? documentStatusDots.active : status === 'Hết hạn' ? documentStatusDots.expired : documentStatusDots.replaced,
     count: matchedDocuments.filter((document) => getCustomerDocumentStatus(document, customerDocuments) === status).length,
   }));
-  const visibleDocuments = matchedDocuments.filter((document) =>
-    documentStatuses.length === 0 || documentStatuses.includes(getCustomerDocumentStatus(document, customerDocuments)),
-  );
+  // Giấy tờ đang hoạt động xếp trước, rồi hết hạn, thay thế; cùng trạng thái thì mới tạo trước.
+  const visibleDocuments = matchedDocuments
+    .filter((document) => documentStatuses.length === 0 || documentStatuses.includes(getCustomerDocumentStatus(document, customerDocuments)))
+    .sort((a, b) => documentRank(getCustomerDocumentStatus(a, customerDocuments)) - documentRank(getCustomerDocumentStatus(b, customerDocuments))
+      || (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
 
   const taskQ = taskQuery.trim().toLowerCase();
   const taskRange = dateRange(taskDate);

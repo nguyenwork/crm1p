@@ -3,29 +3,23 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { CaseFormSheet } from '../../components/forms';
 import { Icon } from '../../components/Icon';
-import { LayoutTable } from '../../components/layouttable';
-import { useRelationTabs } from '../../components/relations';
-import { AuditFrame, Avatar, Badge, BottomBar, Button, ConfirmDialog, DetailHeader, Empty, font, initials, Screen, Tabs, T } from '../../components/ui';
+import { AuditFrame, Avatar, Badge, BottomBar, Button, ConfirmDialog, DetailHeader, Empty, font, initials, Screen, T } from '../../components/ui';
 import { matchCustomer } from '../../data/chats';
 import { useStore } from '../../data/store';
 import { avatarTones, C, tones } from '../../theme';
 import { GUTTER } from '../../layout';
 
-type Tab = string;
-
 export default function ChatDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { chats, customers, relations, relationLinks, takeChat, sendChatMessage, closeChat, markChatRead, linkByApps } = useStore();
   const chat = chats.find((c) => c.id === id);
-  const relTabs = useRelationTabs('chats', id as string);
-  const [tab, setTab] = useState<Tab>('chat');
   const [text, setText] = useState('');
   const [creating, setCreating] = useState(false);
   const [closing, setClosing] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => { if (chat?.unread) markChatRead(chat.id); }, [chat?.id, chat?.unread]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [chat?.messages.length, tab]);
+  useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [chat?.messages.length]);
 
   if (!chat) return <Screen><DetailHeader title="Chat" fallback="/chat" /><Empty text="Không tìm thấy cuộc chat." /></Screen>;
 
@@ -58,7 +52,7 @@ export default function ChatDetail() {
               </View>
             </View>
             <T size={12} color={C.sub} numberOfLines={1}>{[chat.phone, chat.email].filter(Boolean).join(' · ') || 'Chưa có SĐT/email'}</T>
-            {!customer && <T size={12} color={C.muted}>Chưa khớp khách hàng nào. Chọn khách hàng ở tab Thông tin.</T>}
+            {!customer && <T size={12} color={C.muted}>Số điện thoại/email này chưa có trong danh sách khách hàng.</T>}
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {chat.status === 'Hàng chờ' && <Button variant="primary" label="Nhận chat" onPress={() => takeChat(chat.id)} />}
@@ -66,12 +60,9 @@ export default function ChatDetail() {
             {chat.status === 'Đang mở' && <Button label="Đóng chat" onPress={() => setClosing(true)} />}
           </View>
           <AuditFrame createdAt={chat.startedAt} createdBy={chat.visitorName} updatedAt={last?.at} updatedBy={last?.author} />
-          <Tabs value={tab} onChange={setTab}
-            tabs={[['chat', 'Hội thoại', chat.messages.length], ['info', 'Thông tin'], ...(relTabs.tabs as [string, string, number][])]} />
         </View>
 
-        {tab === 'chat' && (
-          <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingVertical: 14, gap: 8 }}>
+        <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingVertical: 14, gap: 8 }}>
             {chat.messages.map((m) => m.from === 'system' ? (
               <T key={m.id} size={11.5} color={C.muted} style={{ textAlign: 'center', marginVertical: 4 }}>{m.text}</T>
             ) : (
@@ -86,28 +77,9 @@ export default function ChatDetail() {
                 </View>
               </View>
             ))}
-          </ScrollView>
-        )}
-        {tab !== 'chat' && (
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingVertical: 14, gap: 12 }}>
-            {tab === 'info' && (
-              <LayoutTable app="chats" recordId={chat.id} rows={[
-                { key: 'visitorName', label: 'Tên khách', value: chat.visitorName, locked: true },
-                { key: 'phone', label: 'Điện thoại', value: chat.phone, locked: true },
-                { key: 'email', label: 'Email', value: chat.email, locked: true },
-                { key: 'status', label: 'Trạng thái', value: chat.status, locked: true },
-                { key: 'agent', label: 'Agent phụ trách', value: chat.agent || '—', locked: true },
-                { key: 'department', label: 'Bộ phận', value: chat.department, locked: true },
-                { key: 'startedAt', label: 'Bắt đầu lúc', value: chat.startedAt, locked: true },
-              ]} />
-            )}
-            {tab.startsWith('rel:') && relTabs.render(tab)}
-          </ScrollView>
-        )}
-        {relTabs.dialog}
+        </ScrollView>
 
-        {tab === 'chat' && (
-          <BottomBar>
+        <BottomBar>
             {chat.status === 'Đang mở' ? (
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
                 <TextInput value={text} onChangeText={setText} multiline placeholder="Nhập tin nhắn trả lời khách" placeholderTextColor={C.muted}
@@ -120,8 +92,7 @@ export default function ChatDetail() {
             ) : (
               <T size={12.5} color={C.muted} style={{ textAlign: 'center' }}>{chat.status === 'Hàng chờ' ? 'Nhận chat để trả lời khách.' : 'Cuộc chat đã đóng.'}</T>
             )}
-          </BottomBar>
-        )}
+        </BottomBar>
       </KeyboardAvoidingView>
 
       <ConfirmDialog visible={closing} title="Đóng cuộc chat?" message="Khách sẽ không nhắn tiếp được trong cuộc chat này." confirmLabel="Đóng chat"

@@ -174,6 +174,11 @@ describe('liên kết tới app có dữ liệu ở phía app và tab quan hệ'
     // khách hàng chưa có ở server: server vẫn nhận id do app gửi
     expect((await call('PUT', `/relations/${rel.id}/links`, staff, { side: 'a', recordId: 'customer-1', ids: [inv] })).status).toBe(200);
     expect((await call('GET', `/apps/hoa-don/records/${inv}`, staff)).body.customer).toEqual(['customer-1']);
+    // liên kết giữa app hệ thống (Khách hàng - Cuộc gọi) đọc lại được qua /relation-links
+    const callRel = (await call('GET', '/relations', staff)).body.items.find((r: { appA: string; appB: string }) => r.appA === 'customers' && r.appB === 'calls');
+    expect((await call('PUT', `/relations/${callRel.id}/links`, staff, { side: 'b', recordId: 'call-1-1', ids: ['customer-1'] })).status).toBe(200);
+    const all = (await call('GET', '/relation-links', staff)).body.items;
+    expect(all).toContainEqual({ relId: callRel.id, aId: 'customer-1', bId: 'call-1-1' });
     expect((await call('PUT', `/relations/${rel.id}/links`, staff, { side: 'b', recordId: inv, ids: ['customer-1', 'customer-2'] })).status).toBe(400);
     expect((await call('PUT', `/relations/${rel.id}/links`, viewer, { side: 'a', recordId: 'customer-1', ids: [] })).status).toBe(403);
     expect((await call('PUT', `/relations/${rel.id}/links`, staff, { side: 'a', recordId: 'customer-1', ids: ['khong-ton-tai'] })).status).toBe(400);

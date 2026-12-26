@@ -105,10 +105,11 @@ function useStoreValue() {
   });
 
   const reload = async () => {
-    const [meta, us, deps] = await Promise.all([
+    const [meta, us, deps, allLinks] = await Promise.all([
       api<{ apps: ApiApp[]; relations: ApiRelation[] }>('GET', '/apps'),
       api<{ items: ApiUser[] }>('GET', '/users'),
       api<{ items: { id: string; name: string; description: string }[] }>('GET', '/departments'),
+      api<{ items: RelationLink[] }>('GET', '/relation-links'),
     ]);
     const nextUsers = us.items.map(fromApiUser);
     latest.current.users = nextUsers;
@@ -137,6 +138,8 @@ function useStoreValue() {
         if (page * 100 >= res.total) break;
       }
     }));
+    // Liên kết giữa các app hệ thống (Khách hàng - Cuộc gọi/Chat, Chat - Case...) chỉ có ở bảng liên kết của server.
+    for (const l of allLinks.items) links.set(`${l.relId}|${l.aId}|${l.bId}`, l);
     // Quan hệ nối tới app hệ thống: trường quan hệ nằm ở extraFields của app đó.
     const sysRelFields: Record<string, CustomField[]> = {};
     for (const a of meta.apps.filter((x) => x.isSystem)) sysRelFields[a.id] = a.fields.filter((f) => f.kind === 'relation').map((f) => fromApiApp({ ...a, fields: [f] }).fields[0]);
@@ -284,6 +287,20 @@ function useStoreValue() {
     const current = relationLinks.filter((l) => l.relId === rel.id && (side === 'a' ? l.aId : l.bId) === recordId).map((l) => (side === 'a' ? l.bId : l.aId));
     updateLinks(rel.id, side, recordId, mode === 'add' ? [...new Set([...current, ...otherIds])] : otherIds);
   };
+  // Cuộc chat mới vào được nhận diện khách hàng theo SĐT/email và gắn ngay, agent không phải chọn.
+  const autoLinkedChats = useRef(new Set<string>());
+  useEffect(() => {
+    if (loading) return;
+    const rel = relations.find((r) => r.appA === 'customers' && r.appB === 'chats');
+    if (!rel) return;
+    for (const chat of chats) {
+      if (autoLinkedChats.current.has(chat.id)) continue;
+      autoLinkedChats.current.add(chat.id);
+      if (relationLinks.some((l) => l.relId === rel.id && l.bId === chat.id)) continue;
+      const customer = matchCustomer(customers, chat);
+      if (customer) linkByApps('customers', 'chats', 'b', chat.id, [customer.id]);
+    }
+  }, [chats, customers, relations, relationLinks, loading]); // eslint-disable-line react-hooks/exhaustive-deps
   return {
     loading,
     cases,

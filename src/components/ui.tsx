@@ -50,7 +50,7 @@ export function ListHeader({ title, subtitle, addLabel, onAdd }: { title: string
         <T size={16} w={600} numberOfLines={1}>{title}</T>
         <T size={12} color={C.muted} numberOfLines={1}>{subtitle}</T>
       </View>
-      <HeaderActions />
+      <HeaderActions showHome />
     </View>
   );
 }
@@ -67,7 +67,7 @@ export function DetailHeader({ title, fallback }: { title: string; fallback: Hre
       <View style={{ flex: 1 }}>
         <T size={16} w={600} numberOfLines={1}>{title}</T>
       </View>
-      <HeaderActions />
+      <HeaderActions showHome />
     </View>
   );
 }
@@ -84,7 +84,7 @@ export function HomeHeader() {
   );
 }
 
-function HeaderActions({ addLabel, onAdd }: { addLabel?: string; onAdd?: () => void }) {
+function HeaderActions({ addLabel, onAdd, showHome }: { addLabel?: string; onAdd?: () => void; showHome?: boolean }) {
   const { notifRead, markNotifRead, currentUser, signOut } = useStore();
   const meName = currentUser?.name ?? ME;
   const notification = usePopover();
@@ -92,6 +92,7 @@ function HeaderActions({ addLabel, onAdd }: { addLabel?: string; onAdd?: () => v
   return (
     <>
       {addLabel && <RoundButton filled icon="plus" label={addLabel} onPress={onAdd} disabled={!onAdd} />}
+      {showHome && <RoundButton icon="home" label="Về trang chủ" onPress={() => router.replace('/home')} />}
       <View ref={notification.ref} collapsable={false}>
         <Pressable accessibilityRole="button" accessibilityLabel="Thông báo" onPress={notification.open} style={s.round}>
           <Icon name="bell" size={18} />

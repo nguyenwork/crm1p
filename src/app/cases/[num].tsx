@@ -1,3 +1,4 @@
+import { API_ENABLED } from '../../api/client';
 import { WorkItemDetail } from '../../components/layouts';
 import { LayoutTable } from '../../components/layouttable';
 import { getApp } from '../../apps/registry';
@@ -54,6 +55,7 @@ export default function CaseDetail() {
     cases, customers, tasks, departments, users, caseEmails, caseCalls,
     setCaseStatus, updateCase, updateTask, deleteCase, startCall, composeEmail, addComment, caseActivity, currentUser,
     auditOf,
+    canDeleteRecords, canWriteRecords, canAssignRecords,
   } = useStore();
   const [tab, setTab] = useState<CaseTab>('info');
   const [form, setForm] = useState<CaseForm | null>(null);
@@ -70,17 +72,17 @@ export default function CaseDetail() {
   if (!item) return <Screen><DetailHeader title="Case" fallback="/cases" /><Empty text="Không tìm thấy case." /></Screen>;
 
   const related = tasks.filter((t) => t.caseNum === item.num);
-  const customer = customers.find((c) => c.name === item.customer);
+  const customer = customers.find((c) => item.customerId ? c.id === item.customerId : c.name === item.customer);
   const department = departments.find((d) => d.id === item.departmentId);
   const emails = caseEmails.filter((e) => e.parentCaseNum === item.num);
   const calls = caseCalls.filter((c) => c.parentCaseNum === item.num);
   const { tone } = caseStatus[item.status];
-  const currentAssignee = item.assignee || ME;
+  const currentAssignee = item.assignee || (API_ENABLED ? 'Chưa giao' : ME);
 
   const baseForm = (): CaseForm => ({
     title: item.title,
     status: item.status,
-    assignee: currentAssignee,
+    assignee: API_ENABLED ? item.assigneeId ?? '' : currentAssignee,
     departmentId: item.departmentId,
     source: item.source ?? '',
     kind: item.kind ?? '',
@@ -93,6 +95,7 @@ export default function CaseDetail() {
   });
 
   const openFieldEditor = (field: CaseEditField) => {
+    if (!canWriteRecords) return;
     setForm(baseForm());
     setEditingField(field);
     setEditingAll(false);
@@ -141,8 +144,8 @@ export default function CaseDetail() {
     updateCase(item.num, {
       title: form.title.trim(),
       status: form.status,
-      assignee: form.assignee,
-      departmentId: form.departmentId,
+      ...(API_ENABLED ? (form.assignee !== item.assigneeId ? {assigneeId:form.assignee} : {}) : {assignee:form.assignee}),
+      ...(form.departmentId !== item.departmentId ? {departmentId: form.departmentId} : {}),
       source: form.source.trim(),
       kind: form.kind.trim(),
       priority: form.priority,
@@ -159,8 +162,8 @@ export default function CaseDetail() {
   const saveRelink = () => {
     const next = customers.find((c) => c.id === relinkId);
     if (!next) return;
-    updateCase(item.num, { customer: next.name });
-    tasks.filter((t) => t.caseNum === item.num).forEach((t) => updateTask(t.id, { customer: next.name }));
+    updateCase(item.num, { customerId: next.id, customer: next.name });
+    if (!API_ENABLED) tasks.filter((t) => t.caseNum === item.num).forEach((t) => updateTask(t.id, { customer: next.name }));
     setRelinking(false);
   };
 
@@ -194,7 +197,7 @@ export default function CaseDetail() {
       audit={auditOf('case', item.num)}
       statusSlot={
         <View ref={statusMenu.ref} collapsable={false}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Đổi trạng thái case" onPress={statusMenu.open}
+          <Pressable accessibilityRole="button" accessibilityLabel="Đổi trạng thái case" disabled={!canWriteRecords} onPress={statusMenu.open}
             style={{ height: 34, maxWidth: '100%', paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: tone.bg, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <T size={12.5} w={600} color={tone.fg} numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>{item.status}</T>
             <Icon name="down" size={14} color={tone.fg} />
@@ -203,7 +206,7 @@ export default function CaseDetail() {
       }
       assigneeSlot={
         <View ref={assigneeMenu.ref} collapsable={false}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Chọn người xử lý" onPress={assigneeMenu.open}
+          <Pressable accessibilityRole="button" accessibilityLabel="Chọn người xử lý" disabled={!canAssignRecords} onPress={assigneeMenu.open}
             style={{ height: 34, paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: C.soft, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <T size={12.5} w={600} color={C.ink} numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>{currentAssignee}</T>
             <Icon name="down" size={14} color={C.sub} />
@@ -211,12 +214,12 @@ export default function CaseDetail() {
         </View>
       }
       contact={{ phone: phoneValue, email: emailValue, onCall: handleCall, onEmail: handleSendEmail }}
-      menu={{
+      menu={{ hidden: !canDeleteRecords,
         confirmTitle: `Xóa Case ${item.num}?`,
         confirmMessage: 'Case sẽ bị xóa khỏi danh sách. Thao tác không thể hoàn tác.',
         onDelete: () => { deleteCase(item.num); router.dismissTo(getApp('cases').route); },
       }}
-      bottom={
+      bottom={!canWriteRecords ? null :
           <CommentOrEditBar
             onEdit={openFullEditor}
             onSend={(text) => { addComment(`case:${item.num}`, text); setTab('act'); }}
@@ -237,7 +240,7 @@ export default function CaseDetail() {
 
       <Popover top={assigneeMenu.top} onClose={assigneeMenu.close} width={260}>
         {users.map((u) => (
-          <Pressable key={u.id} onPress={() => { updateCase(item.num, { assignee: u.name }); assigneeMenu.close(); }}
+          <Pressable key={u.id} onPress={() => { updateCase(item.num, API_ENABLED ? {assigneeId:u.id} : {assignee:u.name}); assigneeMenu.close(); }}
             style={{ minHeight: 42, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: u.name === currentAssignee ? C.mintSoft : 'transparent' }}>
             <View style={{ flex: 1 }}>
               <T size={13} w={u.name === currentAssignee ? 700 : 500}>{u.name}</T>
@@ -318,9 +321,9 @@ export default function CaseDetail() {
           </View>
           <View style={{ gap: 7 }}>
             <T size={13} w={600}>Người xử lý</T>
-            <SearchableDropdown value={form?.assignee ?? ''} placeholder="Chọn người xử lý" searchPlaceholder="Tìm người dùng"
-              options={users.map((u) => ({ value: u.name, label: u.name }))}
-              onChange={(v) => setField('assignee', v)} />
+            {canAssignRecords ? <SearchableDropdown value={form?.assignee ?? ''} placeholder="Chọn người xử lý" searchPlaceholder="Tìm người dùng"
+              options={users.filter(u=>u.active).map(u=>({value:API_ENABLED ? u.id : u.name,label:API_ENABLED ? u.name+' · '+u.username : u.name}))}
+              onChange={(v) => setField('assignee', v)} /> : <T>{currentAssignee}</T>}
           </View>
           <View style={{ gap: 7 }}>
             <T size={13} w={600}>Bộ phận</T>

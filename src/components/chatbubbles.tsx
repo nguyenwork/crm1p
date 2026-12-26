@@ -41,7 +41,7 @@ export function ChatBubbles() {
   const hasFab = useHasFab();
   const me = currentUser?.name ?? ME;
   const mine = chats
-    .filter((c) => c.status === 'Đang mở' && c.agent === me)
+    .filter((c) => c.status === 'Đang mở' && (c.agentId ? c.agentId === currentUser?.id : c.agent === me))
     .sort((a, b) => b.unread - a.unread);
   if ((!signedIn && API_ENABLED) || path === '/' || path.startsWith('/chat') || mine.length === 0) return null;
 

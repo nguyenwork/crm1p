@@ -41,7 +41,7 @@ async function recordsJson(db: Db, user: AuthUser, fields: FieldRow[], rows: Rec
         join relations rel on rel.id = l.relation_id
         join apps target on target.id = rel.${target}
         where l.relation_id = $1 and ${col} = any($2::text[])
-        and (target.backing <> 'records' or exists (
+        and (target.backing = 'table' or exists (
           select 1 from records where records.id = l.${other} and records.app_id = target.id and ${recordScope(user, params)}
         )) order by ${other}`, params);
       for (const l of res.rows) {
@@ -70,7 +70,6 @@ const listQuery = z.object({
 async function existingIds(db: Db, user: AuthUser, appId: string, ids: string[]) {
   if (!ids.length) return;
   const a = await getApp(db, appId);
-  if (a.backing === 'external') return; // dữ liệu nằm ở app, server tin id gửi lên
   const params: unknown[] = [ids];
   const sql = a.id === 'users' ? 'select id::text from users where id::text = any($1::text[])'
     : a.id === 'departments' ? 'select id::text from departments where id::text = any($1::text[])'
@@ -83,7 +82,7 @@ async function existingIds(db: Db, user: AuthUser, appId: string, ids: string[])
 
 /** Đặt toàn bộ liên kết của một bản ghi ở một phía của quan hệ. Giữ đúng số lượng 1-1 / 1-n / n-1:
  *  bản ghi đích chỉ được liên kết một bản ghi bên này (nếu phía này là "1") sẽ được gỡ khỏi liên kết cũ. */
-async function setLinks(db: Db, relationId: string, side: 'a' | 'b', recordId: string, ids: string[], user: AuthUser) {
+export async function setLinks(db: Db, relationId: string, side: 'a' | 'b', recordId: string, ids: string[], user: AuthUser, onlyIfEmpty = false) {
   const rel = (await db.query<RelationRow>('select * from relations where id = $1', [relationId])).rows[0];
   if (!rel) throw notFound('Không tìm thấy quan hệ.');
   const uniq = [...new Set(ids)];
@@ -96,6 +95,7 @@ async function setLinks(db: Db, relationId: string, side: 'a' | 'b', recordId: s
   const other = side === 'a' ? 'b_id' : 'a_id';
   await db.tx(async (tx) => {
     await existingIds(tx, user, ownApp, [recordId]);
+    if (onlyIfEmpty && (await tx.query(`select 1 from record_links where relation_id=$1 and ${me}=$2`,[rel.id,recordId])).rows.length) return;
     await existingIds(tx, user, otherApp, uniq);
     // Kiểm tra cả các đầu liên kết bị thay thế. Nếu thiếu quyền, rollback toàn bộ.
     const removed = await tx.query(`delete from record_links where relation_id = $1 and ${me} = $2 returning ${other} as id`, [rel.id, recordId]);
@@ -218,32 +218,37 @@ export async function recordsRoutes(app: FastifyInstance) {
     return (await recordsJson(db, req.authUser, fields, [cur]))[0];
   });
 
-  // Toàn bộ liên kết của mọi quan hệ (kể cả giữa các app hệ thống có dữ liệu ở phía app) để app dựng lại sau khi tải.
-  app.get('/relation-links', { preHandler: authenticate }, async () => {
-    const r = await db.query<{ relation_id: string; a_id: string; b_id: string }>('select relation_id, a_id, b_id from record_links');
+  // Chỉ hiện liên kết khi cả hai đầu cùng nằm trong phạm vi được đọc.
+  app.get('/relation-links', { preHandler: authenticate }, async (req) => {
+    const params: unknown[] = [];
+    const r = await db.query<{ relation_id: string; a_id: string; b_id: string }>(`
+      with visible as (select app_id,id from records where ${recordScope(req.authUser,params)})
+      select relation_id,a_id,b_id from record_links l join relations r on r.id=l.relation_id
+      where (r.app_a in ('users','departments') or exists(select 1 from visible where app_id=r.app_a and id=l.a_id))
+        and (r.app_b in ('users','departments') or exists(select 1 from visible where app_id=r.app_b and id=l.b_id))`,params);
     return { items: r.rows.map((x) => ({ relId: x.relation_id, aId: x.a_id, bId: x.b_id })) };
   });
 
-  // Đặt liên kết theo quan hệ, không cần bản ghi nằm ở server (dùng cho app có dữ liệu ở phía app, hoặc người dùng/bộ phận).
+  // Kiểm tra cả hai đầu kể cả khi cập nhật theo mã quan hệ.
   app.put<{ Params: { id: string } }>('/relations/:id/links', { preHandler: requireWrite }, async (req) => {
     const rid = z.string().uuid().parse(req.params.id);
-    const b = z.object({ side: z.enum(['a', 'b']), recordId: z.string().min(1).max(200), ids: z.array(z.string().min(1).max(200)).max(1000) }).parse(req.body);
-    await setLinks(db, rid, b.side, b.recordId, b.ids, req.authUser);
+    const b = z.object({ side: z.enum(['a', 'b']), recordId: z.string().min(1).max(200), onlyIfEmpty:z.boolean().optional(), ids: z.array(z.string().min(1).max(200)).max(1000) }).parse(req.body);
+    await setLinks(db, rid, b.side, b.recordId, b.ids, req.authUser, b.onlyIfEmpty);
     return { ok: true };
   });
 
   // ---------- Bình luận (tab "Hoạt động") ----------
   app.get<{ Params: { app: string; id: string } }>('/apps/:app/records/:id/comments', { preHandler: authenticate }, async (req) => {
-    const a = await recordsApp(db, req.params.app);
-    if (!a.comments) throw badRequest('App này chưa bật bình luận.');
+    const a = await getApp(db, req.params.app);
+    if (!a.comments && a.id !== 'customers') throw badRequest('App này chưa bật bình luận.');
     const rec = await getRecord(db, req.authUser, a.id, req.params.id);
     const r = await db.query<{ id: string; user_id: string | null; text: string; created_at: Date }>('select id, user_id, text, created_at from comments where record_id = $1 order by created_at desc', [rec.id]);
     return { items: r.rows.map((c) => ({ id: c.id, userId: c.user_id, text: c.text, createdAt: c.created_at.toISOString() })) };
   });
 
   app.post<{ Params: { app: string; id: string } }>('/apps/:app/records/:id/comments', { preHandler: requireWrite }, async (req, reply) => {
-    const a = await recordsApp(db, req.params.app);
-    if (!a.comments) throw badRequest('App này chưa bật bình luận.');
+    const a = await getApp(db, req.params.app);
+    if (!a.comments && a.id !== 'customers') throw badRequest('App này chưa bật bình luận.');
     const rec = await getRecord(db, req.authUser, a.id, req.params.id);
     const { text } = z.object({ text: z.string().trim().min(1).max(5000) }).parse(req.body);
     const params = [a.id, rec.id, req.authUser.id, text];

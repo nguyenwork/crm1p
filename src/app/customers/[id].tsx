@@ -64,6 +64,7 @@ export default function CustomerDetail() {
     customers, cases, tasks, customerDocuments, customerHistory,
     updateCustomer, deleteCustomer, updateCustomerDocument, addComment, customerComments, startCall, composeEmail,
     auditOf,
+    canDeleteRecords, canWriteRecords,
   } = useStore();
   const [tab, setTab] = useState<CustomerTab>('info');
   const relTabs = useRelationTabs('customers', id as string);
@@ -86,8 +87,8 @@ export default function CustomerDetail() {
 
   const customerDocs = customerDocuments.filter((document) => document.customerId === c.id);
   const latestDocument = getLatestCustomerDocument(customerDocuments, c.id);
-  const own = cases.filter((x) => x.customer === c.name);
-  const ownTasks = tasks.filter((task) => task.customer === c.name);
+  const own = cases.filter((x) => x.customerId ? x.customerId === c.id : x.customer === c.name);
+  const ownTasks = tasks.filter((task) => task.customerId ? task.customerId === c.id : task.customer === c.name);
   const docsHistory = customerHistory[c.id] ?? [];
   const activityList = customerComments(c.id, c.name);
 
@@ -137,6 +138,7 @@ export default function CustomerDetail() {
   };
 
   const openFieldEditor = (field: keyof CustomerForm) => {
+    if (!canWriteRecords) return;
     setForm({ ...infoValues });
     setEditingField(field);
     setEditingAll(false);
@@ -349,12 +351,12 @@ export default function CustomerDetail() {
         onCall: () => startCall(c.phone, c.name),
         onEmail: () => composeEmail({ to: c.email, vars: { 'customer.name': c.name, 'customer.email': c.email, 'customer.phone': c.phone, 'customer.cif': c.cif } }),
       }}
-      menu={{
+      menu={{ hidden: !canDeleteRecords,
         confirmTitle: `Xóa khách hàng ${c.name}?`,
         confirmMessage: 'Khách hàng sẽ bị xóa khỏi danh sách. Thao tác không thể hoàn tác.',
         onDelete: () => { deleteCustomer(c.id); router.dismissTo(getApp('customers').route); },
       }}
-      bottom={
+      bottom={!canWriteRecords ? null :
           <CommentOrEditBar
             onEdit={openFullEditor}
             onSend={(text) => { addComment(`customer:${c.id}`, text); setTab('act'); }}

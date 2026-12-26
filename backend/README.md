@@ -31,7 +31,7 @@ npm run typecheck
 
 ## Phân quyền bản ghi
 
-Áp dụng cho app có backing `records`, gồm danh sách, tổng số, tìm kiếm, chi tiết, bình luận và cả hai đầu liên kết. App lưu cục bộ (`external`), danh bạ người dùng và Rocket.Chat có phạm vi riêng.
+Áp dụng cho app tùy chỉnh và các bản ghi nghiệp vụ lưu trên server, gồm danh sách, tổng số, tìm kiếm, chi tiết, bình luận và cả hai đầu liên kết. Danh bạ người dùng và Rocket.Chat có phạm vi riêng.
 
 | Vai trò | Xem | Tạo, sửa, bình luận và liên kết | Xóa |
 |---|---|---|---|
@@ -49,3 +49,16 @@ Chỉ quản trị viên được thay đổi app, trường, quan hệ, ngườ
 ## Lưu ý
 - Mật khẩu băm argon2; refresh token lưu dạng sha256.
 - Chưa có: tệp đính kèm, workflow, phân quyền theo từng app, giới hạn tốc độ ngoài đăng nhập/refresh.
+
+## Nâng cấp dữ liệu nghiệp vụ
+
+Sao lưu PostgreSQL trước khi nâng cấp. Khởi động backend trước frontend để chạy migration `005_business.sql`. Migration tạo sequence mã Case bắt đầu từ 100000 và chỉ mục CIF duy nhất. Mã Case dạng số được dùng làm ID liên kết. Khách hàng, Task và cuộc gọi dùng ID do PostgreSQL cấp. Dữ liệu chỉ tồn tại trong bộ nhớ của phiên app cũ không tự chuyển sang server.
+
+- `GET /api/v1/business` trả bản ghi nghiệp vụ và các bình luận được phép đọc.
+- `POST /api/v1/business/:app` tạo bản ghi. `PATCH` và `DELETE` dùng đường dẫn có thêm `/:id`. Các giá trị app là `customers`, `cases`, `tasks`, `calls`.
+- Task tham chiếu Case qua `caseNum`. Khách hàng của Task lấy từ Case. Việc giao Case không tự cấp quyền xem toàn bộ hồ sơ khách hàng.
+- Tài khoản thuộc nhiều bộ phận mặc định tạo khách hàng ở bộ phận đầu tiên trong danh sách tài khoản. Case chọn bộ phận trên form.
+- Liên kết cũ thiếu một đầu không hiện trong danh sách. Chạy lại seed demo trong môi trường thử nghiệm để bổ sung 7 khách hàng cho hợp đồng mẫu. Không bật seed demo trong production.
+- Xem [hướng dẫn Chat](../docs/ROCKETCHAT.md). Cuộc gọi chỉ ghi nhật ký trong CRM, chưa kết nối tổng đài.
+
+Để thử trên web, cấu hình `EXPO_PUBLIC_API_URL=http://localhost:3000` rồi chạy Expo ở cổng 3001. Khi thiếu biến này app chạy dữ liệu mẫu và không áp dụng quyền từ backend.

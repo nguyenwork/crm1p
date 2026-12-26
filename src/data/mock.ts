@@ -1,7 +1,10 @@
 import type { CaseStatus, TaskStatus, priority } from '../theme';
 
 // Dữ liệu mẫu theo thiết kế. Khi nối API (vd. EspoCRM) chỉ cần thay file này và store.tsx.
-export const TODAY = new Date(2026, 11, 9); // "hôm nay" giả định của bản thiết kế
+const nowVN = new Date(Date.now() + 7 * 3600000);
+export const TODAY = process.env.EXPO_PUBLIC_API_URL
+  ? new Date(nowVN.getUTCFullYear(), nowVN.getUTCMonth(), nowVN.getUTCDate())
+  : new Date(2026, 11, 9);
 export const ME = 'Trần Hải Nguyên';
 
 export type Department = { id: string; name: string; description: string };
@@ -30,6 +33,8 @@ export type Case = {
   created: string;
   by: string;
   departmentId: string;
+  assigneeId?: string;
+  customerId?: string;
   assignee?: string;
   source?: string;
   kind?: string;
@@ -49,6 +54,8 @@ export type Task = {
   caseNum: string;
   customer: string;
   by: string;
+  assigneeId?: string;
+  customerId?: string;
   assignee?: string;
   createdAt?: string;
   description?: string;
@@ -66,6 +73,7 @@ export type CaseCallRecord = {
   id: string;
   parentCaseNum: string;
   phone: string;
+  callerId?: string;
   caller: string;
   callee: string;
   calledAt: string;

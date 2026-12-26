@@ -172,17 +172,21 @@ describe('liên kết tới app có dữ liệu ở phía app và tab quan hệ'
     await call('POST', '/apps', admin, { name: 'Hóa đơn', type: 'record' });
     const rel = (await call('POST', '/relations', admin, { appA: 'customers', appB: 'hoa-don', type: '1-n', nameA: 'invoices', nameB: 'customer', labelA: 'Hóa đơn', labelB: 'Khách hàng' })).body;
     const inv = (await call('POST', '/apps/hoa-don/records', staff, { name: 'HĐ 1' })).body.id;
-    // khách hàng chưa có ở server: server vẫn nhận id do app gửi
-    expect((await call('PUT', `/relations/${rel.id}/links`, staff, { side: 'a', recordId: 'customer-1', ids: [inv] })).status).toBe(200);
-    expect((await call('GET', `/apps/hoa-don/records/${inv}`, staff)).body.customer).toEqual(['customer-1']);
+    const customer = (await call('POST', '/business/customers', staff, {name:'KH', phone:'0900000000', type:'Cá nhân', cif:'123456789'})).body.id;
+    const log = (await call('POST', '/business/calls', staff, {phone:'0900000000',callee:'KH',customerId:customer})).body.id;
+    expect(customer).toBeTruthy();
+    expect(log).toBeTruthy();
+    expect((await call('PUT', `/relations/${rel.id}/links`, staff, { side: 'a', recordId: customer, ids: [inv] })).status).toBe(200);
+    expect((await call('GET', `/apps/hoa-don/records/${inv}`, staff)).body.customer).toEqual([customer]);
     // liên kết giữa app hệ thống (Khách hàng - Cuộc gọi) đọc lại được qua /relation-links
     const callRel = (await call('GET', '/relations', staff)).body.items.find((r: { appA: string; appB: string }) => r.appA === 'customers' && r.appB === 'calls');
-    expect((await call('PUT', `/relations/${callRel.id}/links`, staff, { side: 'b', recordId: 'call-1-1', ids: ['customer-1'] })).status).toBe(200);
+    expect((await call('PUT', `/relations/${callRel.id}/links`, staff, { side: 'b', recordId: log, ids: [customer] })).status).toBe(200);
     const all = (await call('GET', '/relation-links', staff)).body.items;
-    expect(all).toContainEqual({ relId: callRel.id, aId: 'customer-1', bId: 'call-1-1' });
-    expect((await call('PUT', `/relations/${rel.id}/links`, staff, { side: 'b', recordId: inv, ids: ['customer-1', 'customer-2'] })).status).toBe(400);
-    expect((await call('PUT', `/relations/${rel.id}/links`, viewer, { side: 'a', recordId: 'customer-1', ids: [] })).status).toBe(403);
-    expect((await call('PUT', `/relations/${rel.id}/links`, staff, { side: 'a', recordId: 'customer-1', ids: ['khong-ton-tai'] })).status).toBe(400);
+    expect(all).toContainEqual({ relId: callRel.id, aId: customer, bId: log });
+    expect((await call('GET', '/relation-links', viewer)).body.items).not.toContainEqual({ relId: callRel.id, aId: customer, bId: log });
+    expect((await call('PUT', `/relations/${rel.id}/links`, staff, { side: 'b', recordId: inv, ids: [customer, 'customer-2'] })).status).toBe(400);
+    expect((await call('PUT', `/relations/${rel.id}/links`, viewer, { side: 'a', recordId: customer, ids: [] })).status).toBe(403);
+    expect((await call('PUT', `/relations/${rel.id}/links`, staff, { side: 'a', recordId: customer, ids: ['khong-ton-tai'] })).status).toBe(400);
     const tab = await call('PATCH', '/apps/customers/fields/invoices', admin, { showTab: true });
     expect(tab.body.showTab).toBe(true);
     expect((await call('PATCH', '/apps/customers/fields/name', admin, { showTab: true })).status).toBe(400);
@@ -209,12 +213,19 @@ describe('Rocket.Chat', () => {
     const seen: string[] = [];
     const fetchFn = (async (url: string, init?: { headers?: Record<string, string> }) => {
       seen.push(String(url));
-      expect(init?.headers?.['X-Auth-Token']).toBe('tok');
+      const privileged = /users\.|livechat\/rooms/.test(String(url));
+      expect(init?.headers?.['X-Auth-Token']).toBe(privileged ? 'tok' : 'T0KEN');
       const u = String(url);
       const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200 });
       if (u.includes('users.createToken')) return json({ success: true, data: { userId: 'rc1', authToken: 'T0KEN' } });
       if (u.includes('users.info')) return json({ user: { _id: 'rc1' } });
-      if (u.includes('livechat/rooms')) return json({ total: 1, rooms: [{ _id: 'r1', fname: 'Nguyễn Văn A', ts: '2026-12-24T01:00:00Z', v: { phone: [{ phoneNumber: '0901234567' }], visitorEmails: [{ address: 'a@x.vn' }] } }] });
+      if (u.includes('livechat/inquiries.queuedForUser')) return json({inquiries:[{_id:'iq',rid:'room2',name:'B'}]});
+      if (u.includes('livechat/inquiries.getOne')) return json({inquiry:{_id:'iq'}});
+      if (u.includes('subscriptions.get')) return json({update:[{rid:'r1',unread:2}]});
+      if (u.includes('livechat/r1/messages')) return json({messages:[{_id:'msg',u:{_id:'rc1',username:'admin'},ts:'2026-12-25T00:00:00Z',msg:'Xin chào'}]});
+      if (u.includes('livechat/rooms?open=false')) return json({rooms:[]});
+      if (/inquiries.take|chat.postMessage|room.closeByUser|subscriptions.read/.test(u)) return json({success:true});
+      if (u.includes('livechat/rooms')) return json({ total: 1, rooms: [{ _id: 'r1', servedBy:{_id:'rc1'}, fname: 'Nguyễn Văn A', ts: '2026-12-24T01:00:00Z', v: { phone: [{ phoneNumber: '0901234567' }], visitorEmails: [{ address: 'a@x.vn' }] } }] });
       return new Response('{}', { status: 404 });
     }) as unknown as typeof fetch;
     const db = pgliteDb(new PGlite());
@@ -228,6 +239,20 @@ describe('Rocket.Chat', () => {
     expect(o.total).toBe(1);
     expect(o.items[0]).toMatchObject({ id: 'r1', visitorName: 'Nguyễn Văn A', phone: '0901234567', email: 'a@x.vn' });
     expect(seen.some((u) => u.includes('agents[]=rc1') || u.includes('agents%5B%5D=rc1'))).toBe(true);
+    const inbox = await a2.inject({method:'GET',url:'/api/v1/chat/inbox',headers:H(tok)});
+    expect(inbox.json().items).toMatchObject([{id:'rc_r1',unread:2},{id:'rc_room2',inquiryId:'iq'}]);
+    const messages = await a2.inject({method:'GET',url:'/api/v1/chat/rc_r1/messages',headers:H(tok)});
+    expect(messages.json().items[0].text).toBe('Xin chào');
+    const action = (id:string,payload:object)=>a2.inject({method:'POST',url:'/api/v1/chat/'+id+'/action',headers:H(tok),payload});
+    expect((await action('rc_room2',{type:'take',inquiryId:'old'})).statusCode).toBe(409);
+    expect((await action('rc_room2',{type:'take',inquiryId:'iq'})).statusCode).toBe(200);
+    for (const type of ['send','read','close']) expect((await action('rc_r1',{type,text:'Xin chào'})).statusCode).toBe(200);
+    const create = async (path:string,payload:object) => a2.inject({method:'POST',url:'/api/v1/business/'+path,headers:H(tok),payload});
+    const customerId = (await create('customers',{name:'A',cif:'123456788',phone:'0901234567',type:'Cá nhân'})).json().id;
+    const other = (await create('customers',{name:'B',cif:'123456787',phone:'0901234568',type:'Cá nhân'})).json().id;
+    expect((await create('cases',{customerId,title:'Tư vấn',chatId:'rc_r1'})).statusCode).toBe(201);
+    expect((await create('cases',{customerId:other,title:'Sai khách',chatId:'rc_r1'})).statusCode).toBe(409);
+    expect((await db.query("select id from records where app_id='cases'")).rows).toHaveLength(1);
     await a2.close();
   }, 60000);
 });
@@ -289,5 +314,34 @@ describe('phạm vi dữ liệu', () => {
     expect((await call('GET', url, staff)).body.targets).toEqual([]);
     expect((await call('PUT', url + '/links/targets', staff, { ids: [] })).status).toBe(400);
     expect((await call('GET', url, admin)).body.targets).toEqual([target]);
+  });
+});
+
+describe('đồng bộ nghiệp vụ', () => {
+  it('giữ Case duy nhất khi tạo đồng thời, kiểm tra quyền và ràng buộc dữ liệu', async () => {
+    const payload = {name:'Khách thử', phone:'0912123456', type:'Cá nhân', cif:'111222333'};
+    const customer = await call('POST','/business/customers',staff,payload);
+    expect(customer.status).toBe(201);
+    expect((await call('POST','/business/customers',staff,payload)).status).toBe(409);
+    const customerId = customer.body.id;
+    const create = () => call('POST','/business/cases',staff,{title:'Yêu cầu',customerId});
+    const [one,two] = await Promise.all([create(),create()]);
+    expect(one.status).toBe(201);
+    expect(two.status).toBe(201);
+    expect(one.body.id).not.toBe(two.body.id);
+    const caseNum = one.body.id;
+    const task = await call('POST','/business/tasks',staff,{caseNum,title:'Gọi lại',prio:'Normal',due:'17:00 · 12/12/2026'});
+    expect(task.status).toBe(201);
+    expect((await call('PATCH','/business/tasks/'+task.body.id,staff,{status:'Started'})).status).toBe(200);
+    expect((await call('POST','/apps/cases/records/'+caseNum+'/comments',staff,{text:'Đã gọi'})).status).toBe(201);
+    const state = (await call('GET','/business',staff)).body;
+    expect(state.items).toContainEqual(expect.objectContaining({id:task.body.id,data:expect.objectContaining({status:'Started'})}));
+    expect(state.comments).toContainEqual(expect.objectContaining({record_id:caseNum,text:'Đã gọi'}));
+    expect((await call('GET','/business',viewer)).body.items.some((r:{id:string})=>r.id===caseNum)).toBe(false);
+    expect((await call('DELETE','/business/cases/'+caseNum,staff)).status).toBe(403);
+    expect((await call('DELETE','/business/cases/'+caseNum,admin)).status).toBe(409);
+    expect((await call('DELETE','/business/customers/'+customerId,admin)).status).toBe(409);
+    expect((await call('POST','/business/calls',staff,{phone:'123',callee:'KH',customerId:'missing'})).status).toBe(400);
+    expect((await call('GET','/business',staff)).body.items).toHaveLength(state.items.length);
   });
 });

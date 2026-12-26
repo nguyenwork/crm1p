@@ -319,19 +319,26 @@ export function CustomerFormSheet({ visible, onClose, onSaved }: { visible: bool
   useEffect(() => { if (visible) { setF(blank()); setError(''); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = <K extends keyof ReturnType<typeof blank>>(k: K, v: ReturnType<typeof blank>[K]) => setF((x) => ({ ...x, [k]: v }));
 
-  const save = () => {
-    const name = f.name.trim();
-    if (!name || !f.phone.trim()) return setError('Vui lòng nhập tên và số điện thoại.');
-    if (!/^\d{9}$/.test(f.cif.trim())) return setError('Mã CIF gồm đúng 9 chữ số.');
-    if (customers.some((c) => c.cif === f.cif.trim())) return setError('Mã CIF này đã tồn tại.');
-    if (f.birthDate.trim() && !parseDay(f.birthDate.trim())) return setError('Ngày sinh phải theo định dạng dd/mm/yyyy.');
-    const id = addCustomer({
-      name, type: f.type, phone: f.phone.trim(), email: f.email.trim(), cif: f.cif.trim(),
-      birthDate: f.type === 'Cá nhân' ? f.birthDate.trim() || null : null,
-      region: f.region, permanentAddress: f.address.trim(), contactAddress: f.address.trim(),
-    });
-    onSaved?.(id);
-    onClose();
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const name = f.name.trim();
+      if (!name || !f.phone.trim()) return setError('Vui lòng nhập tên và số điện thoại.');
+      if (!/^\d{9}$/.test(f.cif.trim())) return setError('Mã CIF gồm đúng 9 chữ số.');
+      if (customers.some((c) => c.cif === f.cif.trim())) return setError('Mã CIF này đã tồn tại.');
+      if (f.birthDate.trim() && !parseDay(f.birthDate.trim())) return setError('Ngày sinh phải theo định dạng dd/mm/yyyy.');
+      const id = await addCustomer({
+        name, type: f.type, phone: f.phone.trim(), email: f.email.trim(), cif: f.cif.trim(),
+        birthDate: f.type === 'Cá nhân' ? f.birthDate.trim() || null : null,
+        region: f.region, permanentAddress: f.address.trim(), contactAddress: f.address.trim(),
+      });
+      onSaved?.(id);
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không lưu được dữ liệu.');
+    } finally { setSaving(false); }
   };
 
   return (
@@ -368,23 +375,31 @@ export function CustomerFormSheet({ visible, onClose, onSaved }: { visible: bool
 }
 
 // ======================= CASE (thêm) =======================
-export function CaseFormSheet({ visible, onClose, onSaved, prefill }: { visible: boolean; onClose: () => void; onSaved?: (num: string) => void; prefill?: { title?: string; customerId?: string; source?: string; contactReason?: string } }) {
-  const { customers, departments, addCase } = useStore();
+export function CaseFormSheet({ visible, onClose, onSaved, prefill }: { visible: boolean; onClose: () => void; onSaved?: (num: string, customerId: string) => void; prefill?: { chatId?:string; title?: string; customerId?: string; source?: string; contactReason?: string } }) {
+  const { customers, departments: allDepartments, addCase, currentUser, isAdmin } = useStore();
+  const departments = isAdmin ? allDepartments : allDepartments.filter(d=>currentUser?.departmentIds.includes(d.id));
   const blank = () => ({ title: '', customerId: '', departmentId: departments[0]?.id ?? '', source: CASE_SOURCES[0] as string, kind: CASE_KINDS[0] as string, priority: 'Normal' as keyof typeof priority, product: '', contactReason: '', ...prefill });
   const [f, setF] = useState(blank);
   const [error, setError] = useState('');
   useEffect(() => { if (visible) { setF(blank()); setError(''); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = <K extends keyof ReturnType<typeof blank>>(k: K, v: ReturnType<typeof blank>[K]) => setF((x) => ({ ...x, [k]: v }));
 
-  const save = () => {
-    const customer = customers.find((c) => c.id === f.customerId);
-    if (!f.title.trim() || !customer) return setError('Vui lòng nhập tiêu đề và chọn khách hàng.');
-    const num = addCase({
-      title: f.title.trim(), customer: customer.name, departmentId: f.departmentId, source: f.source, kind: f.kind,
-      priority: f.priority, product: f.product, contactReason: f.contactReason.trim() || f.title.trim(),
-    });
-    onSaved?.(num);
-    onClose();
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const customer = customers.find((c) => c.id === f.customerId);
+      if (!f.title.trim() || !customer) return setError('Vui lòng nhập tiêu đề và chọn khách hàng.');
+      const num = await addCase({
+        title: f.title.trim(), chatId: prefill?.chatId, customerId: customer.id, customer: customer.name, departmentId: f.departmentId, source: f.source, kind: f.kind,
+        priority: f.priority, product: f.product, contactReason: f.contactReason.trim() || f.title.trim(),
+      });
+      onSaved?.(num, customer.id);
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không lưu được dữ liệu.');
+    } finally { setSaving(false); }
   };
 
   return (
@@ -443,13 +458,20 @@ export function TaskFormSheet({ visible, onClose, onSaved }: { visible: boolean;
   useEffect(() => { if (visible) { setF(blank()); setError(''); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = <K extends keyof ReturnType<typeof blank>>(k: K, v: ReturnType<typeof blank>[K]) => setF((x) => ({ ...x, [k]: v }));
 
-  const save = () => {
-    const c = cases.find((x) => x.num === f.caseNum);
-    if (!f.title.trim() || !c) return setError('Vui lòng nhập tiêu đề và chọn case liên quan.');
-    if (!f.due.trim() || !parseDay(f.due.trim())) return setError('Vui lòng chọn hạn hoàn thành (dd/mm/yyyy).');
-    const id = addTask({ title: f.title.trim(), prio: f.prio, due: `17:00 · ${f.due.trim()}`, caseNum: c.num, customer: c.customer, description: f.description.trim() });
-    onSaved?.(id);
-    onClose();
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const c = cases.find((x) => x.num === f.caseNum);
+      if (!f.title.trim() || !c) return setError('Vui lòng nhập tiêu đề và chọn case liên quan.');
+      if (!f.due.trim() || !parseDay(f.due.trim())) return setError('Vui lòng chọn hạn hoàn thành (dd/mm/yyyy).');
+      const id = await addTask({ title: f.title.trim(), prio: f.prio, due: `17:00 · ${f.due.trim()}`, caseNum: c.num, customer: c.customer, description: f.description.trim() });
+      onSaved?.(id);
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không lưu được dữ liệu.');
+    } finally { setSaving(false); }
   };
 
   return (

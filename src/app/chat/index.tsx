@@ -18,16 +18,16 @@ export const clockOf = (stamp: string) => stamp.split(' · ')[0];
 export const statusColor = (s: ChatStatus) => (s === 'Đang mở' ? C.green : s === 'Hàng chờ' ? tones.orange.fg : C.muted);
 
 export default function Chat() {
-  const { chats, currentUser, relations, relationLinks } = useStore();
+  const { chats, chatError, currentUser, relations, relationLinks } = useStore();
   const caseCount = (chatId: string) => {
     const rel = relations.find((r) => r.appA === 'chats' && r.appB === 'cases');
     return rel ? relationLinks.filter((l) => l.relId === rel.id && l.aId === chatId).length : 0;
   };
   const me = currentUser?.name ?? ME;
   const [tab, setTab] = useState<Tab>('mine');
-  const mine = chats.filter((c) => c.status === 'Đang mở' && c.agent === me);
+  const mine = chats.filter((c) => c.status === 'Đang mở' && (c.agentId ? c.agentId === currentUser?.id : c.agent === me));
   const queue = chats.filter((c) => c.status === 'Hàng chờ');
-  const closed = chats.filter((c) => c.status === 'Đã đóng' && c.agent === me);
+  const closed = chats.filter((c) => c.status === 'Đã đóng' && (c.agentId ? c.agentId === currentUser?.id : c.agent === me));
   const list = tab === 'mine' ? mine : tab === 'queue' ? queue : closed;
 
   return (
@@ -36,7 +36,7 @@ export default function Chat() {
         <HomeHeader />
         <View style={{ gap: 3 }}>
           <T size={21} w={700} style={{ letterSpacing: -0.4 }}>Chat</T>
-          <T size={12.5} color={C.muted}>Khách mở chat sẽ được chuyển tới agent đang rảnh.</T>
+          <T size={12.5} color={C.muted}>{chatError || 'Khách mở chat sẽ được chuyển tới agent đang rảnh.'}</T>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Chip label="Của tôi" count={mine.length} active={tab === 'mine'} onPress={() => setTab('mine')} />

@@ -20,7 +20,7 @@ export default function Calls() {
   };
   const query = q.trim().toLowerCase();
   const list = caseCalls
-    .filter((c) => scope === 'all' || c.caller === me)
+    .filter((c) => scope === 'all' || (c.callerId ? c.callerId === currentUser?.id : c.caller === me))
     .filter((c) => !query || `${c.callee} ${c.phone} ${customerOf(c.id) ?? ''}`.toLowerCase().includes(query));
 
   return (

@@ -70,3 +70,13 @@ export const DEMO_CONTRACTS: DemoContract[] = ROWS.map(([customerId, type, milli
     file: `HD-${seq}-${year}-${type}.pdf`, note, customerId,
   };
 });
+
+export const DEMO_CUSTOMERS = [
+  { id: '1', name: 'Công ty An Phát', type: 'Doanh nghiệp', phone: '028 3822 1111', email: 'cskh@anphat.vn', createdAt: '15/03/2026', birthDate: null, cif: '312784350', region: 'TP. Hồ Chí Minh', permanentAddress: '12 Nguyễn Huệ, Quận 1', contactAddress: '12 Nguyễn Huệ, Quận 1' },
+  { id: '2', name: 'Nhà Phố Xanh', type: 'Doanh nghiệp', phone: '028 3911 2233', email: 'lienhe@nhaphoxanh.vn', createdAt: '20/05/2026', birthDate: null, cif: '175930226', region: 'TP. Hồ Chí Minh', permanentAddress: '88 Nguyễn Văn Linh, Quận 7', contactAddress: '88 Nguyễn Văn Linh, Quận 7' },
+  { id: '3', name: 'Công ty Hoàng Long', type: 'Doanh nghiệp', phone: '024 3755 8899', email: 'info@hoanglong.vn', createdAt: '02/04/2026', birthDate: null, cif: '734385998', region: 'Hà Nội', permanentAddress: '25 Trần Hưng Đạo, Hoàn Kiếm', contactAddress: '25 Trần Hưng Đạo, Hoàn Kiếm' },
+  { id: '4', name: 'Công ty Minh Khang', type: 'Doanh nghiệp', phone: '028 3636 4545', email: 'ketoan@minhkhang.vn', createdAt: '11/01/2026', birthDate: null, cif: '721680182', region: 'TP. Hồ Chí Minh', permanentAddress: '6 Lê Lợi, Quận 1', contactAddress: '6 Lê Lợi, Quận 1' },
+  { id: '5', name: 'Nguyễn Văn Khánh', type: 'Cá nhân', phone: '0901 234 567', email: 'khanhnv@gmail.com', createdAt: '07/12/2026', birthDate: '16/08/1990', cif: '451585624', region: 'Đà Nẵng', permanentAddress: '15 Hải Phòng, Hải Châu', contactAddress: '15 Hải Phòng, Hải Châu' },
+  { id: '6', name: 'Trần Thị Mai Anh', type: 'Cá nhân', phone: '0902 345 678', email: 'anhttm@gmail.com', createdAt: '08/12/2026', birthDate: '02/11/1985', cif: '967278651', region: 'Hà Nội', permanentAddress: '22 Kim Mã, Ba Đình', contactAddress: '22 Kim Mã, Ba Đình' },
+  { id: '7', name: 'Lê Quang Huy', type: 'Cá nhân', phone: '0903 456 789', email: 'huylq@gmail.com', createdAt: '08/12/2026', birthDate: '25/03/1992', cif: '170605606', region: 'Cần Thơ', permanentAddress: '31 Hòa Bình, Ninh Kiều', contactAddress: '31 Hòa Bình, Ninh Kiều' },
+];

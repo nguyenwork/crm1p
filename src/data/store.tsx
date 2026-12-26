@@ -1,8 +1,9 @@
+import { businessLists, fetchBusiness, stamp } from '../api/business';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CaseStatus, TaskStatus } from '../theme';
 import {
   CASES, CASE_CALLS, CASE_EMAILS, CASE_EXTRA, CUSTOMERS, CUSTOMER_ACTIVITY, CUSTOMER_DOCUMENTS,
-  DEPARTMENTS, ME, SHARED_SUPPORT_EMAIL, TASKS, TODAY, TASK_EXTRA, USERS,
+  DEPARTMENTS, ME as demoName, SHARED_SUPPORT_EMAIL, TASKS, TODAY, TASK_EXTRA, USERS,
   type Activity, type Case, type CaseCallRecord, type CaseEmailRecord, type Customer, type CustomerDocument,
   type CustomerFieldChange, type CustomerHistoryEntry, type Department, type Task, type User,
 } from './mock';
@@ -59,18 +60,18 @@ const compareDocuments = (before?: CustomerDocument, after?: CustomerDocument, c
 
 const fmtDay = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 export type AuditInfo = { createdAt?: string; createdBy?: string; updatedAt?: string; updatedBy?: string };
-const nowClock = () => { const n = new Date(); return `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`; };
+const nowClock = () => { if (API_ENABLED) return stamp(new Date().toISOString()).slice(0,5); const n = new Date(); return `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`; };
 
 function useStoreValue() {
-  const [cases, setCases] = useState(CASES);
-  const [tasks, setTasks] = useState(TASKS);
+  const [cases, setCases] = useState(API_ENABLED ? [] : CASES);
+  const [tasks, setTasks] = useState(API_ENABLED ? [] : TASKS);
   const [users, setUsers] = useState<User[]>(API_ENABLED ? [] : USERS);
   const [departments, setDepartments] = useState<Department[]>(API_ENABLED ? [] : DEPARTMENTS);
-  const [customers, setCustomers] = useState(CUSTOMERS);
-  const [customerDocuments, setCustomerDocuments] = useState(CUSTOMER_DOCUMENTS);
+  const [customers, setCustomers] = useState(API_ENABLED ? [] : CUSTOMERS);
+  const [customerDocuments, setCustomerDocuments] = useState(API_ENABLED ? [] : CUSTOMER_DOCUMENTS);
   const [customerHistory, setCustomerHistory] = useState<Record<string, CustomerHistoryEntry[]>>({});
-  const [caseEmails, setCaseEmails] = useState<CaseEmailRecord[]>(CASE_EMAILS);
-  const [caseCalls, setCaseCalls] = useState<CaseCallRecord[]>(CASE_CALLS);
+  const [caseEmails, setCaseEmails] = useState<CaseEmailRecord[]>(API_ENABLED ? [] : CASE_EMAILS);
+  const [caseCalls, setCaseCalls] = useState<CaseCallRecord[]>(API_ENABLED ? [] : CASE_CALLS);
   const [comments, setComments] = useState<Record<string, Activity[]>>({});
   const [customApps, setCustomApps] = useState<CustomApp[]>(API_ENABLED ? [] : SEED_CUSTOM_APPS);
   const [customRecords, setCustomRecords] = useState<CustomRecord[]>(API_ENABLED ? [] : SEED_CUSTOM_RECORDS);
@@ -79,10 +80,10 @@ function useStoreValue() {
   const [relations, setRelations] = useState<CustomRelation[]>(API_ENABLED ? [] : SEED_RELATIONS);
   const [relationLinks, setRelationLinks] = useState<RelationLink[]>(API_ENABLED ? [] : SEED_RELATION_LINKS);
   const [notifRead, setNotifRead] = useState(false);
-  const [chats, setChats] = useState<ChatConversation[]>(CHATS);
+  const [chats, setChats] = useState<ChatConversation[]>(API_ENABLED ? [] : CHATS);
   /** "Thông tin hệ thống" của các app hệ thống (Case, Task, Khách hàng, Chứng từ, Người dùng, Bộ phận): ngày/người tạo, ngày/người sửa. */
   const [sysAudit, setSysAudit] = useState<Record<string, AuditInfo>>({});
-  const [activeCall, setActiveCall] = useState<{ phone: string; name: string; startedAt: number; caseNum?: string; logId?: string } | null>(null);
+  const [activeCall, setActiveCall] = useState<{ phone: string; name: string; startedAt: number; caseNum?: string; logId?: string; pending?: Promise<string> } | null>(null);
   const [emailDraft, setEmailDraft] = useState<{ to: string; vars: Record<string, string>; subject?: string; caseNum?: string } | null>(null);
   // Giả lập thời gian tải để hiện skeleton. Khi nối API thật, thay bằng trạng thái tải của request.
   const [loading, setLoading] = useState(true);
@@ -93,8 +94,9 @@ function useStoreValue() {
   }, []);
 
   // ---------- Kết nối backend (chỉ khi đặt EXPO_PUBLIC_API_URL) ----------
-  // Dữ liệu người dùng, bộ phận, app tùy chỉnh, quan hệ, bản ghi lấy từ API. Khách hàng, case, task, tài liệu vẫn là dữ liệu mẫu.
+  // Bản ghi nghiệp vụ và app tùy chỉnh chỉ dùng dữ liệu mẫu khi không cấu hình API.
   const [session, setSession] = useState<ApiUser | null>(null);
+  const ME = API_ENABLED ? session?.name ?? '' : demoName;
   const [authReady, setAuthReady] = useState(!API_ENABLED);
   const [syncError, setSyncError] = useState('');
   const latest = useRef({ users, customApps, customRecords, relations: [] as CustomRelation[] });
@@ -109,28 +111,38 @@ function useStoreValue() {
   });
 
   const sessionVersion = useRef(0);
+  const generation = useRef(0);
+  const writes = useRef(Promise.resolve());
+  const demoNumber = useRef(Math.max(12300,...CASES.map(c=>Number(c.num)||0)));
   const clearPrivateData = () => {
     if (!API_ENABLED) return;
     sessionVersion.current++;
     setSession(null);
+    setAppConfigs({}); setNotifRead(false);
+    setCustomers([]); setCases([]); setTasks([]); setCaseCalls([]); setChats([]);
+    setCustomerDocuments([]); setCaseEmails([]); setComments({}); setExtraValues({});
+    setCustomerHistory({}); setSysAudit({}); setActiveCall(null); setEmailDraft(null);
+    autoLinkedChats.current.clear(); setChatError('');
     setCustomRecords([]);
     setCustomApps([]);
     setRelations([]);
     setUsers([]);
     setDepartments([]);
     setRelationLinks([]);
-    setComments(all => Object.fromEntries(Object.entries(all).filter(([key]) => !key.startsWith('custom:'))));
+
     setSyncError('');
   };
   const reload = async () => {
     const version = sessionVersion.current;
-    const [meta, us, deps, allLinks] = await Promise.all([
+    const request = ++generation.current;
+    const [business, meta, us, deps, allLinks] = await Promise.all([
+      fetchBusiness(),
       api<{ apps: ApiApp[]; relations: ApiRelation[] }>('GET', '/apps'),
       api<{ items: ApiUser[] }>('GET', '/users'),
       api<{ items: { id: string; name: string; description: string }[] }>('GET', '/departments'),
       api<{ items: RelationLink[] }>('GET', '/relation-links'),
     ]);
-    if (version !== sessionVersion.current) return;
+    if (version !== sessionVersion.current || request !== generation.current) return;
     const nextUsers = us.items.map(fromApiUser);
     latest.current.users = nextUsers;
     const lk = lookup();
@@ -150,10 +162,6 @@ function useStoreValue() {
               links.set(`${link.relId}|${link.aId}|${link.bId}`, link);
             }
           }
-          if (app.comments) {
-            const c = await api<{ items: { userId: string | null; text: string; createdAt: string }[] }>('GET', `/apps/${app.id}/records/${r.id}/comments`);
-            newComments[`custom:${r.id}`] = c.items.map((x) => ({ name: x.userId ? lk.userName(x.userId) : '', time: new Date(x.createdAt).toLocaleString('vi-VN'), text: x.text }));
-          }
         }
         if (page * 100 >= res.total) break;
       }
@@ -163,17 +171,24 @@ function useStoreValue() {
     // Quan hệ nối tới app hệ thống: trường quan hệ nằm ở extraFields của app đó.
     const sysRelFields: Record<string, CustomField[]> = {};
     for (const a of meta.apps.filter((x) => x.isSystem)) sysRelFields[a.id] = a.fields.filter((f) => f.kind === 'relation').map((f) => fromApiApp({ ...a, fields: [f] }).fields[0]);
-    if (version !== sessionVersion.current) return;
+    if (version !== sessionVersion.current || request !== generation.current) return;
     latest.current.customApps = apps;
     latest.current.customRecords = records;
     latest.current.relations = meta.relations;
+    for (const c of business.comments) {
+      const prefix = ['cases','tasks','customers'].includes(c.app_id) ? c.app_id.slice(0,-1) : 'custom';
+      (newComments[prefix+':'+c.record_id] ??= []).push({name:lk.userName(c.user_id),time:stamp(c.created_at),text:c.text});
+    }
+    const lists = businessLists(business.items,us.items);
+    setCustomers(lists.customers); setCases(lists.cases); setTasks(lists.tasks); setCaseCalls(lists.calls);
     setUsers(nextUsers);
+    setSession(old => old && (us.items.find(u=>u.id===old.id) ?? old));
     setDepartments(deps.items.map(fromApiDepartment));
     setCustomApps(apps);
     setCustomRecords(records);
     setRelations(meta.relations);
     setRelationLinks([...links.values()]);
-    setComments((all) => ({ ...Object.fromEntries(Object.entries(all).filter(([k]) => !k.startsWith('custom:'))), ...newComments }));
+    setComments(newComments);
     setAppConfigs((all) => {
       const next = { ...all };
       for (const key of Object.keys(APPS)) {
@@ -184,12 +199,31 @@ function useStoreValue() {
     });
   };
 
+  const report = (e: unknown) => setSyncError(e instanceof Error ? e.message : 'Không đồng bộ được với máy chủ.');
   const sync = (fn: () => Promise<unknown>) => {
     const version = sessionVersion.current;
-    const send = async () => fn();
-    send().catch((e) => {
-      if (version === sessionVersion.current) setSyncError(e instanceof Error ? e.message : 'Không đồng bộ được với máy chủ.');
-    }).then(() => version === sessionVersion.current ? reload() : undefined).catch(() => undefined);
+    const pending = writes.current.then(async () => {
+      if (version === sessionVersion.current) await fn();
+    }).catch(e => { if (version === sessionVersion.current) report(e); });
+    writes.current = pending;
+    pending.then(() => {
+      if (version === sessionVersion.current && writes.current === pending) reload().catch(report);
+    });
+  };
+
+  const createBusiness = async (key: string, body: object) => {
+    const version = sessionVersion.current;
+    const saved = await api<{id:string}>('POST','/business/' + key,body);
+    if (version !== sessionVersion.current) throw new Error('Phiên đã thay đổi.');
+    await reload().catch(report);
+    return saved.id;
+  };
+  const editBusiness = (key: string, id: string, changes?: Record<string,unknown>) => {
+    sync(async () => {
+      const body = changes && { ...changes, department: changes.departmentId,
+        assignee: changes.assigneeId };
+      return api(changes ? 'PATCH' : 'DELETE','/business/' + key + '/' + id,body);
+    });
   };
 
   const signIn = (user: ApiUser) => {
@@ -227,7 +261,7 @@ function useStoreValue() {
   }));
   const createId = (prefix: string) => `${prefix}-${Date.now()}-${nextId.current++}`;
   // Ngày lấy theo TODAY của dữ liệu mẫu, giờ phút lấy theo đồng hồ máy.
-  const nowIso = () => { const n = new Date(); const d = new Date(TODAY); d.setHours(n.getHours(), n.getMinutes(), 0, 0); return d.toISOString(); };
+  const nowIso = () => { if (API_ENABLED) return new Date().toISOString(); const n = new Date(); const d = new Date(TODAY); d.setHours(n.getHours(), n.getMinutes(), 0, 0); return d.toISOString(); };
   const recordCustomerChanges = (customerId: string, changes: CustomerFieldChange[]) => {
     if (changes.length === 0) return;
     setCustomerHistory((history) => ({
@@ -314,17 +348,60 @@ function useStoreValue() {
     updateLinks(rel.id, side, recordId, mode === 'add' ? [...new Set([...current, ...otherIds])] : otherIds);
   };
   // Cuộc chat mới vào được nhận diện khách hàng theo SĐT/email và gắn ngay, agent không phải chọn.
+  const [chatError,setChatError] = useState('');
+  const chatRequest = useRef(0);
+  const refreshInbox = async () => {
+    const version = sessionVersion.current;
+    const request = ++chatRequest.current;
+    try {
+      const {items} = await api<{items:ChatConversation[]}>('GET','/chat/inbox');
+      if (version !== sessionVersion.current || request !== chatRequest.current) return;
+      setChatError('');
+      setChats(previous => items.map(room => ({
+        ...room, startedAt:room.startedAt ? stamp(room.startedAt) : '',
+        messages:previous.find(c=>c.id===room.id)?.messages ?? [],
+      })));
+    } catch(e) {
+      if (version === sessionVersion.current && request === chatRequest.current) {
+        setChatError(e instanceof Error ? e.message : 'Không tải được hội thoại.');
+      }
+    }
+  };
+  useEffect(() => {
+    if (!API_ENABLED || !session) return;
+    void refreshInbox();
+    const timer = setInterval(refreshInbox,15000);
+    return () => clearInterval(timer);
+  },[session?.id]);
+
+  const chatAction = async (id:string, action:object) => {
+    const version = sessionVersion.current;
+    try {
+      await api('POST','/chat/'+encodeURIComponent(id)+'/action',action);
+      if (version !== sessionVersion.current) return false;
+      void refreshInbox();
+      return true;
+    } catch(e) {
+      if (version === sessionVersion.current) report(e);
+      return false;
+    }
+  };
   const autoLinkedChats = useRef(new Set<string>());
   useEffect(() => {
-    if (loading) return;
+    if (loading || (API_ENABLED && (!session || session.access === 'Chỉ xem'))) return;
     const rel = relations.find((r) => r.appA === 'customers' && r.appB === 'chats');
     if (!rel) return;
     for (const chat of chats) {
-      if (autoLinkedChats.current.has(chat.id)) continue;
-      autoLinkedChats.current.add(chat.id);
+      if (chat.status !== 'Đang mở' || autoLinkedChats.current.has(chat.id)) continue;
+
       if (relationLinks.some((l) => l.relId === rel.id && l.bId === chat.id)) continue;
       const customer = matchCustomer(customers, chat);
-      if (customer) linkByApps('customers', 'chats', 'b', chat.id, [customer.id]);
+      if (customer) {
+        autoLinkedChats.current.add(chat.id);
+        if (API_ENABLED) {
+          sync(()=>api('PUT','/relations/'+rel.id+'/links',{side:'b',recordId:chat.id,ids:[customer.id],onlyIfEmpty:true}));
+        } else linkByApps('customers','chats','b',chat.id,[customer.id]);
+      }
     }
   }, [chats, customers, relations, relationLinks, loading]); // eslint-disable-line react-hooks/exhaustive-deps
   const canWriteRecords = !API_ENABLED || (!!session && session.access !== 'Chỉ xem');
@@ -343,18 +420,26 @@ function useStoreValue() {
     customerHistory,
     chats,
     /** Agent nhận cuộc chat đang ở hàng chờ. */
+    chatError,
     takeChat: (id: string) => {
       const chat = chats.find((c) => c.id === id);
-      const customer = chat ? matchCustomer(customers, chat) : undefined;
+      if (API_ENABLED) return chatAction(id,{type:'take',inquiryId:chat?.inquiryId});
+      const rel = relations.find(r => r.appA === 'customers' && r.appB === 'chats');
+      const linked = relationLinks.some(l => l.relId === rel?.id && l.bId === id);
+      const customer = chat?.status === 'Hàng chờ' && !linked ? matchCustomer(customers, chat) : undefined;
       if (customer) linkByApps('customers', 'chats', 'b', id, [customer.id]);
       setChats((list) => list.map((c) => c.id === id && c.status === 'Hàng chờ'
       ? { ...c, status: 'Đang mở', agent: ME, unread: 0, messages: [...c.messages, { id: createId('msg'), from: 'system', author: 'Hệ thống', text: `${ME} đã nhận cuộc chat.`, at: stampText() }] } : c));
     },
-    sendChatMessage: (id: string, text: string) => setChats((list) => list.map((c) => c.id === id && c.status === 'Đang mở'
-      ? { ...c, messages: [...c.messages, { id: createId('msg'), from: 'agent', author: ME, text, at: stampText() }] } : c)),
-    closeChat: (id: string) => setChats((list) => list.map((c) => c.id === id && c.status !== 'Đã đóng'
+    sendChatMessage: async (id: string, text: string) => {
+      if (API_ENABLED) return chatAction(id,{type:'send',text});
+      setChats((list) => list.map((c) => c.id === id && c.status === 'Đang mở'
+      ? { ...c, messages: [...c.messages, { id: createId('msg'), from: 'agent', author: ME, text, at: stampText() }] } : c));
+      return true;
+    },
+    closeChat: (id: string) => API_ENABLED ? chatAction(id,{type:'close'}) : setChats((list) => list.map((c) => c.id === id && c.status !== 'Đã đóng'
       ? { ...c, status: 'Đã đóng', unread: 0, messages: [...c.messages, { id: createId('msg'), from: 'system', author: 'Hệ thống', text: 'Cuộc chat đã được đóng.', at: stampText() }] } : c)),
-    markChatRead: (id: string) => setChats((list) => list.some((c) => c.id === id && c.unread > 0) ? list.map((c) => c.id === id ? { ...c, unread: 0 } : c) : list),
+    markChatRead: (id: string) => API_ENABLED ? chatAction(id,{type:'read'}) : setChats((list) => list.some((c) => c.id === id && c.unread > 0) ? list.map((c) => c.id === id ? { ...c, unread: 0 } : c) : list),
     /** Thông tin hệ thống của app hệ thống: lấy từ dữ liệu có sẵn, bổ sung bằng lần tạo/sửa trong phiên. */
     auditOf: (kind: 'case' | 'task' | 'customer' | 'document' | 'user' | 'department', id: string): AuditInfo => {
       const a = sysAudit[`${kind}:${id}`] ?? {};
@@ -478,7 +563,8 @@ function useStoreValue() {
     customActivity: (recordId: string) => comments[`custom:${recordId}`] ?? [],
     notifRead,
     markNotifRead: () => setNotifRead(true),
-    addCustomer: (customer: Omit<Customer, 'id' | 'createdAt'>) => {
+    addCustomer: async (customer: Omit<Customer, 'id' | 'createdAt'>) => {
+      if (API_ENABLED) return createBusiness('customers',{...customer,department:session?.departmentIds[0]});
       const id = createId('customer');
       const d = TODAY;
       const createdAt = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
@@ -486,21 +572,24 @@ function useStoreValue() {
       touch(`customer:${id}`, true);
       return id;
     },
-    addCase: (values: Pick<Case, 'title' | 'customer' | 'departmentId' | 'source' | 'kind' | 'priority' | 'product' | 'contactReason'>) => {
-      const next = String(Math.max(12300, ...cases.map((c) => Number(c.num) || 0)) + 1);
+    addCase: async (values: {customerId:string; chatId?:string} & Pick<Case, 'title' | 'customer' | 'departmentId' | 'source' | 'kind' | 'priority' | 'product' | 'contactReason'>) => {
+      if (API_ENABLED) return createBusiness('cases',{...values,department:values.departmentId});
+      const next = String(++demoNumber.current);
       const created = `${nowClock()} · ${fmtDay(TODAY)}`;
       setCases((list) => [{ ...values, num: next, status: 'New', created, by: ME, assignee: ME, resolution: '', notes: '', attachmentName: null }, ...list]);
       touch(`case:${next}`, true);
       return next;
     },
-    addTask: (values: Pick<Task, 'title' | 'prio' | 'due' | 'caseNum' | 'customer' | 'description'>) => {
+    addTask: async (values: Pick<Task, 'title' | 'prio' | 'due' | 'caseNum' | 'customer' | 'description'>) => {
+      if (API_ENABLED) return createBusiness('tasks',values);
       const id = createId('task');
       setTasks((list) => [{ ...values, id, status: 'Not Started', by: ME, assignee: ME, createdAt: `${nowClock()} · ${fmtDay(TODAY)}` }, ...list]);
       touch(`task:${id}`, true);
       return id;
     },
-    deleteCustomer: (id: string) => setCustomers((list) => list.filter((customer) => customer.id !== id)),
+    deleteCustomer: (id: string) => API_ENABLED ? editBusiness('customers',id) : setCustomers((list) => list.filter((customer) => customer.id !== id)),
     updateCustomer: (id: string, changes: Partial<Customer>, relatedChanges: CustomerFieldChange[] = []) => {
+      if (API_ENABLED) return editBusiness('customers',id,changes);
       const current = customers.find((customer) => customer.id === id);
       if (!current) return;
       const customerChanges = (Object.keys(changes) as (keyof Customer)[]).flatMap((key) => {
@@ -605,14 +694,16 @@ function useStoreValue() {
       return true;
     },
     setCaseStatus: (num: string, status: CaseStatus) => {
+      if (API_ENABLED) return editBusiness('cases',num,{status});
       setCases((list) => list.map((c) => (c.num === num ? { ...c, status } : c)));
       touch(`case:${num}`);
     },
     updateCase: (num: string, changes: Partial<Case>) => {
+      if (API_ENABLED) return editBusiness('cases',num,changes);
       setCases((list) => list.map((c) => (c.num === num ? { ...c, ...changes } : c)));
       touch(`case:${num}`);
     },
-    deleteCase: (num: string) => setCases((list) => list.filter((c) => c.num !== num)),
+    deleteCase: (num: string) => API_ENABLED ? editBusiness('cases',num) : setCases((list) => list.filter((c) => c.num !== num)),
     logCaseEmail: (parentCaseNum: string, to: string, caseTitle: string) => {
       const now = new Date();
       const pad = (n: number) => String(n).padStart(2, '0');
@@ -633,6 +724,12 @@ function useStoreValue() {
       if (activeCall) return;
       const customer = matchCustomer(customers, { phone, email: '' });
       // Mọi cuộc gọi đều được ghi nhận (kể cả không gắn với case) để thống kê ở trang chủ.
+      if (API_ENABLED) {
+        const pending = createBusiness('calls',{phone,callee:name,parentCaseNum:caseNum,customerId:customer?.id});
+        setActiveCall({phone,name,startedAt:Date.now(),caseNum,pending});
+        pending.catch(e => { report(e); setActiveCall(null); });
+        return;
+      }
       const logId = createId('call');
       setCaseCalls((list) => [{ id: logId, parentCaseNum: caseNum ?? '', phone, caller: ME, callee: name, calledAt: `${nowClock()} · ${fmtDay(TODAY)}`, duration: 'Đang gọi', status: 'Đang gọi' }, ...list]);
       // Cuộc gọi thuộc về khách hàng (quan hệ n-1) để xem lịch sử tương tác ở bản ghi khách hàng.
@@ -643,6 +740,7 @@ function useStoreValue() {
       if (!activeCall) return;
       const secs = Math.max(0, Math.round((Date.now() - activeCall.startedAt) / 1000));
       const text = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
+      if (activeCall.pending) sync(async () => api('PATCH','/business/calls/' + await activeCall.pending!,{duration:text,status:'Đã kết thúc'}));
       if (activeCall.logId) setCaseCalls((list) => list.map((c) => (c.id === activeCall.logId ? { ...c, duration: text, status: 'Đã kết thúc' } : c)));
       setActiveCall(null);
     },
@@ -661,6 +759,7 @@ function useStoreValue() {
     logCaseCall: (parentCaseNum: string, phone: string, callee: string) => {
       const now = new Date();
       const pad = (n: number) => String(n).padStart(2, '0');
+      if (API_ENABLED) return sync(()=>api('POST','/business/calls',{phone,callee,parentCaseNum}));
       const calledAt = `${nowClock()} · ${fmtDay(TODAY)}`;
       setCaseCalls((list) => [{
         id: createId('call'),
@@ -674,23 +773,29 @@ function useStoreValue() {
       }, ...list]);
     },
     setTaskStatus: (id: string, status: TaskStatus) => {
+      if (API_ENABLED) return editBusiness('tasks',id,{status});
       setTasks((list) => list.map((t) => (t.id === id ? { ...t, status } : t)));
       touch(`task:${id}`);
     },
     updateTask: (id: string, changes: Partial<Task>) => {
+      if (API_ENABLED) return editBusiness('tasks',id,changes);
       setTasks((list) => list.map((t) => (t.id === id ? { ...t, ...changes } : t)));
       touch(`task:${id}`);
     },
-    deleteTask: (id: string) => setTasks((list) => list.filter((t) => t.id !== id)),
+    deleteTask: (id: string) => API_ENABLED ? editBusiness('tasks',id) : setTasks((list) => list.filter((t) => t.id !== id)),
     addComment: (key: string, text: string) => {
-      if (!canWriteRecords && key.startsWith('custom:')) return;
+      if (!canWriteRecords) return;
+      const [prefix,id] = key.split(':');
+      if (API_ENABLED && ['case','customer','task'].includes(prefix)) {
+        return sync(()=>api('POST',`/apps/${prefix}s/records/${id}/comments`,{text}));
+      }
       const rec = key.startsWith('custom:') ? customRecords.find((r) => r.id === key.slice(7)) : undefined;
       if (API_ENABLED && rec) sync(() => api('POST', `/apps/${rec.appId}/records/${rec.id}/comments`, { text }));
       setComments((all) => ({ ...all, [key]: [{ name: ME, time: 'Vừa xong', text }, ...(all[key] ?? [])] }));
     },
     customerComments: (customerId: string, customerName: string) => [
       ...(comments[`customer:${customerId}`] ?? []),
-      ...(CUSTOMER_ACTIVITY[customerName] ?? []),
+      ...(API_ENABLED ? [] : CUSTOMER_ACTIVITY[customerName] ?? []),
     ],
     caseActivity: (num: string) => [...(comments[`case:${num}`] ?? []), ...(CASE_EXTRA[num]?.activity ?? [])],
     taskActivity: (id: string) => [...(comments[`task:${id}`] ?? []), ...(TASK_EXTRA[id]?.activity ?? [])],

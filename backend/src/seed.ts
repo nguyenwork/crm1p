@@ -112,7 +112,7 @@ export async function seed(db: Db, env: Record<string, string | undefined> = pro
 
 /** Dữ liệu demo: bộ phận, người dùng, app Hợp đồng + 20 hợp đồng gắn 7 khách hàng. Chạy lại không tạo trùng. */
 export async function seedDemo(db: Db) {
-  const { DEMO_DEPARTMENTS, DEMO_USERS, DEMO_PASSWORD, DEMO_CONTRACTS, CONTRACT_TYPES, CONTRACT_STATUSES } = await import('./demo-data.js');
+  const { DEMO_DEPARTMENTS, DEMO_USERS, DEMO_PASSWORD, DEMO_CUSTOMERS, DEMO_CONTRACTS, CONTRACT_TYPES, CONTRACT_STATUSES } = await import('./demo-data.js');
   await db.tx(async (tx) => {
     const deptId = new Map<string, string>();
     for (const d of DEMO_DEPARTMENTS) {
@@ -127,8 +127,11 @@ export async function seedDemo(db: Db) {
       await tx.query('insert into user_departments (user_id, department_id) values ($1,$2)', [r.rows[0].id, deptId.get(u.department)]);
     }
 
-    if ((await tx.query('select 1 from apps where id = $1', ['hop-dong'])).rows.length) return;
     const owner = (await tx.query<{ id: string }>(`select id from users where access = 'Quản trị viên' order by created_at limit 1`)).rows[0]?.id ?? null;
+    for (const {id, ...data} of DEMO_CUSTOMERS) {
+      await tx.query("insert into records(id,app_id,data,created_by,updated_by) values($1,'customers',$2,$3,$3) on conflict(id) do nothing", [id,JSON.stringify(data),owner]);
+    }
+    if ((await tx.query('select 1 from apps where id = $1', ['hop-dong'])).rows.length) return;
     await tx.query(`insert into apps (id, name, type, icon, comments, sort_field, sort_order, search_fields) values ('hop-dong', 'Hợp đồng', 'record', 'document', true, 'signed_date', 'desc', '{name}')`);
     const audit4: FieldDef[] = [
       { name: 'createdAt', label: 'Ngày tạo', kind: 'datetime', auto: true }, { name: 'createdBy', label: 'Tạo bởi', kind: 'user', auto: true },

@@ -13,9 +13,9 @@ const OPEN = 'Có case mở';
 const NONE = 'Không có case mở';
 
 export default function Customers() {
-  const { loading, customers, cases, customerDocuments } = useStore();
+  const { canWriteRecords, loading, customers, cases, customerDocuments } = useStore();
   const [adding, setAdding] = useState(false);
-  const openCount = (c: Customer) => cases.filter((i) => i.customer === c.name && i.status !== 'Closed' && i.status !== 'Cancelled').length;
+  const openCount = (c: Customer) => cases.filter((i) => (i.customerId ? i.customerId === c.id : i.customer === c.name) && i.status !== 'Closed' && i.status !== 'Cancelled').length;
 
   const fields: FilterField<Customer, string>[] = [
     { id: 'name', label: 'Tên khách hàng', kind: 'text', getValue: (customer) => customer.name },
@@ -60,7 +60,7 @@ export default function Customers() {
             onPress={() => router.push(`/customers/${c.id}`)} />
         );
       }}
-      onAdd={() => setAdding(true)}
+      onAdd={canWriteRecords ? () => setAdding(true) : undefined}
       sheet={<CustomerFormSheet visible={adding} onClose={() => setAdding(false)} />}
     />
   );

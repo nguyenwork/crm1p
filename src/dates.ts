@@ -20,7 +20,7 @@ export const PRESETS = {
   yesterday: { label: 'Hôm qua', from: addDays(-1), to: addDays(-1) },
   tomorrow: { label: 'Ngày mai', from: addDays(1), to: addDays(1) },
   last7: { label: '7 ngày qua', from: addDays(-6), to: TODAY },
-  week: { label: 'Tuần này', from: new Date(2026, 11, 7), to: new Date(2026, 11, 13) },
-  month: { label: 'Tháng này', from: new Date(2026, 11, 1), to: new Date(2026, 11, 31) },
+  week: { label: 'Tuần này', from: addDays(-((TODAY.getDay()+6)%7)), to: addDays(6-((TODAY.getDay()+6)%7)) },
+  month: { label: 'Tháng này', from: new Date(TODAY.getFullYear(), TODAY.getMonth(), 1), to: new Date(TODAY.getFullYear(), TODAY.getMonth()+1, 0) },
 };
 export type PresetKey = keyof typeof PRESETS;

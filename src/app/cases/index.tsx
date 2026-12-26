@@ -14,7 +14,7 @@ const closed = (s: CaseStatus) => s === 'Closed' || s === 'Cancelled';
 export default function Cases() {
   // /cases?active=1: chỉ các case đang xử lý (nút "Xem tất cả" ở trang chủ)
   const activeOnly = useLocalSearchParams<{ active?: string }>().active === '1';
-  const { loading, cases, departments } = useStore();
+  const { canWriteRecords, loading, cases, departments } = useStore();
   const [adding, setAdding] = useState(false);
   const pool = cases.filter((c) => !activeOnly || !closed(c.status));
 
@@ -54,7 +54,7 @@ export default function Cases() {
       date={{ options: ['all', 'today', 'yesterday', 'last7', 'month'], placeholder: 'Thời gian', matches: (c, v) => dateMatch(v, parseDay(c.created)) }}
       sorts={sorts}
       renderRow={(c) => <CaseCard item={c} />}
-      onAdd={() => setAdding(true)}
+      onAdd={canWriteRecords ? () => setAdding(true) : undefined}
       sheet={<CaseFormSheet visible={adding} onClose={() => setAdding(false)} />}
     />
   );

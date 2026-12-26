@@ -6,6 +6,8 @@ export type ChatStatus = 'Hàng chờ' | 'Đang mở' | 'Đã đóng';
 export type ChatMessage = { id: string; from: 'visitor' | 'agent' | 'system'; author: string; text: string; at: string };
 export type ChatConversation = {
   id: string;
+  inquiryId?: string;
+  agentId?: string;
   visitorName: string;
   phone: string;
   email: string;
@@ -51,9 +53,15 @@ export const CHATS: ChatConversation[] = [
   ] },
 ];
 
-/** Khớp khách hàng theo SĐT (9 số cuối) hoặc email. */
+/** Khớp khách hàng theo SĐT hoặc email khi chỉ có một kết quả. */
 export function matchCustomer<T extends { id: string; phone: string; email: string }>(customers: T[], chat: Pick<ChatConversation, 'phone' | 'email'>): T | undefined {
-  const tail = (s: string) => s.replace(/\D/g, '').slice(-9);
-  const p = tail(chat.phone);
-  return customers.find((c) => (p.length >= 9 && tail(c.phone) === p) || (!!chat.email && c.email.toLowerCase() === chat.email.toLowerCase()));
+  const phone = (raw: string) => {
+    const digits = raw.replace(/[^0-9]/g, '').replace(/^00/, '');
+    if (/^0[0-9]{9,10}$/.test(digits)) return '84' + digits.slice(1);
+    return /^[1-9][0-9]{8,14}$/.test(digits) ? digits : '';
+  };
+  const p = phone(chat.phone);
+  const email = chat.email.trim().toLowerCase();
+  const matches = customers.filter(c => (p && phone(c.phone) === p) || (email && c.email.trim().toLowerCase() === email));
+  return matches.length === 1 ? matches[0] : undefined;
 }

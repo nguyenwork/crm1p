@@ -9,7 +9,7 @@ import { parseDay } from '../../dates';
 import { priority, taskStatus, type TaskStatus } from '../../theme';
 
 export default function Tasks() {
-  const { loading, tasks } = useStore();
+  const { canWriteRecords, loading, tasks } = useStore();
   const [adding, setAdding] = useState(false);
 
   const fields: FilterField<Task, string>[] = [
@@ -41,7 +41,7 @@ export default function Tasks() {
       date={{ options: ['all', 'overdue', 'today', 'tomorrow', 'week', 'month'], placeholder: 'Hạn', matches: (t, v) => dateMatch(v, parseDay(t.due), isOverdue(t)) }}
       sorts={sorts}
       renderRow={(t) => <TaskCard item={t} />}
-      onAdd={() => setAdding(true)}
+      onAdd={canWriteRecords ? () => setAdding(true) : undefined}
       sheet={<TaskFormSheet visible={adding} onClose={() => setAdding(false)} />}
     />
   );

@@ -1,3 +1,6 @@
+import { API_ENABLED, api } from '../../api/client';
+import { stamp } from '../../api/business';
+import type { ChatMessage } from '../../data/chats';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
@@ -11,8 +14,33 @@ import { GUTTER } from '../../layout';
 
 export default function ChatDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { chats, customers, relations, relationLinks, takeChat, sendChatMessage, closeChat, markChatRead, linkByApps } = useStore();
-  const chat = chats.find((c) => c.id === id);
+  const { chats, canWriteRecords, customers, relations, relationLinks, takeChat, sendChatMessage, closeChat, markChatRead, linkByApps } = useStore();
+  const room = chats.find(c=>c.id===id);
+  const [history,setHistory] = useState<{id:string; items:ChatMessage[]}>();
+  const [messageError,setMessageError] = useState('');
+  const [refresh,setRefresh] = useState(0);
+  const [sending,setSending] = useState(false);
+  const chat = room && history?.id === id ? {...room,messages:history.items} : room;
+  useEffect(()=>{
+    if (!API_ENABLED || !room || room.status === 'Hàng chờ') return;
+    let active = true;
+    let busy = false;
+    const load = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const result = await api<{items:ChatMessage[]}>('GET','/chat/'+encodeURIComponent(id)+'/messages');
+        if (!active) return;
+        setHistory({id,items:result.items.map(m=>({...m,at:stamp(m.at)}))});
+        setMessageError('');
+      } catch(e) {
+        if (active) setMessageError(e instanceof Error ? e.message : 'Không tải được tin nhắn.');
+      } finally { busy = false; }
+    };
+    void load();
+    const timer = setInterval(load,5000);
+    return ()=>{active=false; clearInterval(timer);};
+  },[id,room?.status,refresh]);
   const [text, setText] = useState('');
   const [creating, setCreating] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -29,7 +57,15 @@ export default function ChatDetail() {
   const customer = customers.find((c) => c.id === linkedId) ?? matchCustomer(customers, chat);
   const statusTone = chat.status === 'Đang mở' ? tones.green : chat.status === 'Hàng chờ' ? tones.orange : tones.gray;
   const last = chat.messages[chat.messages.length - 1];
-  const send = () => { const t = text.trim(); if (!t) return; sendChatMessage(chat.id, t); setText(''); };
+  const send = async () => {
+    if (!text.trim() || sending) return;
+    setSending(true);
+    if (await sendChatMessage(chat.id,text.trim())) {
+      setText(old=>old===text?'':old);
+      setRefresh(n=>n+1);
+    }
+    setSending(false);
+  };
 
   return (
     <Screen>
@@ -52,17 +88,18 @@ export default function ChatDetail() {
               </View>
             </View>
             <T size={12} color={C.sub} numberOfLines={1}>{[chat.phone, chat.email].filter(Boolean).join(' · ') || 'Chưa có SĐT/email'}</T>
-            {!customer && <T size={12} color={C.muted}>Số điện thoại/email này chưa có trong danh sách khách hàng.</T>}
+            {!customer && <T size={12} color={C.muted}>Chưa xác định được khách hàng duy nhất. Vui lòng chọn khi tạo Case.</T>}
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            {chat.status === 'Hàng chờ' && <Button variant="primary" label="Nhận chat" onPress={() => takeChat(chat.id)} />}
-            {chat.status !== 'Hàng chờ' && <Button variant="primary" label="Tạo case" onPress={() => setCreating(true)} />}
-            {chat.status === 'Đang mở' && <Button label="Đóng chat" onPress={() => setClosing(true)} />}
+            {canWriteRecords && chat.status === 'Hàng chờ' && <Button variant="primary" label="Nhận chat" onPress={() => takeChat(chat.id)} />}
+            {canWriteRecords && chat.status !== 'Hàng chờ' && <Button variant="primary" label="Tạo case" onPress={() => setCreating(true)} />}
+            {canWriteRecords && chat.status === 'Đang mở' && <Button label="Đóng chat" onPress={() => setClosing(true)} />}
           </View>
           <AuditFrame createdAt={chat.startedAt} createdBy={chat.visitorName} updatedAt={last?.at} updatedBy={last?.author} />
         </View>
 
         <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingVertical: 14, gap: 8 }}>
+            {!!messageError && <T>{messageError}</T>}
             {chat.messages.map((m) => m.from === 'system' ? (
               <T key={m.id} size={11.5} color={C.muted} style={{ textAlign: 'center', marginVertical: 4 }}>{m.text}</T>
             ) : (
@@ -80,7 +117,7 @@ export default function ChatDetail() {
         </ScrollView>
 
         <BottomBar>
-            {chat.status === 'Đang mở' ? (
+            {!canWriteRecords ? <T>Chỉ xem</T> : chat.status === 'Đang mở' ? (
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
                 <TextInput value={text} onChangeText={setText} multiline placeholder="Nhập tin nhắn trả lời khách" placeholderTextColor={C.muted}
                   style={[font(), { flex: 1, maxHeight: 110, minHeight: 44, borderWidth: 1, borderColor: C.line, borderRadius: 22, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, color: C.ink }]} />
@@ -98,11 +135,11 @@ export default function ChatDetail() {
       <ConfirmDialog visible={closing} title="Đóng cuộc chat?" message="Khách sẽ không nhắn tiếp được trong cuộc chat này." confirmLabel="Đóng chat"
         onCancel={() => setClosing(false)} onConfirm={() => { closeChat(chat.id); setClosing(false); }} />
       <CaseFormSheet visible={creating} onClose={() => setCreating(false)}
-        prefill={{ title: `Chat: ${chat.visitorName}`, source: 'Chat', contactReason: `Khách ${chat.visitorName} liên hệ qua chat`, ...(customer ? { customerId: customer.id } : {}) }}
-        onSaved={(num) => {
+        prefill={{ chatId:chat.id, title: `Chat: ${chat.visitorName}`, source: 'Chat', contactReason: `Khách ${chat.visitorName} liên hệ qua chat`, ...(customer ? { customerId: customer.id } : {}) }}
+        onSaved={(num, selectedId) => {
           // Case sinh ra từ cuộc chat: một chat có thể có nhiều case; chat luôn gắn với khách hàng đã khớp.
-          linkByApps('chats', 'cases', 'b', num, [chat.id]);
-          if (customer) linkByApps('customers', 'chats', 'b', chat.id, [customer.id]);
+          if (!API_ENABLED) linkByApps('chats', 'cases', 'b', num, [chat.id]);
+          if (!API_ENABLED && !linkedId) linkByApps('customers', 'chats', 'b', chat.id, [selectedId]);
           router.push(`/cases/${num}`);
         }} />
     </Screen>

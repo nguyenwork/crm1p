@@ -1,3 +1,4 @@
+import { API_ENABLED } from '../../api/client';
 import { WorkItemDetail } from '../../components/layouts';
 import { LayoutTable } from '../../components/layouttable';
 import { getApp } from '../../apps/registry';
@@ -35,7 +36,7 @@ const TASK_FIELD_LABELS: Record<TaskEditField, string> = {
 
 export default function TaskDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tasks, cases, customers, users, departments, setTaskStatus, updateTask, deleteTask, addComment, taskActivity, auditOf, startCall, composeEmail } = useStore();
+  const { canDeleteRecords, canWriteRecords, canAssignRecords, tasks, cases, customers, users, departments, setTaskStatus, updateTask, deleteTask, addComment, taskActivity, auditOf, startCall, composeEmail } = useStore();
   const [tab, setTab] = useState<'info' | 'desc' | 'act'>('info');
   const [form, setForm] = useState<TaskForm | null>(null);
   const [editingField, setEditingField] = useState<TaskEditField | null>(null);
@@ -49,9 +50,9 @@ export default function TaskDetail() {
   const item = tasks.find((t) => t.id === id);
   if (!item) return <Screen><DetailHeader title="Task" fallback="/tasks" /><Empty text="Không tìm thấy task." /></Screen>;
 
-  const customer = customers.find((c) => c.name === item.customer);
+  const customer = customers.find((c) => item.customerId ? c.id === item.customerId : c.name === item.customer);
   const { tone } = taskStatus[item.status];
-  const currentAssignee = item.assignee || ME;
+  const currentAssignee = item.assignee || (API_ENABLED ? 'Chưa giao' : ME);
 
   const openRelation = (kind: 'case' | 'customer') => {
     setRelationId(kind === 'case' ? item.caseNum : customer?.id ?? '');
@@ -71,13 +72,14 @@ export default function TaskDetail() {
   const baseForm = (): TaskForm => ({
     title: item.title,
     status: item.status,
-    assignee: currentAssignee,
+    assignee: API_ENABLED ? item.assigneeId ?? '' : currentAssignee,
     prio: item.prio,
     due: item.due,
     description: item.description ?? '',
   });
 
   const openFieldEditor = (field: TaskEditField) => {
+    if (!canWriteRecords) return;
     setForm(baseForm());
     setEditingField(field);
     setEditingAll(false);
@@ -129,7 +131,7 @@ export default function TaskDetail() {
     updateTask(item.id, {
       title: form.title.trim(),
       status: form.status,
-      assignee: form.assignee,
+      ...(API_ENABLED ? (form.assignee !== item.assigneeId ? {assigneeId:form.assignee} : {}) : {assignee:form.assignee}),
       prio: form.prio,
       due: form.due.trim(),
       description: form.description.trim(),
@@ -149,7 +151,7 @@ export default function TaskDetail() {
       audit={auditOf('task', item.id)}
       statusSlot={
         <View ref={statusMenu.ref} collapsable={false}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Đổi trạng thái task" onPress={statusMenu.open}
+          <Pressable accessibilityRole="button" accessibilityLabel="Đổi trạng thái task" disabled={!canWriteRecords} onPress={statusMenu.open}
             style={{ height: 34, maxWidth: '100%', paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: tone.bg, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <T size={12.5} w={600} color={tone.fg} numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>{item.status}</T>
             <Icon name="down" size={14} color={tone.fg} />
@@ -158,7 +160,7 @@ export default function TaskDetail() {
       }
       assigneeSlot={
         <View ref={assigneeMenu.ref} collapsable={false}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Chọn người xử lý" onPress={assigneeMenu.open}
+          <Pressable accessibilityRole="button" accessibilityLabel="Chọn người xử lý" disabled={!canAssignRecords} onPress={assigneeMenu.open}
             style={{ height: 34, paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: C.soft, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <T size={12.5} w={600} color={C.ink} numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>{currentAssignee}</T>
             <Icon name="down" size={14} color={C.sub} />
@@ -182,12 +184,12 @@ export default function TaskDetail() {
         onCall: () => startCall(customer.phone, customer.name),
         onEmail: () => composeEmail({ to: customer.email, vars: { 'customer.name': customer.name, 'customer.email': customer.email, 'customer.phone': customer.phone, 'case.num': item.caseNum ?? '', 'case.title': item.title } }),
       } : undefined}
-      menu={{
+      menu={{ hidden: !canDeleteRecords,
         confirmTitle: `Xóa Task "${item.title}"?`,
         confirmMessage: 'Task sẽ bị xóa khỏi danh sách. Thao tác không thể hoàn tác.',
         onDelete: () => { deleteTask(item.id); router.dismissTo(getApp('tasks').route); },
       }}
-      bottom={
+      bottom={!canWriteRecords ? null :
           <CommentOrEditBar
             onEdit={openFullEditor}
             onSend={(text) => { addComment(`task:${item.id}`, text); setTab('act'); }}
@@ -208,7 +210,7 @@ export default function TaskDetail() {
 
       <Popover top={assigneeMenu.top} onClose={assigneeMenu.close} width={260}>
         {users.map((u) => (
-          <Pressable key={u.id} onPress={() => { updateTask(item.id, { assignee: u.name }); assigneeMenu.close(); }}
+          <Pressable key={u.id} onPress={() => { updateTask(item.id, API_ENABLED ? {assigneeId:u.id} : {assignee:u.name}); assigneeMenu.close(); }}
             style={{ minHeight: 42, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: u.name === currentAssignee ? C.mintSoft : 'transparent' }}>
             <View style={{ flex: 1 }}>
               <T size={13} w={u.name === currentAssignee ? 700 : 500}>{u.name}</T>
@@ -277,9 +279,9 @@ export default function TaskDetail() {
           </View>
           <View style={{ gap: 7 }}>
             <T size={13} w={600}>Người xử lý</T>
-            <SearchableDropdown value={form?.assignee ?? ''} placeholder="Chọn người xử lý" searchPlaceholder="Tìm người dùng"
-              options={users.map((u) => ({ value: u.name, label: u.name }))}
-              onChange={(v) => setField('assignee', v)} />
+            {canAssignRecords ? <SearchableDropdown value={form?.assignee ?? ''} placeholder="Chọn người xử lý" searchPlaceholder="Tìm người dùng"
+              options={users.filter(u=>u.active).map(u=>({value:API_ENABLED ? u.id : u.name,label:API_ENABLED ? u.name+' · '+u.username : u.name}))}
+              onChange={(v) => setField('assignee', v)} /> : <T>{currentAssignee}</T>}
           </View>
           <View style={{ gap: 7 }}>
             <T size={13} w={600}>Mức độ ưu tiên</T>
@@ -307,7 +309,7 @@ export default function TaskDetail() {
           {tab === 'info' && (
             <LayoutTable app="tasks" recordId={item.id} rows={[
               { key: 'case', label: 'Liên quan', value: `Case ${item.caseNum}`, onPress: () => router.push(`/cases/${item.caseNum}`), rightAction: <RelationEditButton onPress={() => openRelation('case')} label="Đổi case liên quan" /> },
-              { key: 'customer', label: 'Khách hàng', value: item.customer, onPress: customer ? () => router.push(`/customers/${customer.id}`) : undefined, locked: !customer, rightAction: <RelationEditButton onPress={() => openRelation('customer')} label="Đổi khách hàng" /> },
+              { key: 'customer', label: 'Khách hàng', value: item.customer, onPress: customer ? () => router.push(`/customers/${customer.id}`) : undefined, locked: !customer, rightAction: API_ENABLED ? undefined : <RelationEditButton onPress={() => openRelation('customer')} label="Đổi khách hàng" /> },
               { key: 'prio', label: 'Mức độ ưu tiên', value: priority[item.prio].label, editable: true, onPress: () => openFieldEditor('prio') },
               { key: 'due', label: 'Hạn hoàn thành', value: item.due, editable: true, onPress: () => openFieldEditor('due') },
             ]} />

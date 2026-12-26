@@ -39,10 +39,10 @@ export default function Home() {
   const range = preset ?? (date as { from: Date; to: Date });
   const dateShown = preset ? `${preset.label} · ${rangeText(range)}` : rangeText(range);
   const me = currentUser?.name ?? ME;
-  const myOpenChats = chats.filter((c) => c.status === 'Đang mở' && c.agent === me).length;
-  const myCases = cases.filter((c) => c.assignee === me);
-  const myTasks = tasks.filter((t) => t.assignee === me);
-  const myCalls = caseCalls.filter((c) => c.caller === me);
+  const myOpenChats = chats.filter((c) => c.status === 'Đang mở' && (c.agentId ? c.agentId === currentUser?.id : c.agent === me)).length;
+  const myCases = cases.filter((c) => c.assigneeId ? c.assigneeId === currentUser?.id : c.assignee === me);
+  const myTasks = tasks.filter((t) => t.assigneeId ? t.assigneeId === currentUser?.id : t.assignee === me);
+  const myCalls = caseCalls.filter((c) => c.callerId ? c.callerId === currentUser?.id : c.caller === me);
   const active = myCases.filter((c) => c.status !== 'Closed' && c.status !== 'Cancelled');
   const openTasks = myTasks.filter((t) => t.status !== 'Completed' && t.status !== 'Canceled');
   const todayCalls = myCalls.filter((c) => parseDay(c.calledAt)?.getTime() === new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate()).getTime());

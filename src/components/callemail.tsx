@@ -1,3 +1,4 @@
+import { SearchableDropdown } from './FieldControls';
 // Cuộc gọi đang diễn ra (ghim trên cùng, người dùng vẫn thao tác app bình thường) và soạn email ngay trong app.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, ScrollView, TextInput, View } from 'react-native';
@@ -75,16 +76,21 @@ export function CallShell({ children }: { children: ReactNode }) {
 
 /** Soạn email ở nửa dưới màn hình: chọn mẫu thì tự điền tiêu đề, nội dung và thay các placeholder bằng dữ liệu bản ghi. */
 export function EmailComposerHost() {
-  const { emailDraft, closeEmail, sendEmail, currentUser } = useStore();
+  const { cases, smtpEnabled, emailDraft, closeEmail, sendEmail, currentUser, canWriteRecords } = useStore();
   const [to, setTo] = useState('');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [templateId, setTemplateId] = useState('');
   const [error, setError] = useState('');
+  const [caseNum,setCaseNum]=useState('');
+  const [saving,setSaving]=useState(false);
+  const reply = emailDraft?.reply;
+  const deliver = smtpEnabled && (!reply || reply.delivery==='received' || reply.delivery==='sent');
   const open = emailDraft !== null;
 
   useEffect(() => {
     if (!emailDraft) return;
+    setCaseNum(emailDraft.caseNum ?? '');
     setTo(emailDraft.to); setSubject(emailDraft.subject ?? ''); setBody(''); setTemplateId(''); setError('');
   }, [emailDraft]);
 
@@ -93,19 +99,23 @@ export function EmailComposerHost() {
     const t = EMAIL_TEMPLATES.find((x) => x.id === id);
     if (!t) return;
     setTemplateId(id);
-    setSubject(renderTemplate(t.subject, vars));
+    if (!reply) setSubject(renderTemplate(t.subject, vars));
     setBody(renderTemplate(t.body, vars));
   };
-  const send = () => {
+  const send = async () => {
+    if(saving || !canWriteRecords) return;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim())) return setError('Địa chỉ người nhận không hợp lệ.');
     if (!subject.trim()) return setError('Vui lòng nhập tiêu đề.');
     if (!body.trim()) return setError('Vui lòng nhập nội dung.');
-    sendEmail({ to: to.trim(), subject: subject.trim(), body: body.trim() });
+    setSaving(true);
+    try { await sendEmail({caseNum,to:to.trim(),subject:subject.trim(),body:body.trim(),deliver}); }
+    catch(e){setError(e instanceof Error?e.message:'Không lưu được email.');}
+    finally {setSaving(false);}
   };
 
   return (
     <BottomSheet visible={open} onClose={closeEmail} maxHeight="88%" padding={20}>
-      <T size={20} w={700} style={{ marginBottom: 12 }}>Soạn email</T>
+      <T size={20} w={700} style={{ marginBottom: 12 }}>{reply?'Trả lời email':'Soạn email'}</T>
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 14, paddingBottom: 14 }}>
         <View style={{ gap: 7 }}>
           <T size={13} w={600}>Mẫu email</T>
@@ -113,17 +123,20 @@ export function EmailComposerHost() {
             {EMAIL_TEMPLATES.map((t) => <Chip key={t.id} label={t.name} active={templateId === t.id} onPress={() => pick(t.id)} />)}
           </ScrollView>
         </View>
-        <Field label="Đến *" value={to} onChangeText={setTo} autoCapitalize="none" keyboardType="email-address" />
-        <Field label="Tiêu đề *" value={subject} onChangeText={setSubject} />
+        {!emailDraft?.caseNum && <SearchableDropdown value={caseNum} onChange={setCaseNum}
+          placeholder="Chọn Case để lưu email" searchPlaceholder="Tìm mã hoặc tiêu đề Case"
+          options={cases.map(c=>({value:c.num,label:c.num+' · '+c.title}))}/>}
+        <Field label="Đến *"  editable={!reply} value={to} onChangeText={setTo} autoCapitalize="none" keyboardType="email-address" />
+        <Field label="Tiêu đề *" editable={!reply} value={subject} onChangeText={setSubject} />
         <View style={{ gap: 7 }}>
           <T size={13} w={600}>Nội dung *</T>
           <TextInput value={body} onChangeText={setBody} multiline textAlignVertical="top" placeholder="Nhập nội dung hoặc chọn một mẫu ở trên" placeholderTextColor={C.muted}
             style={[font(), { minHeight: 180, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.ink }]} />
         </View>
-        <T size={12} color={C.muted}>Email được ghi nhận trong app. Gửi thật qua máy chủ thư sẽ bổ sung khi kết nối SMTP.</T>
+        <T size={12} color={C.muted}>{deliver?'Thư sẽ được gửi qua SMTP.':'Chỉ lưu trong CRM, không gửi tới hộp thư người nhận.'}</T>
         {error !== '' && <T size={12.5} color={C.red}>{error}</T>}
       </ScrollView>
-      <SheetFooter onCancel={closeEmail} onSave={send} />
+      <SheetFooter onCancel={closeEmail} onSave={send} saveLabel={saving?'Đang xử lý…':deliver?'Gửi email':'Lưu vào CRM'} />
     </BottomSheet>
   );
 }

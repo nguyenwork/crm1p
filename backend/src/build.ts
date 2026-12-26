@@ -1,3 +1,4 @@
+import { mailRoutes } from './routes/mail.js';
 import { businessRoutes } from './routes/business.js';
 import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
@@ -89,6 +90,7 @@ export async function buildApp(db: Db, config: Config, opts: { logger?: boolean;
     await api.register(relationsRoutes);
     await api.register(recordsRoutes);
     await api.register(businessRoutes);
+    await api.register(mailRoutes);
     await api.register(chatRoutes);
   }, { prefix: '/api/v1' });
 

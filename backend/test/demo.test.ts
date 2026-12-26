@@ -31,6 +31,25 @@ describe('dữ liệu demo', () => {
     expect(meta.fields.map((f: { name: string }) => f.name)).not.toContain('department');
     const tab = (await app.inject({ method: 'GET', url: '/api/v1/apps/customers', headers: h })).json().fields.find((f: { name: string }) => f.name === 'contracts');
     expect(tab.showTab).toBe(true);
+    const business = async () => (await app.inject({ method:'GET',url:'/api/v1/business',headers:h })).json();
+    const state = await business();
+    for (const [key,count] of Object.entries({customers:20,cases:18,tasks:17,calls:1})) {
+      expect(state.items.filter((r:{app_id:string})=>r.app_id===key)).toHaveLength(count);
+    }
+    expect(state.emails).toHaveLength(3);
+    const reply = (parentId:string,caseId='12335',deliver=false)=>app.inject({
+      method:'POST',url:'/api/v1/cases/'+caseId+'/emails',headers:h,
+      payload:{parentId,to:'wrong@example.org',subject:'Đổi chủ đề',body:'Đã nhận',deliver}
+    });
+    expect((await reply('email-1','12353')).statusCode).toBe(404);
+    expect((await reply('email-1','12335',true)).statusCode).toBe(409);
+    for(const parent of ['email-1','email-2']){
+      const sent = await reply(parent);
+      expect(sent.statusCode).toBe(201);
+      const result = (await business()).emails.find((r:{id:string})=>r.id===sent.json().id);
+      expect(result).toMatchObject({to:'khanhnv@gmail.com',parentId:parent,threadId:'email-1',delivery:'local'});
+      expect(result.subject).toMatch(/^Re: V\/v/);
+    }
     await app.close();
   }, 60000);
 });

@@ -112,7 +112,7 @@ export async function seed(db: Db, env: Record<string, string | undefined> = pro
 
 /** Dữ liệu demo: bộ phận, người dùng, app Hợp đồng + 20 hợp đồng gắn 7 khách hàng. Chạy lại không tạo trùng. */
 export async function seedDemo(db: Db) {
-  const { DEMO_DEPARTMENTS, DEMO_USERS, DEMO_PASSWORD, DEMO_CUSTOMERS, DEMO_CONTRACTS, CONTRACT_TYPES, CONTRACT_STATUSES } = await import('./demo-data.js');
+  const { DEMO_DEPARTMENTS, DEMO_USERS, DEMO_PASSWORD, DEMO_CASES, DEMO_TASKS, DEMO_CALLS, DEMO_EMAILS, DEMO_CUSTOMERS, DEMO_CONTRACTS, CONTRACT_TYPES, CONTRACT_STATUSES } = await import('./demo-data.js');
   await db.tx(async (tx) => {
     const deptId = new Map<string, string>();
     for (const d of DEMO_DEPARTMENTS) {
@@ -128,8 +128,46 @@ export async function seedDemo(db: Db) {
     }
 
     const owner = (await tx.query<{ id: string }>(`select id from users where access = 'Quản trị viên' order by created_at limit 1`)).rows[0]?.id ?? null;
-    for (const {id, ...data} of DEMO_CUSTOMERS) {
-      await tx.query("insert into records(id,app_id,data,created_by,updated_by) values($1,'customers',$2,$3,$3) on conflict(id) do nothing", [id,JSON.stringify(data),owner]);
+    // Chỉ nối dữ liệu mẫu khi cả mã và CIF khớp. Không ghi đè dữ liệu có sẵn.
+    const users = new Map((await tx.query<{name:string;id:string}>('select name,id from users')).rows.map(u=>[u.name,u.id]));
+    const instant = (stamp:string) => {
+      const [time,date] = stamp.split(' · ');
+      return date.split('/').reverse().join('-')+'T'+time+':00+07:00';
+    };
+    const available = new Set<string>();
+    for (const {id, createdAt, ...data} of DEMO_CUSTOMERS) {
+      await tx.query("insert into records(id,app_id,data,created_by,updated_by,created_at) values($1,'customers',$2,$3,$3,$4) on conflict do nothing",
+        [id, JSON.stringify(data),owner,instant('09:00 · '+createdAt)]);
+      if ((await tx.query("select 1 from records where id=$1 and app_id='customers' and data->>'cif'=$2",[id,data.cif])).rows.length) available.add(id);
+    }
+    const cases = new Set<string>();
+    for (const {num,created,department,by,assignee,...data} of DEMO_CASES) {
+      if (!available.has(data.customerId)) continue;
+      const inserted = await tx.query(`insert into records(id,app_id,data,created_by,updated_by,created_at)
+        values($1,'cases',$2,$3,$3,$4) on conflict do nothing returning id`,
+        [num,JSON.stringify({...data,department:deptId.get(department),assignee:users.get(assignee) ?? owner ?? undefined}),users.get(by)??owner,instant(created)]);
+      if (inserted.rows.length) cases.add(num);
+    }
+    for (const {id,createdAt,by,assignee,...data} of DEMO_TASKS) {
+      if (!cases.has(data.caseNum)) continue;
+      const dept = DEMO_CASES.find(c=>c.num===data.caseNum)!.department;
+      await tx.query("insert into records(id,app_id,data,created_by,updated_by,created_at) values($1,'tasks',$2,$3,$3,$4) on conflict do nothing",
+        ['demo-task-'+id, JSON.stringify({...data,assignee:users.get(assignee) ?? owner ?? undefined,department:deptId.get(dept)}),users.get(by)??owner,instant(createdAt)]);
+    }
+    for (const e of DEMO_EMAILS) {
+      if (!cases.has(e.parentCaseNum)) continue;
+      const parent = e.id === 'email-2' ? 'email-1' : null;
+      await tx.query(`insert into case_emails(id,case_id,parent_id,thread_id,message_id,sender,recipient,subject,body,created_at,delivery)
+        values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'demo') on conflict do nothing`,
+        [e.id,e.parentCaseNum,parent,parent??e.id,'<'+e.id+'@demo.invalid>',e.from,e.to,e.subject,e.body,instant(e.sentAt)]);
+    }
+    for (const {id,caller,calledAt,...data} of DEMO_CALLS) {
+      if (!cases.has(data.parentCaseNum)) continue;
+      const inserted = await tx.query("insert into records(id,app_id,data,created_by,updated_by,created_at) values($1,'calls',$2,$3,$3,$4) on conflict do nothing returning id",
+        [id, JSON.stringify(data),users.get(caller)??owner,instant(calledAt)]);
+      if (inserted.rows.length) await tx.query(`insert into record_links(relation_id,a_id,b_id)
+        select id,$1,$2 from relations where app_a='customers' and app_b='calls' and name_a='calls' on conflict do nothing`,
+        [DEMO_CASES.find(c=>c.num===data.parentCaseNum)!.customerId,id]);
     }
     if ((await tx.query('select 1 from apps where id = $1', ['hop-dong'])).rows.length) return;
     await tx.query(`insert into apps (id, name, type, icon, comments, sort_field, sort_order, search_fields) values ('hop-dong', 'Hợp đồng', 'record', 'document', true, 'signed_date', 'desc', '{name}')`);
@@ -158,7 +196,7 @@ export async function seedDemo(db: Db) {
       const data = { name: c.name, status: c.status, contract_type: c.type, contract_value: c.value, signed_date: c.signed, maturity_date: c.maturity, contract_file: c.file, ...(c.note ? { note: c.note } : {}) };
       const at = `${c.signed}T09:${String(i).padStart(2, '0')}:00Z`;
       const r = await tx.query<{ id: string }>('insert into records (app_id, data, created_by, updated_by, created_at, updated_at) values ($1,$2,$3,$3,$4,$4) returning id', ['hop-dong', JSON.stringify(data), owner, at]);
-      await tx.query('insert into record_links (relation_id, a_id, b_id) values ($1,$2,$3)', [rel, c.customerId, r.rows[0].id]);
+      if (available.has(c.customerId)) await tx.query('insert into record_links (relation_id, a_id, b_id) values ($1,$2,$3)', [rel, c.customerId, r.rows[0].id]);
     }
   });
 }

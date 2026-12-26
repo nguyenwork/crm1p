@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import { CaseCard } from '../components/cards';
 import { DateFilter, type DateValue } from '../components/DateFilter';
 import { Icon } from '../components/Icon';
-import { HomeHeader, Popover, Screen, T, usePopover } from '../components/ui';
+import { Chip, HomeHeader, Popover, Screen, T, usePopover } from '../components/ui';
 import { ME, TODAY } from '../data/mock';
 import { useStore } from '../data/store';
 import { inRange, parseDay, PRESETS, rangeText } from '../dates';
@@ -26,7 +26,10 @@ const greetingFor = (hour: number) => {
 };
 
 export default function Home() {
-  const { cases, tasks, caseCalls, chats, currentUser } = useStore();
+  const { cases, tasks, caseCalls, chats, currentUser, isAdmin } = useStore();
+  const [personal,setPersonal] = useState(false);
+  const all = isAdmin && !personal;
+  const scope = all ? 'Tất cả' : 'Của tôi';
   const { width: windowWidth } = useWindowDimensions();
   const [slideIndex, setSlideIndex] = useState(0);
   const [pagerWidth, setPagerWidth] = useState(0);
@@ -40,15 +43,15 @@ export default function Home() {
   const dateShown = preset ? `${preset.label} · ${rangeText(range)}` : rangeText(range);
   const me = currentUser?.name ?? ME;
   const myOpenChats = chats.filter((c) => c.status === 'Đang mở' && (c.agentId ? c.agentId === currentUser?.id : c.agent === me)).length;
-  const myCases = cases.filter((c) => c.assigneeId ? c.assigneeId === currentUser?.id : c.assignee === me);
-  const myTasks = tasks.filter((t) => t.assigneeId ? t.assigneeId === currentUser?.id : t.assignee === me);
-  const myCalls = caseCalls.filter((c) => c.callerId ? c.callerId === currentUser?.id : c.caller === me);
+  const myCases = all ? cases : cases.filter((c) => c.assigneeId ? c.assigneeId === currentUser?.id : c.assignee === me);
+  const myTasks = all ? tasks : tasks.filter((t) => t.assigneeId ? t.assigneeId === currentUser?.id : t.assignee === me);
+  const myCalls = all ? caseCalls : caseCalls.filter((c) => c.callerId ? c.callerId === currentUser?.id : c.caller === me);
   const active = myCases.filter((c) => c.status !== 'Closed' && c.status !== 'Cancelled');
   const openTasks = myTasks.filter((t) => t.status !== 'Completed' && t.status !== 'Canceled');
   const todayCalls = myCalls.filter((c) => parseDay(c.calledAt)?.getTime() === new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate()).getTime());
   const stats = [
-    { value: String(active.length), label: 'Case đang xử lý', tag: 'Của tôi', tone: tones.green },
-    { value: String(openTasks.length), label: 'Task được giao', tag: 'Của tôi', tone: tones.blue },
+    { value: String(active.length), label: 'Case đang xử lý', tag: scope, tone: tones.green },
+    { value: String(openTasks.length), label: 'Task được giao', tag: scope, tone: tones.blue },
     { value: String(todayCalls.length), label: 'Cuộc gọi thực hiện', tag: 'Hôm nay', tone: tones.purple },
     { value: String(myOpenChats), label: 'Chat đang mở', tag: 'Của tôi', tone: tones.yellow },
   ];
@@ -85,6 +88,10 @@ export default function Home() {
           <T size={21} w={700} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ letterSpacing: -0.4 }}>{currentUser?.name ?? ME}</T>
         </View>
 
+        {isAdmin && <View style={{flexDirection:'row',gap:8}}>
+          <Chip label="Tất cả" active={all} onPress={()=>setPersonal(false)} />
+          <Chip label="Của tôi" active={personal} onPress={()=>setPersonal(true)} />
+        </View>}
         <View style={{ gap: 10 }}>
           {[stats.slice(0, 2), stats.slice(2, 4)].map((row, rowIndex) => (
             <View key={rowIndex} style={{ flexDirection: 'row', gap: 10 }}>

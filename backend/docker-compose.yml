@@ -27,6 +27,12 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Cần đặt ADMIN_PASSWORD trong .env}
       ADMIN_NAME: ${ADMIN_NAME:-Quản trị viên}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      SMTP_ENABLED: ${SMTP_ENABLED:-false}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-*}
     ports:
       - "${API_PORT:-3000}:3000"

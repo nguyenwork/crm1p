@@ -61,6 +61,9 @@ export type Task = {
   description?: string;
 };
 export type CaseEmailRecord = {
+  parentId?: string;
+  threadId?: string;
+  delivery?: 'local' | 'demo' | 'received' | 'sent' | 'pending' | 'failed';
   id: string;
   parentCaseNum: string;
   from: string;
@@ -334,7 +337,7 @@ export const CASE_EMAILS: CaseEmailRecord[] = [
     body: 'Kính gửi bộ phận CSKH 1P, tôi muốn đề nghị thay đổi tài khoản ngân hàng nhận gốc và lãi từ tài khoản cũ sang tài khoản mới tại ngân hàng ACB. Đính kèm giấy đề nghị có chữ ký xác nhận của tôi để bộ phận hỗ trợ kiểm tra và cập nhật sớm.',
   },
   {
-    id: 'email-2',
+    id: 'email-2', parentId:'email-1', threadId:'email-1',
     parentCaseNum: '12335',
     from: SHARED_SUPPORT_EMAIL,
     to: 'khanhnv@gmail.com',

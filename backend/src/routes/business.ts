@@ -88,7 +88,14 @@ export async function businessRoutes(app: FastifyInstance) {
       order by c.created_at desc`,
       args,
     );
-    return { items: result.rows, comments: comments.rows };
+    const scope: unknown[] = [];
+    const emails = await app.db.query(`select e.id,e.case_id as "parentCaseNum",e.parent_id as "parentId",
+      e.thread_id as "threadId",e.sender as "from",e.recipient as "to",e.subject,e.body,e.delivery,
+      to_char(e.created_at at time zone 'Asia/Ho_Chi_Minh','HH24:MI · DD/MM/YYYY') as "sentAt"
+      from case_emails e join records on records.id=e.case_id
+      where records.app_id='cases' and ${recordScope(req.authUser,scope)}
+      order by e.created_at desc`,scope);
+    return { items: result.rows, comments: comments.rows, emails: emails.rows, smtpEnabled:!!app.config.smtp };
   });
 
   app.route<{ Params: { app: string; id?: string } }>({

@@ -9,9 +9,9 @@ import { C } from '../../theme';
 import { GUTTER } from '../../layout';
 
 export default function Calls() {
-  const { caseCalls, currentUser, customers, relations, relationLinks } = useStore();
+  const { isAdmin, caseCalls, currentUser, customers, relations, relationLinks } = useStore();
   const me = currentUser?.name ?? ME;
-  const [scope, setScope] = useState<'mine' | 'all'>('mine');
+  const [scope, setScope] = useState<'mine' | 'all'>(isAdmin ? 'all' : 'mine');
   const [q, setQ] = useState('');
   const rel = relations.find((r) => r.appA === 'customers' && r.appB === 'calls');
   const customerOf = (callId: string) => {

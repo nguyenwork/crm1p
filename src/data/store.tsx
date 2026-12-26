@@ -84,7 +84,8 @@ function useStoreValue() {
   /** "Thông tin hệ thống" của các app hệ thống (Case, Task, Khách hàng, Chứng từ, Người dùng, Bộ phận): ngày/người tạo, ngày/người sửa. */
   const [sysAudit, setSysAudit] = useState<Record<string, AuditInfo>>({});
   const [activeCall, setActiveCall] = useState<{ phone: string; name: string; startedAt: number; caseNum?: string; logId?: string; pending?: Promise<string> } | null>(null);
-  const [emailDraft, setEmailDraft] = useState<{ to: string; vars: Record<string, string>; subject?: string; caseNum?: string } | null>(null);
+  const [smtpEnabled,setSmtpEnabled]=useState(false);
+  const [emailDraft, setEmailDraft] = useState<{ to: string; vars: Record<string, string>; subject?: string; caseNum?: string; reply?:CaseEmailRecord } | null>(null);
   // Giả lập thời gian tải để hiện skeleton. Khi nối API thật, thay bằng trạng thái tải của request.
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -117,7 +118,7 @@ function useStoreValue() {
   const clearPrivateData = () => {
     if (!API_ENABLED) return;
     sessionVersion.current++;
-    setSession(null);
+    setSession(null); setSmtpEnabled(false);
     setAppConfigs({}); setNotifRead(false);
     setCustomers([]); setCases([]); setTasks([]); setCaseCalls([]); setChats([]);
     setCustomerDocuments([]); setCaseEmails([]); setComments({}); setExtraValues({});
@@ -180,6 +181,7 @@ function useStoreValue() {
       (newComments[prefix+':'+c.record_id] ??= []).push({name:lk.userName(c.user_id),time:stamp(c.created_at),text:c.text});
     }
     const lists = businessLists(business.items,us.items);
+    setCaseEmails(business.emails); setSmtpEnabled(business.smtpEnabled);
     setCustomers(lists.customers); setCases(lists.cases); setTasks(lists.tasks); setCaseCalls(lists.calls);
     setUsers(nextUsers);
     setSession(old => old && (us.items.find(u=>u.id===old.id) ?? old));
@@ -744,15 +746,22 @@ function useStoreValue() {
       if (activeCall.logId) setCaseCalls((list) => list.map((c) => (c.id === activeCall.logId ? { ...c, duration: text, status: 'Đã kết thúc' } : c)));
       setActiveCall(null);
     },
-    emailDraft,
-    composeEmail: (draft: { to: string; vars: Record<string, string>; subject?: string; caseNum?: string }) => setEmailDraft(draft),
+    smtpEnabled, emailDraft,
+    composeEmail: (draft: { to: string; vars: Record<string, string>; subject?: string; caseNum?: string; reply?:CaseEmailRecord }) => setEmailDraft(draft),
     closeEmail: () => setEmailDraft(null),
-    sendEmail: (mail: { to: string; subject: string; body: string }) => {
-      if (emailDraft?.caseNum) {
-        const now = new Date();
-        const pad = (n: number) => String(n).padStart(2, '0');
-        const sentAt = `${nowClock()} · ${fmtDay(TODAY)}`;
-        setCaseEmails((list) => [{ id: createId('email'), parentCaseNum: emailDraft.caseNum!, from: SHARED_SUPPORT_EMAIL, to: mail.to, subject: mail.subject, sentAt, body: mail.body }, ...list]);
+    sendEmail: async (mail: { to: string; subject: string; body: string; deliver:boolean; caseNum:string }) => {
+      const num = emailDraft?.caseNum || mail.caseNum;
+      const parent = emailDraft?.reply;
+      if (!num) throw new Error('Vui lòng soạn thư từ Case để lưu vào lịch sử.');
+      if (API_ENABLED) {
+        const version = sessionVersion.current;
+        await api('POST','/cases/'+num+'/emails',{...mail,parentId:parent?.id});
+        if (version !== sessionVersion.current) return;
+        await reload().catch(report);
+      } else {
+        const id = createId('email');
+        setCaseEmails(list=>[{...mail,id,parentCaseNum:num,from:SHARED_SUPPORT_EMAIL,sentAt:stampText(),
+          threadId:parent?.threadId ?? parent?.id ?? id,parentId:parent?.id,delivery:'local'},...list]);
       }
       setEmailDraft(null);
     },

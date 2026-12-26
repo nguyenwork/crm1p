@@ -1,17 +1,18 @@
+import { EmailThreads } from '../../components/EmailThreads';
 import { API_ENABLED } from '../../api/client';
 import { WorkItemDetail } from '../../components/layouts';
 import { LayoutTable } from '../../components/layouttable';
 import { getApp } from '../../apps/registry';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SearchableDropdown } from '../../components/FieldControls';
 import { Icon, type IconName } from '../../components/Icon';
 import {
   ActivityList, Badge, BottomBar, BottomSheet, Button, Card, Chip, CommentOrEditBar,
   ActionRow, RelationEditButton, DetailFieldTable, DetailHeader, EditDialog, Empty, Popover, Screen, T, Tabs, font, usePopover,
 } from '../../components/ui';
-import { CASE_KINDS, CASE_PRODUCTS, CASE_SOURCES, ME, type Case, type CaseEmailRecord } from '../../data/mock';
+import { CASE_KINDS, CASE_PRODUCTS, CASE_SOURCES, ME, type Case } from '../../data/mock';
 import { useStore } from '../../data/store';
 import { GUTTER } from '../../layout';
 import { C, caseStatus, priority, taskStatus, tones, type CaseStatus } from '../../theme';
@@ -64,7 +65,6 @@ export default function CaseDetail() {
   const [formError, setFormError] = useState('');
   const [relinking, setRelinking] = useState(false);
   const [relinkId, setRelinkId] = useState('');
-  const [previewEmail, setPreviewEmail] = useState<CaseEmailRecord | null>(null);
   const statusMenu = usePopover();
   const assigneeMenu = usePopover();
 
@@ -369,26 +369,6 @@ export default function CaseDetail() {
         </ScrollView>
       </BottomSheet>
 
-      {/* Xem chi tiết email khi bấm vào thẻ email */}
-      <Modal visible={previewEmail !== null} transparent animationType="fade" onRequestClose={() => setPreviewEmail(null)} statusBarTranslucent navigationBarTranslucent>
-        <View style={{ flex: 1, justifyContent: 'center', padding: 20, backgroundColor: 'rgba(0,0,0,0.32)' }}>
-          <Pressable accessibilityLabel="Đóng" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} onPress={() => setPreviewEmail(null)} />
-          <View style={{ width: '100%', maxWidth: 460, maxHeight: '80%', alignSelf: 'center', backgroundColor: C.white, borderRadius: 20, padding: 18, gap: 10 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <T size={16} w={700} style={{ flex: 1 }}>{previewEmail?.subject}</T>
-              <Pressable accessibilityRole="button" onPress={() => setPreviewEmail(null)} style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="close" size={16} color={C.sub} />
-              </Pressable>
-            </View>
-            <T size={12} color={C.sub}>Từ: {previewEmail?.from}</T>
-            <T size={12} color={C.sub}>Đến: {previewEmail?.to}</T>
-            <T size={12} color={C.muted}>Ngày gửi: {previewEmail?.sentAt}</T>
-            <ScrollView style={{ marginTop: 4, borderTopWidth: 1, borderColor: C.lineSoft, paddingTop: 10 }}>
-              <T size={13.5} style={{ lineHeight: 20 }}>{previewEmail?.body}</T>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
         </>
       }
     >
@@ -441,25 +421,7 @@ export default function CaseDetail() {
 
           {tab === 'act' && <ActivityList items={caseActivity(item.num)} />}
 
-          {tab === 'email' && (
-            <View style={{ gap: 10 }}>
-              {emails.length === 0 ? (
-                <Empty text="Chưa có email nào được ghi nhận cho case này." />
-              ) : (
-                emails.map((email) => (
-                  <Card key={email.id} onPress={() => setPreviewEmail(email)} style={{ gap: 6 }}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <T size={13} w={700} numberOfLines={1} style={{ flex: 1 }}>{email.subject}</T>
-                      <T size={11.5} color={C.muted}>{email.sentAt}</T>
-                    </View>
-                    <T size={12} color={C.sub} numberOfLines={1}>Từ: {email.from}</T>
-                    <T size={12} color={C.sub} numberOfLines={1}>Đến: {email.to}</T>
-                    <T size={12.5} color={C.muted} numberOfLines={2} style={{ lineHeight: 18, marginTop: 2 }}>{email.body}</T>
-                  </Card>
-                ))
-              )}
-            </View>
-          )}
+          {tab === 'email' && <EmailThreads emails={emails} />}
 
           {tab === 'call' && (
             <View style={{ gap: 10 }}>

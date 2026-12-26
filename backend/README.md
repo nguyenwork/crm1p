@@ -62,3 +62,15 @@ Sao lưu PostgreSQL trước khi nâng cấp. Khởi động backend trước fr
 - Xem [hướng dẫn Chat](../docs/ROCKETCHAT.md). Cuộc gọi chỉ ghi nhật ký trong CRM, chưa kết nối tổng đài.
 
 Để thử trên web, cấu hình `EXPO_PUBLIC_API_URL=http://localhost:3000` rồi chạy Expo ở cổng 3001. Khi thiếu biến này app chạy dữ liệu mẫu và không áp dụng quyền từ backend.
+
+## Kiểm tra dữ liệu trên máy cá nhân
+
+Dừng backend trước khi mở lại cùng thư mục PGlite. Trong thư mục `backend`, chạy `npm ci` rồi `npm run data:check`. Lệnh đếm bản ghi không lọc theo người dùng, không in nội dung hồ sơ. Khi có `DATABASE_URL`, lệnh dùng PostgreSQL tương ứng. Nếu không, kiểm tra thư mục `PGLITE_DIR` hoặc `backend/data`. Sao lưu database trước khi nâng cấp.
+
+Chạy `npm run dev` để áp dụng migration 006. Với PGlite thử nghiệm, dữ liệu mẫu mặc định bật trừ khi `SEED_DEMO=false`. Chế độ này bổ sung khách hàng, Case, Task, nhật ký cuộc gọi và email mẫu vào dữ liệu demo cũ, giữ những bản ghi đã có. Không bật seed trên database chứa dữ liệu thật vì seed còn tạo tài khoản demo. Hợp đồng mẫu được tạo khi chưa có app Hợp đồng. Bản ghi chỉ lưu trong bộ nhớ của ứng dụng cũ không có bản sao trong PostgreSQL.
+
+## Email
+
+Tab Email của khách hàng tổng hợp các Case được phép đọc. Phản hồi giữ Case, luồng và thư cha. Nếu thư chỉ lưu trong CRM, phản hồi cũng chỉ lưu trong CRM. Không dùng dữ liệu mẫu để gửi email thật.
+
+SMTP mặc định tắt. Để gửi với PostgreSQL riêng, tắt seed demo, cấu hình các biến SMTP theo `.env.example` và khởi động lại backend. Dùng TLS trực tiếp ở cổng 465 hoặc STARTTLS ở cổng 587. Khi nút hiển thị **Gửi email**, thư sẽ gửi qua máy chủ đã cấu hình. Khi nút hiển thị **Lưu vào CRM**, không gửi ra ngoài. Trả lời thư đã gửi hoặc nhận sử dụng Message-ID, In-Reply-To và References. Chưa tự nhập thư đến từ IMAP hoặc webhook.

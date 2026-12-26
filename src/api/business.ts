@@ -1,5 +1,5 @@
 import { api, type ApiUser } from './client';
-import type { Case, Customer, Task, CaseCallRecord } from '../data/mock';
+import type { Case, Customer, Task, CaseCallRecord, CaseEmailRecord } from '../data/mock';
 
 type Row = { id: string; created_by: string; created_at: string } & (
   | { app_id: 'customers'; data: Customer }
@@ -8,7 +8,7 @@ type Row = { id: string; created_by: string; created_at: string } & (
   | { app_id: 'calls'; data: CaseCallRecord }
 );
 export const fetchBusiness = () =>
-  api<{ items: Row[]; comments: { record_id: string; app_id: string; user_id: string; created_at: string; text: string }[] }>(
+  api<{ items: Row[]; emails: CaseEmailRecord[]; smtpEnabled:boolean; comments: { record_id: string; app_id: string; user_id: string; created_at: string; text: string }[] }>(
     'GET',
     '/business',
   );

@@ -50,9 +50,6 @@ export function UserFormSheet({ visible, user, onClose, onSaved }: { visible: bo
   }, [visible, user]);
 
   const set = <K extends keyof UserForm>(key: K, value: UserForm[K]) => setForm((f) => ({ ...f, [key]: value }));
-  const toggleDepartment = (id: string) =>
-    set('departmentIds', form.departmentIds.includes(id) ? form.departmentIds.filter((x) => x !== id) : [...form.departmentIds, id]);
-
   const save = () => {
     const name = form.name.trim();
     const email = form.email.trim();
@@ -82,9 +79,10 @@ export function UserFormSheet({ visible, user, onClose, onSaved }: { visible: bo
           onChangeText={(v) => set('password', v)} secureTextEntry autoCapitalize="none" placeholder={user ? 'Giữ nguyên mật khẩu hiện tại' : 'Nhập mật khẩu'} />
         <View style={{ gap: 8 }}>
           <T size={13} w={600}>Bộ phận * (chọn một hoặc nhiều)</T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {departments.map((d) => <Chip key={d.id} label={d.name} active={form.departmentIds.includes(d.id)} onPress={() => toggleDepartment(d.id)} />)}
-          </View>
+          <SearchableDropdown multiple value={form.departmentIds}
+            options={departments.map(d => ({value:d.id, label:d.name}))}
+            placeholder="Chọn bộ phận" searchPlaceholder="Tìm bộ phận"
+            onChange={ids => set('departmentIds',ids)} />
         </View>
         <View style={{ gap: 8 }}>
           <T size={13} w={600}>Quyền truy cập</T>

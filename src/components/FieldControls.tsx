@@ -7,48 +7,64 @@ import { SearchBox, T, font } from './ui';
 
 export type SelectOption = { value: string; label: string; searchText?: string };
 
-export function SearchableDropdown({ value, options, placeholder, searchPlaceholder, emptyText, onChange }: {
-  value: string;
+type DropdownProps = ({ value: string; onChange: (value: string) => void; multiple?: false } |
+  { value: string[]; onChange: (value: string[]) => void; multiple: true }) & {
   options: SelectOption[];
   placeholder: string;
   searchPlaceholder: string;
   emptyText?: string;
-  onChange: (value: string) => void;
-}) {
+};
+
+const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').trim();
+
+export function SearchableDropdown(props: DropdownProps) {
+  const { value, options, placeholder, searchPlaceholder, emptyText } = props;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const selected = options.find((option) => option.value === value);
-  const normalizedQuery = query.trim().toLowerCase();
-  const matching = options.filter((option) => `${option.label} ${option.searchText ?? ''}`.toLowerCase().includes(normalizedQuery));
+  const selected = new Set(Array.isArray(value) ? value : [value]);
+  const labels = options.filter(o => selected.has(o.value)).map(o => o.label);
+  const summary = labels.length > 1 ? labels[0] + ' (+' + (labels.length - 1) + ')' : labels[0];
+  const matching = options.filter(o => normalize(o.label + ' ' + (o.searchText ?? '')).includes(normalize(query)));
+  const choose = (id: string) => {
+    if (props.multiple) {
+      props.onChange(selected.has(id) ? props.value.filter(v => v !== id) : [...props.value, id]);
+    } else {
+      props.onChange(id);
+      setOpen(false);
+    }
+  };
 
   return (
     <>
       <Pressable accessibilityRole="button" onPress={() => { setQuery(''); setOpen(true); }}
         style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: C.line, borderRadius: R.control }}>
-        <T size={13} color={selected ? C.ink : C.muted} numberOfLines={1} style={{ flex: 1 }}>{selected?.label ?? placeholder}</T>
+        <T size={13} color={summary ? C.ink : C.muted} numberOfLines={1} style={{ flex: 1 }}>{summary ?? placeholder}</T>
         <Icon name="down" size={16} color={C.muted} />
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={{ flex: 1, justifyContent: 'center', padding: 20, backgroundColor: 'rgba(0,0,0,0.35)' }}>
           <View style={{ width: '100%', maxWidth: 420, maxHeight: '80%', alignSelf: 'center', gap: 12, padding: 16, borderRadius: R.card, backgroundColor: C.white }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <T size={16} w={700} style={{ flex: 1 }}>Chọn giá trị</T>
+              <T size={16} w={700} style={{ flex: 1 }}>{props.multiple ? 'Đã chọn ' + selected.size : 'Chọn giá trị'}</T>
               <Pressable accessibilityRole="button" accessibilityLabel="Đóng danh sách" onPress={() => setOpen(false)} hitSlop={8}>
                 <Icon name="close" size={18} color={C.muted} />
               </Pressable>
             </View>
             <SearchBox value={query} onChangeText={setQuery} placeholder={searchPlaceholder} />
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 4 }}>
+            <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{maxHeight: 44 * 5, flexShrink: 1}}>
               {matching.length === 0
                 ? <T size={13} color={C.muted} style={{ textAlign: 'center', paddingVertical: 28 }}>{emptyText ?? 'Không tìm thấy kết quả phù hợp'}</T>
                 : matching.map((option) => (
-                  <Pressable key={option.value} accessibilityRole="button" onPress={() => { onChange(option.value); setOpen(false); }}
-                    style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 10, borderRadius: R.control, backgroundColor: option.value === value ? C.mintSoft : C.white }}>
-                    <T size={13} w={option.value === value ? 600 : 400} style={{ flex: 1 }}>{option.label}</T>
-                    {option.value === value && <Icon name="check" size={16} color={C.green} />}
+                  <Pressable key={option.value} accessibilityRole={props.multiple ? "checkbox" : "button"} accessibilityState={{checked: selected.has(option.value)}} onPress={() => choose(option.value)}
+                    style={{ height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 10, borderRadius: R.control, backgroundColor: selected.has(option.value) ? C.mintSoft : C.white }}>
+                    <T numberOfLines={1} size={13} w={selected.has(option.value) ? 600 : 400} style={{ flex: 1 }}>{option.label}</T>
+                    {selected.has(option.value) && <Icon name="check" size={16} color={C.green} />}
                   </Pressable>
                 ))}
             </ScrollView>
+            {props.multiple && <Pressable accessibilityRole="button" onPress={() => setOpen(false)} style={{padding: 10,alignItems:'center'}}>
+              <T w={700} color={C.greenInk}>Xong</T>
+            </Pressable>}
           </View>
         </View>
       </Modal>

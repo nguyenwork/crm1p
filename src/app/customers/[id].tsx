@@ -1,3 +1,4 @@
+import { EmailThreads } from '../../components/EmailThreads';
 import { ProfileDetail } from '../../components/layouts';
 import { LayoutTable } from '../../components/layouttable';
 import { useRelationTabs } from '../../components/relations';
@@ -21,7 +22,7 @@ import { inRange, parseDay, PRESETS, type PresetKey } from '../../dates';
 import { avatarTones, C, caseStatus, documentStatusDots, taskStatus, tones, type CaseStatus, type TaskStatus } from '../../theme';
 import { GUTTER } from '../../layout';
 
-type CustomerTab = 'info' | 'doc' | 'act' | 'case' | 'task' | `rel:${string}`;
+type CustomerTab = 'email' | 'info' | 'doc' | 'act' | 'case' | 'task' | `rel:${string}`;
 type CustomerForm = {
   name: string;
   type: Customer['type'];
@@ -61,7 +62,7 @@ const dateRange = (value: DateValue) =>
 export default function CustomerDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const {
-    customers, cases, tasks, customerDocuments, customerHistory,
+    caseEmails, customers, cases, tasks, customerDocuments, customerHistory,
     updateCustomer, deleteCustomer, updateCustomerDocument, addComment, customerComments, startCall, composeEmail,
     auditOf,
     canDeleteRecords, canWriteRecords,
@@ -88,6 +89,8 @@ export default function CustomerDetail() {
   const customerDocs = customerDocuments.filter((document) => document.customerId === c.id);
   const latestDocument = getLatestCustomerDocument(customerDocuments, c.id);
   const own = cases.filter((x) => x.customerId ? x.customerId === c.id : x.customer === c.name);
+  const caseIds = new Set(own.map(item=>item.num));
+  const emails = caseEmails.filter(e=>caseIds.has(e.parentCaseNum));
   const ownTasks = tasks.filter((task) => task.customerId ? task.customerId === c.id : task.customer === c.name);
   const docsHistory = customerHistory[c.id] ?? [];
   const activityList = customerComments(c.id, c.name);
@@ -463,6 +466,7 @@ export default function CustomerDetail() {
               ['doc', 'Giấy tờ', customerDocs.length],
               ['act', 'Hoạt động'],
               ['case', 'Case', own.length],
+              ['email','Email',emails.length],
               ['task', 'Task', ownTasks.length],
               ...(relTabs.tabs as [CustomerTab, string, number][]),
             ]} />
@@ -497,6 +501,7 @@ export default function CustomerDetail() {
             </View>
           )}
 
+          {tab === 'email' && <EmailThreads emails={emails} />}
           {tab === 'case' && (
             <View style={{ gap: 12 }}>
               <SearchBox value={caseQuery} onChangeText={setCaseQuery} placeholder="Tìm case theo tên hoặc mã" />

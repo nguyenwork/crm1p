@@ -101,16 +101,36 @@ function useStoreValue() {
   latest.current = { users, customApps, customRecords, relations };
   const lookup = () => ({
     userName: (id: string) => latest.current.users.find((u) => u.id === id)?.name ?? '',
-    userId: (name: string) => latest.current.users.find((u) => u.name === name)?.id,
+    userId: (name: string) => {
+      const matches = latest.current.users.filter(u => u.name === name);
+      if (matches.length !== 1) throw new Error('Không xác định được duy nhất người dùng. Vui lòng kiểm tra tên.');
+      return matches[0].id;
+    },
   });
 
+  const sessionVersion = useRef(0);
+  const clearPrivateData = () => {
+    if (!API_ENABLED) return;
+    sessionVersion.current++;
+    setSession(null);
+    setCustomRecords([]);
+    setCustomApps([]);
+    setRelations([]);
+    setUsers([]);
+    setDepartments([]);
+    setRelationLinks([]);
+    setComments(all => Object.fromEntries(Object.entries(all).filter(([key]) => !key.startsWith('custom:'))));
+    setSyncError('');
+  };
   const reload = async () => {
+    const version = sessionVersion.current;
     const [meta, us, deps, allLinks] = await Promise.all([
       api<{ apps: ApiApp[]; relations: ApiRelation[] }>('GET', '/apps'),
       api<{ items: ApiUser[] }>('GET', '/users'),
       api<{ items: { id: string; name: string; description: string }[] }>('GET', '/departments'),
       api<{ items: RelationLink[] }>('GET', '/relation-links'),
     ]);
+    if (version !== sessionVersion.current) return;
     const nextUsers = us.items.map(fromApiUser);
     latest.current.users = nextUsers;
     const lk = lookup();
@@ -143,6 +163,7 @@ function useStoreValue() {
     // Quan hệ nối tới app hệ thống: trường quan hệ nằm ở extraFields của app đó.
     const sysRelFields: Record<string, CustomField[]> = {};
     for (const a of meta.apps.filter((x) => x.isSystem)) sysRelFields[a.id] = a.fields.filter((f) => f.kind === 'relation').map((f) => fromApiApp({ ...a, fields: [f] }).fields[0]);
+    if (version !== sessionVersion.current) return;
     latest.current.customApps = apps;
     latest.current.customRecords = records;
     latest.current.relations = meta.relations;
@@ -164,23 +185,27 @@ function useStoreValue() {
   };
 
   const sync = (fn: () => Promise<unknown>) => {
-    fn().catch((e) => setSyncError(e instanceof Error ? e.message : 'Không đồng bộ được với máy chủ.'))
-      .then(() => reload()).catch(() => undefined);
+    const version = sessionVersion.current;
+    const send = async () => fn();
+    send().catch((e) => {
+      if (version === sessionVersion.current) setSyncError(e instanceof Error ? e.message : 'Không đồng bộ được với máy chủ.');
+    }).then(() => version === sessionVersion.current ? reload() : undefined).catch(() => undefined);
   };
 
   const signIn = (user: ApiUser) => {
+    clearPrivateData();
     setSession(user);
     setLoading(true);
     reload().catch((e) => setSyncError(e instanceof Error ? e.message : 'Không tải được dữ liệu.')).finally(() => setLoading(false));
   };
   const signOut = () => {
-    setSession(null);
+    clearPrivateData();
     apiLogout();
   };
 
   useEffect(() => {
     if (!API_ENABLED) return;
-    setSessionExpiredHandler(() => setSession(null));
+    setSessionExpiredHandler(clearPrivateData);
     (async () => {
       if (restoreSession()) {
         try {
@@ -264,6 +289,7 @@ function useStoreValue() {
 
   /** Đặt các bản ghi liên kết của một bản ghi theo một quan hệ; tự giữ đúng ràng buộc 1-1, 1-n, n-1. */
   const updateLinks = (relId: string, side: 'a' | 'b', recordId: string, otherIds: string[]) => {
+    if (!canWriteRecords) return;
     const rel = relations.find((r) => r.id === relId);
     if (!rel) return;
     const other = side === 'a' ? 'b' : 'a';
@@ -301,7 +327,12 @@ function useStoreValue() {
       if (customer) linkByApps('customers', 'chats', 'b', chat.id, [customer.id]);
     }
   }, [chats, customers, relations, relationLinks, loading]); // eslint-disable-line react-hooks/exhaustive-deps
+  const canWriteRecords = !API_ENABLED || (!!session && session.access !== 'Chỉ xem');
+  const canDeleteRecords = !API_ENABLED || session?.access === 'Quản trị viên';
   return {
+    canWriteRecords,
+    canDeleteRecords,
+    canAssignRecords: canDeleteRecords || session?.access === 'Quản lý',
     loading,
     cases,
     tasks,
@@ -419,6 +450,7 @@ function useStoreValue() {
       setCustomRecords((list) => list.filter((r) => r.appId !== id));
     },
     addCustomRecord: (appId: string, values: Record<string, string>) => {
+      if (!canWriteRecords) return '';
       const id = newId();
       const now = nowIso();
       const target = customApps.find((a) => a.id === appId);
@@ -427,12 +459,17 @@ function useStoreValue() {
       return id;
     },
     updateCustomRecord: (id: string, values: Record<string, string>) => {
+      if (!canWriteRecords) return;
       const rec = customRecords.find((r) => r.id === id);
       const target = rec && customApps.find((a) => a.id === rec.appId);
-      if (API_ENABLED && rec && target) sync(() => api('PATCH', `/apps/${rec.appId}/records/${id}`, toApiValues(values, target.fields, lookup())));
+      if (API_ENABLED && rec && target) {
+        const changed = target.fields.filter(f => values[f.id] !== rec.values[f.id]);
+        sync(() => api('PATCH', `/apps/${rec.appId}/records/${id}`, toApiValues(values, changed, lookup())));
+      }
       setCustomRecords((list) => list.map((r) => (r.id === id ? { ...r, values, updatedAt: nowIso(), updatedBy: ME } : r)));
     },
     deleteCustomRecord: (id: string) => {
+      if (!canDeleteRecords) return;
       const rec = customRecords.find((r) => r.id === id);
       if (API_ENABLED && rec) sync(() => api('DELETE', `/apps/${rec.appId}/records/${id}`));
       setCustomRecords((list) => list.filter((r) => r.id !== id));
@@ -646,6 +683,7 @@ function useStoreValue() {
     },
     deleteTask: (id: string) => setTasks((list) => list.filter((t) => t.id !== id)),
     addComment: (key: string, text: string) => {
+      if (!canWriteRecords && key.startsWith('custom:')) return;
       const rec = key.startsWith('custom:') ? customRecords.find((r) => r.id === key.slice(7)) : undefined;
       if (API_ENABLED && rec) sync(() => api('POST', `/apps/${rec.appId}/records/${rec.id}/comments`, { text }));
       setComments((all) => ({ ...all, [key]: [{ name: ME, time: 'Vừa xong', text }, ...(all[key] ?? [])] }));

@@ -26,6 +26,7 @@ export default function CustomAppList() {
 function Inner({ app, records, loading, departmentName, adding, setAdding, departments }: {
   app: CustomApp; records: CustomRecord[]; loading: boolean; departmentName: (id: string) => string; adding: boolean; setAdding: (v: boolean) => void; departments: string[];
 }) {
+  const { canWriteRecords } = useStore();
   const def = toAppDef(app);
   const val = (r: CustomRecord, f: CustomField | undefined) => displayValue(r, f, departmentName);
   const byKind = (kind: CustomField['kind']) => app.fields.find((f) => f.kind === kind && !f.auto && !f.hidden);
@@ -85,7 +86,7 @@ function Inner({ app, records, loading, departmentName, adding, setAdding, depar
       quick={stateField?.options ? { options: stateField.options.map((key) => ({ key })), keyOf: (r) => rawValue(r, stateField) } : undefined}
       sorts={sorts}
       renderRow={renderRow}
-      onAdd={() => setAdding(true)}
+      onAdd={canWriteRecords ? () => setAdding(true) : undefined}
       sheet={<RecordFormSheet visible={adding} app={app} onClose={() => setAdding(false)} onSaved={(id) => router.push(`/apps/${app.id}/${id}`)} />}
     />
   );

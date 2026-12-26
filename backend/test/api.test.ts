@@ -115,7 +115,8 @@ describe('bản ghi', () => {
     expect(up.body.note).toBe('ok');
     expect((await call('GET', '/apps/hop-dong/records?sort=nope', staff)).status).toBe(400);
     expect((await call('GET', '/apps/users/records', staff)).status).toBe(400);
-    expect((await call('DELETE', `/apps/hop-dong/records/${id}`, staff)).status).toBe(204);
+    expect((await call('DELETE', `/apps/hop-dong/records/${id}`, staff)).status).toBe(403);
+    expect((await call('DELETE', `/apps/hop-dong/records/${id}`, admin)).status).toBe(204);
     expect((await call('GET', `/apps/hop-dong/records/${id}`, staff)).status).toBe(404);
   });
   it('bình luận chỉ khi app bật', async () => {
@@ -155,7 +156,7 @@ describe('quan hệ', () => {
     expect((await call('PUT', `/apps/hop-dong/records/${h2}/links/customer`, staff, { ids: [c1, c2] })).status).toBe(400);
     expect((await call('PUT', `/apps/hop-dong/records/${h2}/links/customer`, staff, { ids: ['00000000-0000-4000-8000-000000000000'] })).status).toBe(400);
     // xóa bản ghi dọn liên kết
-    await call('DELETE', `/apps/hop-dong/records/${h1}`, staff);
+    await call('DELETE', `/apps/hop-dong/records/${h1}`, admin);
     expect((await call('GET', `/apps/kh/records/${c2}`, staff)).body.contracts).toEqual([]);
   });
   it('xóa quan hệ gỡ cả hai trường', async () => {
@@ -229,4 +230,64 @@ describe('Rocket.Chat', () => {
     expect(seen.some((u) => u.includes('agents[]=rc1') || u.includes('agents%5B%5D=rc1'))).toBe(true);
     await a2.close();
   }, 60000);
+});
+
+describe('phạm vi dữ liệu', () => {
+  it('chỉ quản trị viên thêm được trường phân công đúng kiểu', async () => {
+    const created = await call('POST', '/apps', admin, { name: 'Phân công', type: 'record' });
+    const path = '/apps/' + created.body.id + '/fields';
+    const field = { name: 'assignee', kind: 'user', label: 'Người xử lý' };
+    expect((await call('POST', path, staff, field)).status).toBe(403);
+    expect((await call('POST', path, admin, { ...field, kind: 'text' })).status).toBe(400);
+    expect((await call('POST', path, admin, field)).status).toBe(201);
+    expect((await call('DELETE', path + '/assignee', admin)).status).toBe(400);
+  });
+  it('lọc trước phân trang, đổi quyền khi chuyển giao và khi rời bộ phận', async () => {
+    const dept = (await call('POST', '/departments', admin, { name: 'Nhóm A' })).body.id;
+    const manager = (await call('POST', '/users', admin, {
+      name: 'Quản lý A', username: 'managerA', email: 'manager@x.vn', password: 'Passw0rd!!',
+      access: 'Quản lý', departmentIds: [dept],
+    })).body;
+    const token = (await login('managerA', 'Passw0rd!!')).body.accessToken;
+    const employee = (await call('GET', '/me', staff)).body.id;
+    const reader = (await call('GET', '/me', viewer)).body.id;
+    await call('PATCH', '/users/' + employee, admin, { departmentIds: [dept] });
+    const appId = (await call('POST', '/apps', admin, { name: 'Quyền', type: 'workItem', comments: true })).body.id;
+    const path = '/apps/' + appId + '/records';
+    const create = await call('POST', path, admin, { name: 'Riêng', status: 'Mới', department: dept, assignee: reader });
+    expect(create.status).toBe(201);
+    const url = path + '/' + create.body.id;
+    expect((await call('GET', path + '?limit=1', staff)).body).toMatchObject({ total: 0, items: [] });
+    expect((await call('GET', url, viewer)).status).toBe(200);
+    expect((await call('PATCH', url, viewer, { name: 'X' })).status).toBe(403);
+    expect((await call('GET', url + '/comments', staff)).status).toBe(404);
+    expect((await call('POST', url + '/comments', staff, { text: 'X' })).status).toBe(404);
+    expect((await call('PATCH', url, staff, { name: 'X' })).status).toBe(404);
+    expect((await call('GET', path, token)).body.total).toBe(1);
+    expect((await call('PATCH', url, token, { assignee: employee })).status).toBe(200);
+    expect((await call('PATCH', url, token, { assignee: reader })).status).toBe(403);
+    expect((await call('GET', url, viewer)).status).toBe(404);
+    expect((await call('PATCH', url, staff, { assignee: null })).status).toBe(403);
+    expect((await call('PATCH', url, staff, { note: 'OK' })).status).toBe(200);
+    expect((await call('DELETE', url, token)).status).toBe(403);
+    await call('PATCH', '/users/' + manager.id, admin, { departmentIds: [] });
+    expect((await call('GET', url, token)).status).toBe(404);
+    expect((await call('GET', url, admin)).status).toBe(200);
+  });
+
+  it('ẩn liên kết ngoài phạm vi và giữ nguyên khi cập nhật bị từ chối', async () => {
+    const a = (await call('POST', '/apps', admin, { name: 'Nguồn', type: 'record' })).body.id;
+    const b = (await call('POST', '/apps', admin, { name: 'Đích', type: 'record' })).body.id;
+    const rel = (await call('POST', '/relations', admin, { appA: a, appB: b, type: '1-n', nameA: 'targets', nameB: 'source', labelA: 'B', labelB: 'A' })).body;
+    const source = (await call('POST', '/apps/' + a + '/records', staff, { name: 'A' })).body.id;
+    const target = (await call('POST', '/apps/' + b + '/records', admin, { name: 'B' })).body.id;
+    const url = '/apps/' + a + '/records/' + source;
+    const links = '/relations/' + rel.id + '/links';
+    const body = { side: 'a', recordId: source, ids: [target] };
+    expect((await call('PUT', links, staff, body)).status).toBe(400);
+    expect((await call('PUT', links, admin, body)).status).toBe(200);
+    expect((await call('GET', url, staff)).body.targets).toEqual([]);
+    expect((await call('PUT', url + '/links/targets', staff, { ids: [] })).status).toBe(400);
+    expect((await call('GET', url, admin)).body.targets).toEqual([target]);
+  });
 });

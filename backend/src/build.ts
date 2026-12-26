@@ -47,10 +47,10 @@ export async function requireAdmin(req: FastifyRequest, reply: FastifyReply) {
   if (req.authUser.access !== 'Quản trị viên') throw forbidden('Chỉ quản trị viên được thực hiện thao tác này.');
 }
 
-/** Ghi dữ liệu: mọi quyền trừ "Chỉ xem". */
+/** Ghi dữ liệu: chỉ các vai trò được cấp quyền, loại "Chỉ xem". */
 export async function requireWrite(req: FastifyRequest, reply: FastifyReply) {
   await authenticate(req, reply);
-  if (req.authUser.access === 'Chỉ xem') throw forbidden('Tài khoản chỉ có quyền xem.');
+  if (!['Quản trị viên', 'Quản lý', 'Nhân viên'].includes(req.authUser.access)) throw forbidden('Tài khoản chỉ có quyền xem.');
 }
 
 export async function buildApp(db: Db, config: Config, opts: { logger?: boolean; fetchFn?: typeof fetch } = {}): Promise<FastifyInstance> {

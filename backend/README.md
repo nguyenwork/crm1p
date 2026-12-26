@@ -29,7 +29,22 @@ npm run typecheck
 | Quan hệ | `GET/POST /relations`, `PATCH/DELETE /relations/:id` |
 | Bản ghi | `GET/POST /apps/:app/records` (`q`, `f.<tên>`, `sort`, `order`, `page`, `limit`), `GET/PATCH/DELETE .../:id`, `PUT .../:id/links/:field` (`{ids}`), `GET/POST .../:id/comments` |
 
-Quyền: đọc cho mọi người dùng đăng nhập; ghi bản ghi cần quyền khác "Chỉ xem"; thay đổi app/trường/quan hệ/người dùng/bộ phận chỉ quản trị viên. Ngày dùng dạng `YYYY-MM-DD`. Tên trường (API) không đổi sau khi tạo; nhãn đổi được.
+## Phân quyền bản ghi
+
+Áp dụng cho app có backing `records`, gồm danh sách, tổng số, tìm kiếm, chi tiết, bình luận và cả hai đầu liên kết. App lưu cục bộ (`external`), danh bạ người dùng và Rocket.Chat có phạm vi riêng.
+
+| Vai trò | Xem | Tạo, sửa, bình luận và liên kết | Xóa |
+|---|---|---|---|
+| Quản trị viên | Tất cả | Có | Có |
+| Quản lý | Cá nhân và bộ phận mình thuộc | Trong phạm vi | Không |
+| Nhân viên | Cá nhân | Trong phạm vi | Không |
+| Chỉ xem | Cá nhân | Không | Không |
+
+Quyền cá nhân thuộc về người xử lý (`assignee`, kiểu user). Khi chưa giao, quyền này thuộc người tạo. Bộ phận xác định bằng `department` (kiểu department). Quản lý được giao cho thành viên của bộ phận mình quản lý. Nhân viên tạo cho mình và chỉ được chọn bộ phận mình thuộc. Chỉ quản trị viên được chuyển hồ sơ ra ngoài phạm vi. Việc gỡ người xử lý trả quyền cá nhân cho người tạo.
+
+Trước khi triển khai, rà soát hai tên trường trên và các bản ghi cũ. App thiếu cả hai trường chỉ hiển thị cho người tạo và quản trị viên. Để chia sẻ, quản trị viên thêm trường đúng kiểu và cập nhật dữ liệu. Bản ghi không có người tạo, người xử lý hay bộ phận chỉ quản trị viên thấy. Không tự động cấp quyền theo tên người dùng hay suy đoán phòng ban.
+
+Chỉ quản trị viên được thay đổi app, trường, quan hệ, người dùng và bộ phận. Ngày dùng dạng `YYYY-MM-DD`. Tên trường (API) không đổi sau khi tạo, nhãn đổi được.
 
 ## Lưu ý
 - Mật khẩu băm argon2; refresh token lưu dạng sha256.

@@ -110,7 +110,7 @@ export async function appsRoutes(app: FastifyInstance) {
   const addField = z.object({
     name: z.string().regex(FIELD_NAME_RE, 'Tên trường chỉ gồm chữ thường không dấu, số và dấu _, bắt đầu bằng chữ cái, tối đa 40 ký tự.'),
     label: nameField,
-    kind: z.enum(USER_FIELD_KINDS),
+    kind: z.enum([...USER_FIELD_KINDS, 'user', 'department']),
     options: z.array(z.string().trim().min(1).max(100)).max(100).optional(),
     required: z.boolean().default(false),
     hidden: z.boolean().default(false),
@@ -120,12 +120,15 @@ export async function appsRoutes(app: FastifyInstance) {
     const a = await getApp(db, req.params.id);
     if (a.backing !== 'records') throw badRequest('App này không hỗ trợ thêm trường.');
     const b = addField.parse(req.body);
+    if ((b.name === 'assignee') !== (b.kind === 'user') || (b.name === 'department') !== (b.kind === 'department')) {
+      throw badRequest('Trường assignee phải là người dùng và department phải là bộ phận.');
+    }
     if (b.kind === 'select' && (b.options?.length ?? 0) < 2) throw badRequest('Danh sách chọn cần ít nhất 2 giá trị.');
     if (b.kind !== 'select' && b.options) throw badRequest('Chỉ trường danh sách chọn có options.');
     const fields = await getFields(db, a.id);
     if (fields.some((f) => f.name === b.name)) throw conflict(`Tên trường "${b.name}" đã tồn tại trong app.`);
     if (fields.some((f) => f.label.toLowerCase() === b.label.toLowerCase())) throw conflict('Nhãn này đã được dùng cho trường khác trong app.');
-    await insertFields(db, a.id, [{ name: b.name, label: b.label, kind: b.kind, options: b.options, required: b.required, hidden: b.hidden }], await nextPosition(db, a.id));
+    await insertFields(db, a.id, [{ name: b.name, label: b.label, kind: b.kind, system: b.kind === 'user' || b.kind === 'department', options: b.options, required: b.required, hidden: b.hidden }], await nextPosition(db, a.id));
     await audit(db, req.authUser.id, 'create', 'field', `${a.id}.${b.name}`);
     const created = (await getFields(db, a.id)).find((f) => f.name === b.name)!;
     return reply.status(201).send(fieldJson(created));
@@ -163,6 +166,7 @@ export async function appsRoutes(app: FastifyInstance) {
     const a = await getApp(db, req.params.id);
     const f = (await getFields(db, a.id)).find((x) => x.name === req.params.name);
     if (!f) throw notFound('Không tìm thấy trường.');
+    if ((f.name === 'assignee' && f.kind === 'user') || (f.name === 'department' && f.kind === 'department')) throw badRequest('Không thể xóa trường phân quyền.');
     if (f.system) throw badRequest('Không thể xóa trường hệ thống (có thể ẩn đi).');
     if (f.kind === 'relation') throw badRequest('Xóa trường quan hệ bằng DELETE /relations/:id.');
     await db.tx(async (tx) => {

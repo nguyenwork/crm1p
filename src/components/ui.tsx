@@ -325,9 +325,10 @@ export function CommentOrEditBar({ onSend, onEdit, placeholder = 'Viết bình l
 }
 
 /** Nút 3 chấm ngang mở menu hành động ẩn (tạm thời chứa nút Xóa + hộp thoại xác nhận). */
-export function OverflowDeleteMenu({ onDelete, confirmTitle, confirmMessage }: { onDelete: () => void; confirmTitle: string; confirmMessage?: string }) {
+export function OverflowDeleteMenu({ hidden, onDelete, confirmTitle, confirmMessage }: { hidden?: boolean; onDelete: () => void; confirmTitle: string; confirmMessage?: string }) {
   const menu = usePopover();
   const [asking, setAsking] = useState(false);
+  if (hidden) return null;
 
   return (
     <>

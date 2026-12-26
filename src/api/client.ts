@@ -8,6 +8,7 @@ export class ApiError extends Error {
 
 type Tokens = { accessToken: string; refreshToken: string };
 const KEY = 'crm1p.session';
+let sessionVersion = 0;
 let tokens: Tokens | null = null;
 let onExpired: (() => void) | null = null;
 
@@ -25,7 +26,7 @@ export function restoreSession(): boolean {
   if (!raw) return false;
   try { tokens = JSON.parse(raw) as Tokens; return true; } catch { return false; }
 }
-export function clearSession() { tokens = null; store.set(null); }
+export function clearSession() { sessionVersion++; tokens = null; store.set(null); }
 function saveTokens(t: Tokens) { tokens = t; store.set(JSON.stringify(t)); }
 
 async function raw(method: string, path: string, body: unknown, auth: boolean): Promise<Response> {
@@ -42,10 +43,13 @@ async function raw(method: string, path: string, body: unknown, auth: boolean): 
 let refreshing: Promise<boolean> | null = null;
 function refresh(): Promise<boolean> {
   if (!tokens) return Promise.resolve(false);
+  const version = sessionVersion;
   refreshing ??= (async () => {
     const res = await raw('POST', '/auth/refresh', { refreshToken: tokens!.refreshToken }, false).catch(() => null);
+    if (version !== sessionVersion) return false;
     if (!res || !res.ok) { clearSession(); return false; }
     const t = (await res.json()) as Tokens;
+    if (version !== sessionVersion) return false;
     saveTokens({ accessToken: t.accessToken, refreshToken: t.refreshToken });
     return true;
   })().finally(() => { refreshing = null; });
@@ -53,8 +57,9 @@ function refresh(): Promise<boolean> {
 }
 
 export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
+  const version = sessionVersion;
   let res = await raw(method, path, body, true);
-  if (res.status === 401 && tokens && (await refresh())) res = await raw(method, path, body, true);
+  if (res.status === 401 && tokens && version === sessionVersion && (await refresh()) && version === sessionVersion) res = await raw(method, path, body, true);
   if (res.status === 401 && !tokens) onExpired?.();
   if (!res.ok) {
     const data = await res.json().catch(() => null) as { message?: string } | null;
@@ -69,6 +74,7 @@ export async function apiLogin(username: string, password: string): Promise<ApiU
   const res = await raw('POST', '/auth/login', { username, password }, false);
   const data = await res.json().catch(() => null) as (Tokens & { user: ApiUser; message?: string }) | null;
   if (!res.ok || !data) throw new ApiError(res.status, data?.message ?? 'Đăng nhập không thành công.');
+  sessionVersion++;
   saveTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken });
   return data.user;
 }

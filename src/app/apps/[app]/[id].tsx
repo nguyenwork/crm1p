@@ -16,13 +16,13 @@ export default function CustomRecordDetail() {
   const { app: appId, id } = useLocalSearchParams<{ app: string; id: string }>();
   const { customApps, customRecords, departments } = useStore();
   const app = customApps.find((a) => a.id === appId);
-  const record = customRecords.find((r) => r.id === id);
+  const record = customRecords.find((r) => r.id === id && r.appId === appId);
   if (!app || !record) return <Screen><DetailHeader title={app?.name ?? 'App'} fallback={app ? `/apps/${app.id}` : '/home'} /><Empty text="Không tìm thấy bản ghi." /></Screen>;
   return <Body app={app} record={record} departmentName={(d) => departments.find((x) => x.id === d)?.name ?? ''} />;
 }
 
 function Body({ app, record, departmentName }: { app: CustomApp; record: CustomRecord; departmentName: (id: string) => string }) {
-  const { deleteCustomRecord, addComment, customActivity, startCall, composeEmail } = useStore();
+  const { canWriteRecords, canDeleteRecords, deleteCustomRecord, addComment, customActivity, startCall, composeEmail } = useStore();
   const def = toAppDef(app);
   const relation = useRelationRows(record.id);
   const relTabs = useRelationTabs(app.id, record.id);
@@ -42,6 +42,7 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
   const stateValue = state ? rawValue(record, state) : '';
 
   const menu = {
+    hidden: !canDeleteRecords,
     confirmTitle: `Xóa ${name}?`, confirmMessage: 'Không thể hoàn tác.',
     onDelete: () => { deleteCustomRecord(record.id); router.dismissTo(def.route as never); },
   };
@@ -55,7 +56,7 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
       {tab === 'info' ? fieldsBlock : tab === 'activity' ? <ActivityList items={customActivity(record.id)} /> : relTabs.render(tab)}
     </>
   ) : fieldsBlock;
-  const bottom = app.comments
+  const bottom = !canWriteRecords ? null : app.comments
     ? <CommentOrEditBar onSend={(text) => addComment(`custom:${record.id}`, text)} onEdit={() => setEditing(true)} />
     : <View style={{ flexDirection: 'row' }}><Button variant="primary" label="Sửa" onPress={() => setEditing(true)} /></View>;
   const overlays = <><RecordFormSheet visible={editing} app={app} record={record} onClose={() => setEditing(false)} />{relation.dialog}{relTabs.dialog}</>;

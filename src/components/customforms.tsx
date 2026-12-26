@@ -144,6 +144,9 @@ export function FieldFormSheet({ visible, app, field, canHide = true, onClose, o
     if (!l) return setError('Vui lòng nhập nhãn trường.');
     if (app.fields.some((f) => f.id !== field?.id && f.label.toLowerCase() === l.toLowerCase())) return setError('Nhãn này đã được dùng cho trường khác trong app.');
     if (!field) {
+      if ((n === 'assignee') !== (kind === 'user') || (n === 'department') !== (kind === 'department')) {
+        return setError('Dùng assignee cho Người xử lý và department cho Bộ phận.');
+      }
       if (!FIELD_NAME_RE.test(n)) return setError('Tên trường chỉ gồm chữ thường không dấu, số và dấu _, bắt đầu bằng chữ cái, tối đa 40 ký tự.');
       if (app.fields.some((f) => f.id === n)) return setError('Tên trường này đã tồn tại trong app.');
     }
@@ -168,6 +171,16 @@ export function FieldFormSheet({ visible, app, field, canHide = true, onClose, o
         {!labelOnly && (
           <Row title="Kiểu dữ liệu *" hint={field ? 'Không đổi được kiểu sau khi tạo trường.' : undefined}>
             <Chips>
+              {!field && !app.fields.some(f => f.id === 'assignee') && (
+                <Chip label="Người xử lý" active={kind === 'user'} onPress={() => {
+                  setKind('user'); setName('assignee'); setNameTouched(true); setLabel('Người xử lý');
+                }} />
+              )}
+              {!field && !app.fields.some(f => f.id === 'department') && (
+                <Chip label="Bộ phận" active={kind === 'department'} onPress={() => {
+                  setKind('department'); setName('department'); setNameTouched(true); setLabel('Bộ phận');
+                }} />
+              )}
               {FIELD_KINDS.map((k) => (
                 <View key={k.key} style={field && field.kind !== k.key ? { opacity: 0.4 } : undefined} pointerEvents={field ? 'none' : 'auto'}>
                   <Chip label={k.label} active={kind === k.key} onPress={() => setKind(k.key)} />
@@ -225,10 +238,11 @@ export function FieldControl({ field: f, value: v, onChange }: { field: CustomFi
 export function RecordFormSheet({ visible, app, record, onClose, onSaved }: {
   visible: boolean; app: CustomApp; record?: CustomRecord; onClose: () => void; onSaved?: (id: string) => void;
 }) {
-  const { addCustomRecord, updateCustomRecord } = useStore();
+  const { canAssignRecords, addCustomRecord, updateCustomRecord } = useStore();
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
-  const editable = app.fields.filter((f) => !f.auto && !f.hidden && f.kind !== 'relation');
+  const editable = app.fields.filter((f) => !f.auto && !f.hidden && f.kind !== 'relation' &&
+    (canAssignRecords || (f.id !== 'assignee' && (!record || f.id !== 'department'))));
 
   useEffect(() => {
     if (!visible) return;

@@ -15,7 +15,7 @@ import { BottomSheet, Button, Chip, EditDialog, Empty, SearchBox, T, type Detail
 
 /** Dòng trường quan hệ cho bảng chi tiết + hộp thoại chọn bản ghi liên kết. */
 export function useRelationRows(recordId: string) {
-  const { relations, relationLinks, setRelationLinks } = useStore();
+  const { canWriteRecords, relations, relationLinks, setRelationLinks } = useStore();
   const { optionsOf } = useAppDirectory();
   const [editing, setEditing] = useState<{ field: CustomField; rel: CustomRelation } | null>(null);
   const [draft, setDraft] = useState<string[]>([]);
@@ -30,9 +30,9 @@ export function useRelationRows(recordId: string) {
     const opts = optionsOf(f.side === 'a' ? rel.appB : rel.appA);
     const ids = linked(rel, f.side);
     return {
-      key: f.id, label: f.label, editable: true,
+      key: f.id, label: f.label, editable: canWriteRecords,
       value: ids.map((id) => opts.find((o) => o.id === id)?.label ?? '(đã xóa)').join(', '),
-      onPress: () => { setEditing({ field: f, rel }); setDraft(ids); setQuery(''); },
+      onPress: !canWriteRecords ? undefined : () => { setEditing({ field: f, rel }); setDraft(ids); setQuery(''); },
     };
   };
 
@@ -162,7 +162,7 @@ const routeOf = (app: string, id: string) => (app in APPS ? `${APPS[app as keyof
 
 /** Tab cho các trường quan hệ phía "nhiều" đã bật "Hiển thị dạng tab": mỗi trường một tab liệt kê bản ghi liên kết. */
 export function useRelationTabs(appKey: string, recordId: string) {
-  const { relations, relationLinks, customApps, customRecords, chats, caseCalls } = useStore();
+  const { canWriteRecords, relations, relationLinks, customApps, customRecords, chats, caseCalls } = useStore();
   const fieldsOf = useFieldsOf();
   const { optionsOf } = useAppDirectory();
   const relation = useRelationRows(recordId);
@@ -204,7 +204,7 @@ export function useRelationTabs(appKey: string, recordId: string) {
     const ids = idsOf(f);
     return (
       <View style={{ gap: 12 }}>
-        <Button variant="secondary" label={`Chọn ${f.label.toLowerCase()} liên kết`} onPress={() => relation.rowFor(f).onPress?.()} />
+        {canWriteRecords && <Button variant="secondary" label={`Chọn ${f.label.toLowerCase()} liên kết`} onPress={() => relation.rowFor(f).onPress?.()} />}
         {ids.length === 0 ? <Empty text={`Chưa có ${f.label.toLowerCase()} nào liên kết.`} /> : ids.map((id) => (
           <FieldsRow key={id} title={opts.find((o) => o.id === id)?.label ?? '(đã xóa)'} lines={linesFor(otherApp, id)}
             onPress={() => router.push(routeOf(otherApp, id) as never)} />

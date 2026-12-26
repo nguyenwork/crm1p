@@ -14,7 +14,7 @@ const INACTIVE = 'Ngừng hoạt động';
 export default function Users() {
   const { loading, users, departments } = useStore();
   const [adding, setAdding] = useState(false);
-  const deptNames = (user: User) => user.departmentIds.map((id) => departments.find((d) => d.id === id)?.name).filter(Boolean).join(', ');
+  const deptNames = (user: User) => user.departmentIds.map((id) => departments.find((d) => d.id === id)?.name).filter((name): name is string => !!name);
 
   const fields: FilterField<User, string>[] = [
     { id: 'name', label: 'Họ và tên', kind: 'text', getValue: (u) => u.name },
@@ -35,12 +35,12 @@ export default function Users() {
       items={users}
       loading={loading}
       keyOf={(u) => u.id}
-      searchText={(u) => `${u.name} ${u.email} ${u.phone} ${u.position} ${u.username} ${deptNames(u)}`}
+      searchText={(u) => `${u.name} ${u.email} ${u.phone} ${u.position} ${u.username} ${deptNames(u).join(', ')}`}
       fields={fields}
       quick={{ options: [{ key: ACTIVE }, { key: INACTIVE }], keyOf: (u) => (u.active ? ACTIVE : INACTIVE) }}
       sorts={sorts}
       renderRow={(u, index) => (
-        <ProfileRow name={u.name} index={index} subline={u.email} detail={u.position || deptNames(u) || 'Chưa có chức vụ'}
+        <ProfileRow name={u.name} index={index} subline={u.email} detail={u.position || deptNames(u).join(', ') || 'Chưa có chức vụ'}
           badge={u.active ? undefined : { label: INACTIVE, tone: tones.gray }}
           onPress={() => router.push(`/users/${u.id}`)} />
       )}

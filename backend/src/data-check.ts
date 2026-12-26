@@ -19,7 +19,11 @@ try {
   ).rows;
   console.table(rows);
   const mail = (await db.query("select to_regclass('case_emails') as name")).rows[0].name;
-  if (mail) console.log('Email', (await db.query('select count(*)::int as n from case_emails')).rows[0].n);
+  if (mail) {
+    const migrated = (await db.query("select 1 from schema_migrations where name='007_email_cc.sql'")).rows.length;
+    const sql = 'select count(*)::int as n from case_emails' + (migrated ? ' where deleted_at is null' : '');
+    console.log('Email', (await db.query(sql)).rows[0].n);
+  }
   console.log(
     'Quản trị viên đang hoạt động',
     (await db.query("select count(*)::int as n from users where active and access='Quản trị viên'")).rows[0].n,

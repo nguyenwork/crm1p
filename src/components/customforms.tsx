@@ -10,7 +10,7 @@ import { C, R } from '../theme';
 import { CalendarDateField, SearchableDropdown } from './FieldControls';
 import { Field, SheetFooter } from './forms';
 import { Icon } from './Icon';
-import { BottomSheet, Chip, T, font } from './ui';
+import { BottomSheet, T, font } from './ui';
 
 const Row = ({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) => (
   <View style={{ gap: 8 }}>
@@ -54,7 +54,6 @@ export function AppFormSheet({ visible, app, onClose, onSaved }: { visible: bool
   }, [visible, app]);
 
   const fields = app?.fields ?? defaultFields(type);
-  const toggleSearch = (id: string) => setSearchFieldIds((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
 
   const save = () => {
     const n = name.trim();
@@ -73,13 +72,8 @@ export function AppFormSheet({ visible, app, onClose, onSaved }: { visible: bool
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 16, paddingBottom: 14 }}>
         <Field label="Tên app *" value={name} onChangeText={setName} placeholder="Ví dụ: Hợp đồng" />
         <Row title="Loại app *" hint={app ? 'Không đổi được loại sau khi tạo.' : CUSTOM_APP_TYPES.find((t) => t.key === type)?.hint}>
-          <Chips>
-            {CUSTOM_APP_TYPES.map((t) => (
-              <View key={t.key} style={app && app.type !== t.key ? { opacity: 0.4 } : undefined} pointerEvents={app ? 'none' : 'auto'}>
-                <Chip label={t.label} active={type === t.key} onPress={() => { setType(t.key); setSortFieldId('createdAt'); setSearchFieldIds(['name']); }} />
-              </View>
-            ))}
-          </Chips>
+          <SearchableDropdown disabled={!!app} value={type} options={CUSTOM_APP_TYPES.map(t=>({value:t.key,label:t.label}))}
+            placeholder="Chọn loại app" searchPlaceholder="Tìm loại app" onChange={v=>{setType(v as CustomAppType);setSortFieldId('createdAt');setSearchFieldIds(['name']);}}/>
         </Row>
         <Row title="Icon">
           <Chips>
@@ -94,13 +88,13 @@ export function AppFormSheet({ visible, app, onClose, onSaved }: { visible: bool
         <Toggle title="Cho phép bình luận" hint="Bật thì bản ghi chi tiết có thêm tab Hoạt động." value={comments} onChange={setComments} />
         <Toggle title="Hoạt động" hint="Tắt khi không dùng app này nữa: app sẽ ẩn khỏi menu và dữ liệu vẫn được giữ." value={active} onChange={setActive} />
         <Row title="Sắp xếp theo" hint="Trường ngày tháng quyết định thứ tự của danh sách.">
-          <Chips>{fields.filter(isSortable).map((f) => <Chip key={f.id} label={f.label} active={sortFieldId === f.id} onPress={() => setSortFieldId(f.id)} />)}</Chips>
+          <SearchableDropdown value={sortFieldId} onChange={setSortFieldId} options={fields.filter(isSortable).map(f=>({value:f.id,label:f.label}))} placeholder="Chọn trường" searchPlaceholder="Tìm trường"/>
         </Row>
         <Row title="Thứ tự sắp xếp">
-          <Chips>{SORT_ORDERS.map((o) => <Chip key={o.key} label={o.label} active={sortOrder === o.key} onPress={() => setSortOrder(o.key)} />)}</Chips>
+          <SearchableDropdown value={sortOrder} onChange={v=>setSortOrder(v as 'asc'|'desc')} options={SORT_ORDERS.map(o=>({value:o.key,label:o.label}))} placeholder="Chọn thứ tự" searchPlaceholder="Tìm thứ tự"/>
         </Row>
         <Row title="Trường lọc ở thanh tìm kiếm *" hint="Chọn nhiều trường: người dùng nhập một giá trị là tìm được theo bất kỳ trường nào đã chọn.">
-          <Chips>{fields.filter(isSearchable).map((f) => <Chip key={f.id} label={f.label} active={searchFieldIds.includes(f.id)} onPress={() => toggleSearch(f.id)} />)}</Chips>
+          <SearchableDropdown multiple value={searchFieldIds} onChange={setSearchFieldIds} options={fields.filter(isSearchable).map(f=>({value:f.id,label:f.label}))} placeholder="Chọn trường" searchPlaceholder="Tìm trường"/>
         </Row>
         {error !== '' && <T size={12.5} color={C.red}>{error}</T>}
       </ScrollView>
@@ -170,23 +164,17 @@ export function FieldFormSheet({ visible, app, field, canHide = true, onClose, o
         </View>
         {!labelOnly && (
           <Row title="Kiểu dữ liệu *" hint={field ? 'Không đổi được kiểu sau khi tạo trường.' : undefined}>
-            <Chips>
-              {!field && !app.fields.some(f => f.id === 'assignee') && (
-                <Chip label="Người xử lý" active={kind === 'user'} onPress={() => {
-                  setKind('user'); setName('assignee'); setNameTouched(true); setLabel('Người xử lý');
-                }} />
-              )}
-              {!field && !app.fields.some(f => f.id === 'department') && (
-                <Chip label="Bộ phận" active={kind === 'department'} onPress={() => {
-                  setKind('department'); setName('department'); setNameTouched(true); setLabel('Bộ phận');
-                }} />
-              )}
-              {FIELD_KINDS.map((k) => (
-                <View key={k.key} style={field && field.kind !== k.key ? { opacity: 0.4 } : undefined} pointerEvents={field ? 'none' : 'auto'}>
-                  <Chip label={k.label} active={kind === k.key} onPress={() => setKind(k.key)} />
-                </View>
-              ))}
-            </Chips>
+            <SearchableDropdown disabled={!!field} value={kind} placeholder="Chọn kiểu dữ liệu" searchPlaceholder="Tìm kiểu dữ liệu"
+              options={[
+                ...(!app.fields.some(f=>f.id==='assignee') || kind==='user' ? [{value:'user',label:'Người xử lý'}] : []),
+                ...(!app.fields.some(f=>f.id==='department') || kind==='department' ? [{value:'department',label:'Bộ phận'}] : []),
+                ...FIELD_KINDS.map(k=>({value:k.key,label:k.label})),
+              ]} onChange={v=>{
+                setKind(v as FieldKind);
+                if(v==='user'||v==='department'){
+                  setName(v==='user'?'assignee':'department');setNameTouched(true);setLabel(v==='user'?'Người xử lý':'Bộ phận');
+                }
+              }}/>
           </Row>
         )}
         {!labelOnly && kind === 'select' && (
@@ -217,7 +205,7 @@ export function FieldControl({ field: f, value: v, onChange }: { field: CustomFi
     case 'user':
       return <Row title={label}><SearchableDropdown value={v} options={users.filter((u) => u.active).map((u) => ({ value: u.name, label: u.name, searchText: u.position }))} placeholder="Chọn người dùng" searchPlaceholder="Tìm người dùng" onChange={onChange} /></Row>;
     case 'select':
-      return <Row title={label}><Chips>{(f.options ?? []).map((o) => <Chip key={o} label={o} active={v === o} onPress={() => onChange(v === o && !f.required ? '' : o)} />)}</Chips></Row>;
+      return <Row title={label}><SearchableDropdown value={v} onChange={onChange} clearable={!f.required} options={(f.options ?? []).map(value=>({value,label:value}))} placeholder={'Chọn '+f.label} searchPlaceholder={'Tìm '+f.label}/></Row>;
     case 'longtext':
       return (
         <Row title={label}>

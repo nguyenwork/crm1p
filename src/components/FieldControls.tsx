@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { parseDay } from '../dates';
 import { C, R } from '../theme';
@@ -13,6 +13,10 @@ type DropdownProps = ({ value: string; onChange: (value: string) => void; multip
   placeholder: string;
   searchPlaceholder: string;
   emptyText?: string;
+  clearable?: boolean;
+  disabled?: boolean;
+  trigger?: (open:()=>void) => ReactNode;
+  onApply?: () => void;
 };
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').trim();
@@ -24,23 +28,25 @@ export function SearchableDropdown(props: DropdownProps) {
   const selected = new Set(Array.isArray(value) ? value : [value]);
   const labels = options.filter(o => selected.has(o.value)).map(o => o.label);
   const summary = labels.length > 1 ? labels[0] + ' (+' + (labels.length - 1) + ')' : labels[0];
-  const matching = options.filter(o => normalize(o.label + ' ' + (o.searchText ?? '')).includes(normalize(query)));
+  const needle = normalize(query);
+  const matching = !open ? [] : needle ? options.filter(o => normalize(o.label + ' ' + (o.searchText ?? '')).includes(needle)) : options;
+  const show = () => { setQuery(''); setOpen(true); };
   const choose = (id: string) => {
     if (props.multiple) {
       props.onChange(selected.has(id) ? props.value.filter(v => v !== id) : [...props.value, id]);
     } else {
-      props.onChange(id);
+      props.onChange(props.clearable && selected.has(id) ? '' : id);
       setOpen(false);
     }
   };
 
   return (
     <>
-      <Pressable accessibilityRole="button" onPress={() => { setQuery(''); setOpen(true); }}
+      {props.trigger ? props.trigger(show) : <Pressable disabled={props.disabled} accessibilityRole="button" onPress={show}
         style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: C.line, borderRadius: R.control }}>
         <T size={13} color={summary ? C.ink : C.muted} numberOfLines={1} style={{ flex: 1 }}>{summary ?? placeholder}</T>
-        <Icon name="down" size={16} color={C.muted} />
-      </Pressable>
+        {!props.disabled && <Icon name="down" size={16} color={C.muted} />}
+      </Pressable>}
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={{ flex: 1, justifyContent: 'center', padding: 20, backgroundColor: 'rgba(0,0,0,0.35)' }}>
           <View style={{ width: '100%', maxWidth: 420, maxHeight: '80%', alignSelf: 'center', gap: 12, padding: 16, borderRadius: R.card, backgroundColor: C.white }}>
@@ -62,8 +68,14 @@ export function SearchableDropdown(props: DropdownProps) {
                   </Pressable>
                 ))}
             </ScrollView>
-            {props.multiple && <Pressable accessibilityRole="button" onPress={() => setOpen(false)} style={{padding: 10,alignItems:'center'}}>
-              <T w={700} color={C.greenInk}>Xong</T>
+            {!props.multiple && props.clearable && !!value && <Pressable accessibilityRole="button" onPress={()=>choose(props.value)} style={{padding:10,alignItems:'center'}}>
+              <T w={600} color={C.greenInk}>Bỏ chọn</T>
+            </Pressable>}
+            {props.multiple && props.clearable && !!selected.size && <Pressable accessibilityRole="button" onPress={()=>props.onChange([])} style={{padding:8,alignItems:'center'}}>
+              <T color={C.greenInk}>Bỏ chọn tất cả</T>
+            </Pressable>}
+            {props.multiple && <Pressable accessibilityRole="button" onPress={() => {props.onApply?.();setOpen(false);}} style={{padding: 10,alignItems:'center'}}>
+              <T w={700} color={C.greenInk}>{props.onApply?'Áp dụng':'Xong'}</T>
             </Pressable>}
           </View>
         </View>

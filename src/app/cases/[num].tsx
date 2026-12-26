@@ -9,8 +9,8 @@ import { KeyboardAvoidingView, Linking, Pressable, ScrollView, TextInput, View }
 import { SearchableDropdown } from '../../components/FieldControls';
 import { Icon, type IconName } from '../../components/Icon';
 import {
-  ActivityList, Badge, BottomBar, BottomSheet, Button, Card, Chip, CommentOrEditBar,
-  ActionRow, RelationEditButton, DetailFieldTable, DetailHeader, EditDialog, Empty, Popover, Screen, T, Tabs, font, usePopover,
+  ActivityList, Badge, BottomBar, BottomSheet, Button, Card, CommentOrEditBar,
+  ActionRow, RelationEditButton, DetailFieldTable, DetailHeader, EditDialog, Empty, Screen, T, Tabs, font,
 } from '../../components/ui';
 import { CASE_KINDS, CASE_PRODUCTS, CASE_SOURCES, ME, type Case } from '../../data/mock';
 import { useStore } from '../../data/store';
@@ -65,8 +65,7 @@ export default function CaseDetail() {
   const [formError, setFormError] = useState('');
   const [relinking, setRelinking] = useState(false);
   const [relinkId, setRelinkId] = useState('');
-  const statusMenu = usePopover();
-  const assigneeMenu = usePopover();
+
 
   const item = cases.find((c) => c.num === num);
   if (!item) return <Screen><DetailHeader title="Case" fallback="/cases" /><Empty text="Không tìm thấy case." /></Screen>;
@@ -196,22 +195,24 @@ export default function CaseDetail() {
       }
       audit={auditOf('case', item.num)}
       statusSlot={
-        <View ref={statusMenu.ref} collapsable={false}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Đổi trạng thái case" disabled={!canWriteRecords} onPress={statusMenu.open}
+        <SearchableDropdown value={item.status} options={Object.keys(caseStatus).map(value=>({value,label:value}))}
+          placeholder="Chọn trạng thái" searchPlaceholder="Tìm trạng thái" onChange={v=>setCaseStatus(item.num,v as CaseStatus)}
+          trigger={open=><Pressable accessibilityRole="button" accessibilityLabel="Đổi trạng thái case" disabled={!canWriteRecords} onPress={open}
             style={{ height: 34, maxWidth: '100%', paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: tone.bg, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <T size={12.5} w={600} color={tone.fg} numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>{item.status}</T>
             <Icon name="down" size={14} color={tone.fg} />
-          </Pressable>
-        </View>
+          </Pressable>}/>
       }
       assigneeSlot={
-        <View ref={assigneeMenu.ref} collapsable={false}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Chọn người xử lý" disabled={!canAssignRecords} onPress={assigneeMenu.open}
+        <SearchableDropdown value={API_ENABLED ? item.assigneeId ?? '' : currentAssignee}
+          options={users.filter(u=>u.active).map(u=>({value:API_ENABLED?u.id:u.name,label:u.name,searchText:u.position+' '+u.email}))}
+          placeholder="Chọn người xử lý" searchPlaceholder="Tìm người xử lý"
+          onChange={v=>updateCase(item.num,API_ENABLED ? {assigneeId:v} : {assignee:v})}
+          trigger={open=><Pressable accessibilityRole="button" accessibilityLabel="Chọn người xử lý" disabled={!canAssignRecords} onPress={open}
             style={{ height: 34, paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: C.soft, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <T size={12.5} w={600} color={C.ink} numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>{currentAssignee}</T>
             <Icon name="down" size={14} color={C.sub} />
-          </Pressable>
-        </View>
+          </Pressable>}/>
       }
       contact={{ phone: phoneValue, email: emailValue, onCall: handleCall, onEmail: handleSendEmail }}
       menu={{ hidden: !canDeleteRecords,
@@ -228,28 +229,7 @@ export default function CaseDetail() {
       overlays={
         <>
 
-      <Popover top={statusMenu.top} onClose={statusMenu.close} width={240}>
-        {(Object.keys(caseStatus) as CaseStatus[]).map((s) => (
-          <Pressable key={s} onPress={() => { setCaseStatus(item.num, s); statusMenu.close(); }}
-            style={{ height: 40, paddingHorizontal: 12, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: s === item.status ? C.mintSoft : 'transparent' }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: caseStatus[s].dot }} />
-            <T w={s === item.status ? 700 : 500}>{s}</T>
-          </Pressable>
-        ))}
-      </Popover>
 
-      <Popover top={assigneeMenu.top} onClose={assigneeMenu.close} width={260}>
-        {users.map((u) => (
-          <Pressable key={u.id} onPress={() => { updateCase(item.num, API_ENABLED ? {assigneeId:u.id} : {assignee:u.name}); assigneeMenu.close(); }}
-            style={{ minHeight: 42, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: u.name === currentAssignee ? C.mintSoft : 'transparent' }}>
-            <View style={{ flex: 1 }}>
-              <T size={13} w={u.name === currentAssignee ? 700 : 500}>{u.name}</T>
-              <T size={11.5} color={C.muted}>{u.position}</T>
-            </View>
-            {u.name === currentAssignee && <Icon name="check" size={16} color={C.green} />}
-          </Pressable>
-        ))}
-      </Popover>
 
       {/* Gắn case với khách hàng khác */}
       <EditDialog visible={relinking} title="Đổi khách hàng của case" onCancel={() => setRelinking(false)} onSave={saveRelink}>
@@ -271,23 +251,14 @@ export default function CaseDetail() {
             options={departments.map((d) => ({ value: d.id, label: d.name }))}
             onChange={(v) => setField('departmentId', v)} />
         ) : editingField === 'source' ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {CASE_SOURCES.map((opt) => (
-              <Chip key={opt} label={opt} active={form?.source === opt} onPress={() => setField('source', opt)} />
-            ))}
-          </View>
+          <SearchableDropdown value={form?.source ?? ''} placeholder="Chọn nguồn tiếp nhận" searchPlaceholder="Tìm nguồn tiếp nhận"
+            options={CASE_SOURCES.map(value => ({ value, label: value }))} onChange={v => setField('source', v as typeof CASE_SOURCES[number])} />
         ) : editingField === 'kind' ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {CASE_KINDS.map((opt) => (
-              <Chip key={opt} label={opt} active={form?.kind === opt} onPress={() => setField('kind', opt)} />
-            ))}
-          </View>
+          <SearchableDropdown value={form?.kind ?? ''} placeholder="Chọn loại" searchPlaceholder="Tìm loại"
+            options={CASE_KINDS.map(value => ({ value, label: value }))} onChange={v => setField('kind', v as typeof CASE_KINDS[number])} />
         ) : editingField === 'priority' ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {(Object.keys(priority) as (keyof typeof priority)[]).map((k) => (
-              <Chip key={k} label={priority[k].label} active={form?.priority === k} onPress={() => setField('priority', k)} />
-            ))}
-          </View>
+          <SearchableDropdown value={form?.priority ?? ''} placeholder="Chọn mức độ ưu tiên" searchPlaceholder="Tìm mức độ ưu tiên"
+            options={(Object.keys(priority) as (keyof typeof priority)[]).map(value => ({ value, label: priority[value].label }))} onChange={v => setField('priority', v as keyof typeof priority)} />
         ) : editingField === 'product' ? (
           <SearchableDropdown value={form?.product ?? ''} placeholder="Chọn sản phẩm" searchPlaceholder="Tìm sản phẩm"
             options={CASE_PRODUCTS.map((p) => ({ value: p, label: p }))}
@@ -333,27 +304,18 @@ export default function CaseDetail() {
           </View>
           <View style={{ gap: 7 }}>
             <T size={13} w={600}>Nguồn tiếp nhận</T>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {CASE_SOURCES.map((opt) => (
-                <Chip key={opt} label={opt} active={form?.source === opt} onPress={() => setField('source', opt)} />
-              ))}
-            </View>
+            <SearchableDropdown value={form?.source ?? ''} placeholder="Chọn nguồn tiếp nhận" searchPlaceholder="Tìm nguồn tiếp nhận"
+              options={CASE_SOURCES.map(value => ({ value, label: value }))} onChange={v => setField('source', v as typeof CASE_SOURCES[number])} />
           </View>
           <View style={{ gap: 7 }}>
             <T size={13} w={600}>Loại</T>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {CASE_KINDS.map((opt) => (
-                <Chip key={opt} label={opt} active={form?.kind === opt} onPress={() => setField('kind', opt)} />
-              ))}
-            </View>
+            <SearchableDropdown value={form?.kind ?? ''} placeholder="Chọn loại" searchPlaceholder="Tìm loại"
+              options={CASE_KINDS.map(value => ({ value, label: value }))} onChange={v => setField('kind', v as typeof CASE_KINDS[number])} />
           </View>
           <View style={{ gap: 7 }}>
             <T size={13} w={600}>Mức độ ưu tiên</T>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {(Object.keys(priority) as (keyof typeof priority)[]).map((k) => (
-                <Chip key={k} label={priority[k].label} active={form?.priority === k} onPress={() => setField('priority', k)} />
-              ))}
-            </View>
+            <SearchableDropdown value={form?.priority ?? ''} placeholder="Chọn mức độ ưu tiên" searchPlaceholder="Tìm mức độ ưu tiên"
+              options={(Object.keys(priority) as (keyof typeof priority)[]).map(value => ({ value, label: priority[value].label }))} onChange={v => setField('priority', v as keyof typeof priority)} />
           </View>
           <View style={{ gap: 7 }}>
             <T size={13} w={600}>Sản phẩm</T>

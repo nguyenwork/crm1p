@@ -1,10 +1,9 @@
 // Các form thêm/sửa dùng chung cho danh sách (thêm) và màn chi tiết (sửa tại chỗ),
 // để sau khi lưu người dùng vẫn ở nguyên màn hình đang xem thay vì bị đẩy về danh sách.
 import { useEffect, useState, type ComponentProps } from 'react';
-import { Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import { ScrollView, Switch, TextInput, View } from 'react-native';
 import { CalendarDateField, SearchableDropdown } from './FieldControls';
-import { Icon } from './Icon';
-import { Badge, BottomSheet, Button, Chip, T, font } from './ui';
+import { Badge, BottomSheet, Button, T, font } from './ui';
 import {
   ACCESS_ROLES, CASE_KINDS, CASE_PRODUCTS, CASE_SOURCES, VIETNAM_REGIONS, type AccessRole, type Customer, type CustomerDocument, type CustomerDocumentStatus,
   type Department, type IdentityDocumentType, type User,
@@ -86,9 +85,8 @@ export function UserFormSheet({ visible, user, onClose, onSaved }: { visible: bo
         </View>
         <View style={{ gap: 8 }}>
           <T size={13} w={600}>Quyền truy cập</T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {ACCESS_ROLES.map((r) => <Chip key={r} label={r} active={form.access === r} onPress={() => set('access', r as AccessRole)} />)}
-          </View>
+          <SearchableDropdown value={form.access} placeholder="Chọn quyền truy cập" searchPlaceholder="Tìm quyền truy cập"
+            options={ACCESS_ROLES.map(value => ({ value, label: value }))} onChange={v => set('access', v as AccessRole)} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <View style={{ flex: 1 }}>
@@ -160,7 +158,7 @@ export function DepartmentReplaceSheet({ visible, department, onClose, onConfirm
         Bộ phận đang có {members} người dùng và {caseCount} case. Chọn bộ phận nhận dữ liệu chuyển sang trước khi xóa.
       </T>
       <View style={{ gap: 8, marginBottom: 14 }}>
-        {options.map((d) => <Chip key={d.id} label={d.name} active={target === d.id} onPress={() => setTarget(d.id)} />)}
+        <SearchableDropdown value={target} options={options.map(d=>({value:d.id,label:d.name}))} placeholder="Chọn bộ phận nhận" searchPlaceholder="Tìm bộ phận" onChange={setTarget}/>
       </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button label="Hủy" onPress={onClose} />
@@ -179,16 +177,9 @@ export function AddMemberSheet({ visible, department, onClose }: { visible: bool
       <T size={20} w={700} style={{ marginBottom: 10 }}>Thêm thành viên vào {department.name}</T>
       <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 8, paddingBottom: 14 }}>
         {candidates.length === 0 && <T size={13} color={C.muted}>Tất cả người dùng đều đã thuộc bộ phận này.</T>}
-        {candidates.map((u) => (
-          <Pressable key={u.id} accessibilityRole="button" onPress={() => { addDepartmentMember(department.id, u.id); onClose(); }}
-            style={{ minHeight: 52, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: C.line, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <T size={13.5} w={600} numberOfLines={1}>{u.name}</T>
-              <T size={12} color={C.muted} numberOfLines={1}>{u.position || u.email}</T>
-            </View>
-            <Icon name="plus" size={18} color={C.ink} />
-          </Pressable>
-        ))}
+        {!!candidates.length && <SearchableDropdown value="" placeholder="Chọn thành viên" searchPlaceholder="Tìm theo tên, chức vụ hoặc email"
+          options={candidates.map(u=>({value:u.id,label:u.name+' · '+(u.position||u.email),searchText:u.email}))}
+          onChange={id=>{addDepartmentMember(department.id,id);onClose();}}/>}
       </ScrollView>
       <Button label="Đóng" onPress={onClose} style={{ flex: 0 }} />
     </BottomSheet>
@@ -345,9 +336,8 @@ export function CustomerFormSheet({ visible, onClose, onSaved }: { visible: bool
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 14, paddingBottom: 14 }}>
         <View style={{ gap: 8 }}>
           <T size={13} w={600}>Loại khách hàng</T>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {(['Cá nhân', 'Doanh nghiệp'] as const).map((t) => <Chip key={t} label={t} active={f.type === t} onPress={() => set('type', t)} />)}
-          </View>
+          <SearchableDropdown value={f.type} placeholder="Chọn loại khách hàng" searchPlaceholder="Tìm loại khách hàng"
+            options={['Cá nhân', 'Doanh nghiệp'].map(value => ({ value, label: value }))} onChange={v => set('type', v as Customer['type'])} />
         </View>
         <Field label="Tên khách hàng *" value={f.name} onChangeText={(v) => set('name', v)} />
         <Field label="Số điện thoại *" value={f.phone} onChangeText={(v) => set('phone', v)} keyboardType="phone-pad" />
@@ -418,21 +408,18 @@ export function CaseFormSheet({ visible, onClose, onSaved, prefill }: { visible:
         </View>
         <View style={{ gap: 8 }}>
           <T size={13} w={600}>Nguồn tiếp nhận</T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {CASE_SOURCES.map((o) => <Chip key={o} label={o} active={f.source === o} onPress={() => set('source', o)} />)}
-          </View>
+          <SearchableDropdown value={f.source} placeholder="Chọn nguồn tiếp nhận" searchPlaceholder="Tìm nguồn tiếp nhận"
+            options={CASE_SOURCES.map(value => ({ value, label: value }))} onChange={v => set('source', v as typeof CASE_SOURCES[number])} />
         </View>
         <View style={{ gap: 8 }}>
           <T size={13} w={600}>Loại</T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {CASE_KINDS.map((o) => <Chip key={o} label={o} active={f.kind === o} onPress={() => set('kind', o)} />)}
-          </View>
+          <SearchableDropdown value={f.kind} placeholder="Chọn loại" searchPlaceholder="Tìm loại"
+            options={CASE_KINDS.map(value => ({ value, label: value }))} onChange={v => set('kind', v as typeof CASE_KINDS[number])} />
         </View>
         <View style={{ gap: 8 }}>
           <T size={13} w={600}>Mức độ ưu tiên</T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {(Object.keys(priority) as (keyof typeof priority)[]).map((k) => <Chip key={k} label={priority[k].label} active={f.priority === k} onPress={() => set('priority', k)} />)}
-          </View>
+          <SearchableDropdown value={f.priority} placeholder="Chọn mức độ ưu tiên" searchPlaceholder="Tìm mức độ ưu tiên"
+            options={(Object.keys(priority) as (keyof typeof priority)[]).map(value => ({ value, label: priority[value].label }))} onChange={v => set('priority', v as keyof typeof priority)} />
         </View>
         <View style={{ gap: 7 }}>
           <T size={13} w={600}>Sản phẩm</T>
@@ -485,9 +472,8 @@ export function TaskFormSheet({ visible, onClose, onSaved }: { visible: boolean;
         </View>
         <View style={{ gap: 8 }}>
           <T size={13} w={600}>Mức độ ưu tiên</T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {(Object.keys(priority) as (keyof typeof priority)[]).map((k) => <Chip key={k} label={priority[k].label} active={f.prio === k} onPress={() => set('prio', k)} />)}
-          </View>
+          <SearchableDropdown value={f.prio} placeholder="Chọn mức độ ưu tiên" searchPlaceholder="Tìm mức độ ưu tiên"
+            options={(Object.keys(priority) as (keyof typeof priority)[]).map(value => ({ value, label: priority[value].label }))} onChange={v => set('prio', v as keyof typeof priority)} />
         </View>
         <View style={{ gap: 7 }}>
           <T size={13} w={600}>Hạn hoàn thành *</T>

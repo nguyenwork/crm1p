@@ -1,9 +1,12 @@
 import { PGlite } from '@electric-sql/pglite';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/build.js';
 import { loadConfig } from '../src/config.js';
 import { migrate, pgliteDb } from '../src/db.js';
 import { seed, seedDemo } from '../src/seed.js';
+
+const sendMail = vi.hoisted(()=>vi.fn());
+vi.mock('nodemailer',()=>({default:{createTransport:()=>({sendMail})}}));
 
 describe('dữ liệu demo', () => {
   it('tạo 5 bộ phận, 13 người dùng, 20 hợp đồng gắn 7 khách hàng; chạy lại không trùng', async () => {
@@ -37,9 +40,9 @@ describe('dữ liệu demo', () => {
       expect(state.items.filter((r:{app_id:string})=>r.app_id===key)).toHaveLength(count);
     }
     expect(state.emails).toHaveLength(3);
-    const reply = (parentId:string,caseId='12335',deliver=false)=>app.inject({
+    const reply = (parentId:string,caseId='12335',deliver=false,replyAll=false)=>app.inject({
       method:'POST',url:'/api/v1/cases/'+caseId+'/emails',headers:h,
-      payload:{parentId,to:'wrong@example.org',subject:'Đổi chủ đề',body:'Đã nhận',deliver}
+      payload:{parentId,replyAll,cc:['extra@example.org'],to:'wrong@example.org',subject:'Đổi chủ đề',body:'Đã nhận',deliver}
     });
     expect((await reply('email-1','12353')).statusCode).toBe(404);
     expect((await reply('email-1','12335',true)).statusCode).toBe(409);
@@ -47,9 +50,35 @@ describe('dữ liệu demo', () => {
       const sent = await reply(parent);
       expect(sent.statusCode).toBe(201);
       const result = (await business()).emails.find((r:{id:string})=>r.id===sent.json().id);
-      expect(result).toMatchObject({to:'khanhnv@gmail.com',parentId:parent,threadId:'email-1',delivery:'local'});
+      expect(result).toMatchObject({to:'khanhnv@gmail.com',cc:[],parentId:parent,threadId:'email-1',delivery:'local'});
       expect(result.subject).toMatch(/^Re: V\/v/);
     }
+    const all = await reply('email-1','12335',false,true);
+    expect(all.statusCode).toBe(201);
+    const findMail = async (id:string)=>(await business()).emails.find((r:{id:string})=>r.id===id);
+    expect(await findMail(all.json().id)).toMatchObject({cc:['ketoan@example.org'],threadId:'email-1',parentId:'email-1'});
+    const fresh = await app.inject({method:'POST', url:'/api/v1/cases/12335/emails',headers:h,
+      payload:{to:'a@example.org',cc:['A@example.org','b@example.org','B@example.org','cskh@congty.example'],subject:'Kiểm tra',body:'OK'}});
+    expect(await findMail(fresh.json().id)).toMatchObject({cc:['b@example.org']});
+    const remove=(caseId:string)=>app.inject({method:'DELETE',url:'/api/v1/cases/'+caseId+'/emails/email-1',headers:h});
+    expect((await remove('12353')).statusCode).toBe(404);
+    expect((await remove('12335')).statusCode).toBe(204);
+    expect(await findMail('email-1')).toBeUndefined();
+    expect((await reply('email-1')).statusCode).toBe(404);
+    expect(await findMail('email-2')).toMatchObject({threadId:'email-1'});
+    const followUp=await reply('email-2','12335',false,true);
+    expect(await findMail(followUp.json().id)).toMatchObject({cc:[],threadId:'email-1',parentId:'email-2'});
+    // Dùng bộ gửi giả để kiểm tra thông tin SMTP, không gửi thư thật.
+    app.config.smtp={host:'smtp.invalid',port:465,user:'test',password:'test',from:'support@example.org'};
+    const first=await app.inject({method:'POST',url:'/api/v1/cases/12335/emails',headers:h,
+      payload:{to:'customer@example.org',cc:['other@example.org'],subject:'Test',body:'Test',deliver:true}});
+    expect(first.statusCode).toBe(201);
+    const second=await reply(first.json().id,'12335',true,true);
+    expect(second.statusCode).toBe(201);
+    expect((await reply(second.json().id,'12335',true)).statusCode).toBe(201);
+    const [a,b,c]=sendMail.mock.calls.map(args=>args[0]);
+    expect(b).toMatchObject({to:'customer@example.org',cc:['other@example.org'],subject:'Re: Test',inReplyTo:a.messageId,references:[a.messageId]});
+    expect(c).toMatchObject({cc:[],subject:'Re: Test',inReplyTo:b.messageId,references:[a.messageId,b.messageId]});
     await app.close();
   }, 60000);
 });

@@ -8,8 +8,8 @@ import { KeyboardAvoidingView, Linking, Pressable, ScrollView, TextInput, View }
 import { CalendarDateField, SearchableDropdown } from '../../components/FieldControls';
 import { Icon } from '../../components/Icon';
 import {
-  ActivityList, BottomBar, BottomSheet, Button, Chip, CommentOrEditBar,
-  ActionRow, RelationEditButton, DetailFieldTable, DetailHeader, EditDialog, Empty, Popover, Screen, T, Tabs, font, usePopover,
+  ActivityList, BottomBar, BottomSheet, Button, CommentOrEditBar,
+  ActionRow, RelationEditButton, DetailFieldTable, DetailHeader, EditDialog, Empty, Screen, T, Tabs, font,
 } from '../../components/ui';
 import { ME, type Task } from '../../data/mock';
 import { useStore } from '../../data/store';
@@ -44,8 +44,7 @@ export default function TaskDetail() {
   const [formError, setFormError] = useState('');
   const [relation, setRelation] = useState<'case' | 'customer' | null>(null);
   const [relationId, setRelationId] = useState('');
-  const statusMenu = usePopover();
-  const assigneeMenu = usePopover();
+
 
   const item = tasks.find((t) => t.id === id);
   if (!item) return <Screen><DetailHeader title="Task" fallback="/tasks" /><Empty text="Không tìm thấy task." /></Screen>;
@@ -150,22 +149,24 @@ export default function TaskDetail() {
       }
       audit={auditOf('task', item.id)}
       statusSlot={
-        <View ref={statusMenu.ref} collapsable={false}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Đổi trạng thái task" disabled={!canWriteRecords} onPress={statusMenu.open}
+        <SearchableDropdown value={item.status} options={Object.keys(taskStatus).map(value=>({value,label:value}))}
+          placeholder="Chọn trạng thái" searchPlaceholder="Tìm trạng thái" onChange={v=>setTaskStatus(item.id,v as TaskStatus)}
+          trigger={open=><Pressable accessibilityRole="button" accessibilityLabel="Đổi trạng thái task" disabled={!canWriteRecords} onPress={open}
             style={{ height: 34, maxWidth: '100%', paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: tone.bg, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <T size={12.5} w={600} color={tone.fg} numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>{item.status}</T>
             <Icon name="down" size={14} color={tone.fg} />
-          </Pressable>
-        </View>
+          </Pressable>}/>
       }
       assigneeSlot={
-        <View ref={assigneeMenu.ref} collapsable={false}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Chọn người xử lý" disabled={!canAssignRecords} onPress={assigneeMenu.open}
+        <SearchableDropdown value={API_ENABLED ? item.assigneeId ?? '' : currentAssignee}
+          options={users.filter(u=>u.active).map(u=>({value:API_ENABLED?u.id:u.name,label:u.name,searchText:u.position+' '+u.email}))}
+          placeholder="Chọn người xử lý" searchPlaceholder="Tìm người xử lý"
+          onChange={v=>updateTask(item.id,API_ENABLED ? {assigneeId:v} : {assignee:v})}
+          trigger={open=><Pressable accessibilityRole="button" accessibilityLabel="Chọn người xử lý" disabled={!canAssignRecords} onPress={open}
             style={{ height: 34, paddingLeft: 12, paddingRight: 10, borderRadius: 17, backgroundColor: C.soft, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <T size={12.5} w={600} color={C.ink} numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>{currentAssignee}</T>
             <Icon name="down" size={14} color={C.sub} />
-          </Pressable>
-        </View>
+          </Pressable>}/>
       }
       highlight={
           <Pressable accessibilityRole="button" onPress={() => openFieldEditor('due')}
@@ -198,28 +199,7 @@ export default function TaskDetail() {
       overlays={
         <>
 
-      <Popover top={statusMenu.top} onClose={statusMenu.close} width={220}>
-        {(Object.keys(taskStatus) as TaskStatus[]).map((s) => (
-          <Pressable key={s} onPress={() => { setTaskStatus(item.id, s); statusMenu.close(); }}
-            style={{ height: 40, paddingHorizontal: 12, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: s === item.status ? C.mintSoft : 'transparent' }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: taskStatus[s].dot }} />
-            <T w={s === item.status ? 700 : 500}>{s}</T>
-          </Pressable>
-        ))}
-      </Popover>
 
-      <Popover top={assigneeMenu.top} onClose={assigneeMenu.close} width={260}>
-        {users.map((u) => (
-          <Pressable key={u.id} onPress={() => { updateTask(item.id, API_ENABLED ? {assigneeId:u.id} : {assignee:u.name}); assigneeMenu.close(); }}
-            style={{ minHeight: 42, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: u.name === currentAssignee ? C.mintSoft : 'transparent' }}>
-            <View style={{ flex: 1 }}>
-              <T size={13} w={u.name === currentAssignee ? 700 : 500}>{u.name}</T>
-              <T size={11.5} color={C.muted}>{u.position}</T>
-            </View>
-            {u.name === currentAssignee && <Icon name="check" size={16} color={C.green} />}
-          </Pressable>
-        ))}
-      </Popover>
 
       <EditDialog visible={relation !== null} title={relation === 'case' ? 'Đổi case liên quan' : 'Đổi khách hàng'} onCancel={() => setRelation(null)} onSave={saveRelation}>
         {relation === 'case' ? (
@@ -241,11 +221,8 @@ export default function TaskDetail() {
         error={formError}
       >
         {editingField === 'prio' ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {(Object.keys(priority) as (keyof typeof priority)[]).map((k) => (
-              <Chip key={k} label={priority[k].label} active={form?.prio === k} onPress={() => setField('prio', k)} />
-            ))}
-          </View>
+          <SearchableDropdown value={form?.prio ?? ''} placeholder="Chọn mức độ ưu tiên" searchPlaceholder="Tìm mức độ ưu tiên"
+            options={(Object.keys(priority) as (keyof typeof priority)[]).map(value => ({ value, label: priority[value].label }))} onChange={v => setField('prio', v as keyof typeof priority)} />
         ) : editingField === 'due' ? (
           <View style={{ gap: 7 }}>
             <T size={13} w={600}>Hạn hoàn thành (dd/mm/yyyy)</T>
@@ -285,11 +262,8 @@ export default function TaskDetail() {
           </View>
           <View style={{ gap: 7 }}>
             <T size={13} w={600}>Mức độ ưu tiên</T>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {(Object.keys(priority) as (keyof typeof priority)[]).map((k) => (
-                <Chip key={k} label={priority[k].label} active={form?.prio === k} onPress={() => setField('prio', k)} />
-              ))}
-            </View>
+            <SearchableDropdown value={form?.prio ?? ''} placeholder="Chọn mức độ ưu tiên" searchPlaceholder="Tìm mức độ ưu tiên"
+              options={(Object.keys(priority) as (keyof typeof priority)[]).map(value => ({ value, label: priority[value].label }))} onChange={v => setField('prio', v as keyof typeof priority)} />
           </View>
           <View style={{ gap: 7 }}>
             <T size={13} w={600}>Hạn hoàn thành</T>

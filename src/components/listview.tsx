@@ -10,6 +10,7 @@ import { C, R } from '../theme';
 import { matchesCriteria, SearchWithFilter, type Criterion, type FilterField } from './AdvancedFilter';
 import { DateFilter, type DateValue } from './DateFilter';
 import { Icon, type IconName } from './Icon';
+import { SearchableDropdown } from './FieldControls';
 import { Chip, Empty, Fab, ListHeader, Popover, Screen, SkeletonList, T, usePopover } from './ui';
 
 export type QuickOption = { key: string; dot?: string };
@@ -59,7 +60,7 @@ export function ListView<I>({ app, title, items, total, loading, keyOf, searchTe
   const [dateValue, setDateValue] = useState<DateValue>('all');
   const [sortKey, setSortKey] = useState<string | undefined>(sorts?.[0]?.key);
   const dp = usePopover();
-  const sp = usePopover();
+
 
   const q = query.trim().toLowerCase();
   const matched = items.filter((i) =>
@@ -76,14 +77,20 @@ export function ListView<I>({ app, title, items, total, loading, keyOf, searchTe
       <ListHeader title={title ?? def.label} subtitle={`${total ?? items.length} ${def.list.unit}`} addLabel={def.list.addLabel} />
       <View style={{ paddingHorizontal: GUTTER, paddingTop: 14, gap: 12 }}>
         <SearchWithFilter query={query} onQueryChange={setQuery} placeholder={def.list.searchPlaceholder} fields={fields} criteria={criteria} onCriteriaChange={setCriteria} />
-        {quick && (
+        {quick && (quick.options.length > 4 ? (
+          <SearchableDropdown value={quickKey ?? ''} onChange={v=>setQuickKey(v||null)}
+            placeholder="Tất cả" searchPlaceholder="Tìm giá trị lọc"
+            options={[{value:'',label:'Tất cả ('+matched.length+')'}, ...quick.options.map(o=>({
+              value:o.key,label:o.key+' ('+matched.filter(i=>quick.keyOf(i)===o.key).length+')'
+            }))]}/>
+        ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} accessibilityLabel={def.list.quickLabel}>
             <Chip label="Tất cả" count={matched.length} active={quickKey === null} onPress={() => setQuickKey(null)} />
             {quick.options.map((o) => (
               <Chip key={o.key} label={o.key} count={matched.filter((i) => quick.keyOf(i) === o.key).length} active={quickKey === o.key} onPress={() => setQuickKey(quickKey === o.key ? null : o.key)} />
             ))}
           </ScrollView>
-        )}
+        ))}
         <View style={s.resultRow}>
           <T size={12.5} color={C.muted} style={{ flex: 1 }}>{list.length} kết quả</T>
           {date && (
@@ -95,12 +102,13 @@ export function ListView<I>({ app, title, items, total, loading, keyOf, searchTe
             </View>
           )}
           {sorts && sort && (
-            <View ref={sp.ref} collapsable={false}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Sắp xếp" onPress={sp.open} style={s.pill}>
+            <SearchableDropdown value={sort.key} onChange={setSortKey} placeholder="Sắp xếp" searchPlaceholder="Tìm cách sắp xếp"
+              options={sorts.map(o=>({value:o.key,label:o.label}))}
+              trigger={open=><Pressable accessibilityRole="button" accessibilityLabel="Sắp xếp" onPress={open} style={s.pill}>
                 <T size={12.5} w={600} color={C.ink} numberOfLines={1}>{sort.label}</T>
-                <Icon name={'down' as IconName} size={14} color={C.ink} />
-              </Pressable>
-            </View>
+                <Icon name="down" size={14} color={C.ink} />
+              </Pressable>}/>
+
           )}
         </View>
       </View>
@@ -116,16 +124,6 @@ export function ListView<I>({ app, title, items, total, loading, keyOf, searchTe
       {date && (
         <Popover top={dp.top} onClose={dp.close}>
           <DateFilter options={date.options} value={dateValue} onChange={(v) => { setDateValue(v); dp.close(); }} />
-        </Popover>
-      )}
-      {sorts && (
-        <Popover top={sp.top} onClose={sp.close}>
-          {sorts.map((o) => (
-            <Pressable key={o.key} accessibilityRole="button" onPress={() => { setSortKey(o.key); sp.close(); }} style={s.option}>
-              <T w={o.key === sortKey ? 600 : 500} style={{ flex: 1 }}>{o.label}</T>
-              {o.key === sortKey && <Icon name={'check' as IconName} size={16} color={C.greenInk} width={2.4} />}
-            </Pressable>
-          ))}
         </Popover>
       )}
     </Screen>

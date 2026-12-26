@@ -12,7 +12,7 @@ import { CalendarDateField, SearchableDropdown } from '../../components/FieldCon
 import { FilterBar } from '../../components/FilterBar';
 import type { DateValue } from '../../components/DateFilter';
 import {
-  ActivityList, Avatar, Badge, BottomBar, BottomSheet, Button, Card, Chip, CommentOrEditBar,
+  ActivityList, Avatar, Badge, BottomBar, BottomSheet, Button, Card, CommentOrEditBar,
   ActionRow, DetailFieldTable, DetailHeader, EditDialog, Empty, initials, Screen, SearchBox, T, Tabs, font,
 } from '../../components/ui';
 import { VIETNAM_REGIONS, type Customer, type IdentityDocumentType } from '../../data/mock';
@@ -378,11 +378,8 @@ export default function CustomerDetail() {
         {editingField === 'type' ? (
           <View style={{ gap: 8 }}>
             <T size={13} w={600}>Loại khách hàng</T>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {(['Cá nhân', 'Doanh nghiệp'] as const).map((option) => (
-                <Chip key={option} label={option} active={editorValue === option} onPress={() => updateEditorValue(option)} />
-              ))}
-            </View>
+            <SearchableDropdown value={editorValue} placeholder="Chọn loại khách hàng" searchPlaceholder="Tìm loại khách hàng"
+              options={['Cá nhân', 'Doanh nghiệp'].map(value => ({ value, label: value }))} onChange={v => updateEditorValue(v as Customer['type'])} />
           </View>
         ) : editingField === 'region' ? (
           <View style={{ gap: 7 }}>
@@ -419,11 +416,8 @@ export default function CustomerDetail() {
           <FormField label="Tên khách hàng *" value={form?.name ?? ''} onChangeText={(v) => setFormField('name', v)} />
           <View style={{ gap: 7 }}>
             <T size={13} w={600}>Loại khách hàng</T>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {(['Cá nhân', 'Doanh nghiệp'] as const).map((option) => (
-                <Chip key={option} label={option} active={form?.type === option} onPress={() => setFormField('type', option)} />
-              ))}
-            </View>
+            <SearchableDropdown value={form?.type ?? ''} placeholder="Chọn loại khách hàng" searchPlaceholder="Tìm loại khách hàng"
+              options={['Cá nhân', 'Doanh nghiệp'].map(value => ({ value, label: value }))} onChange={v => setFormField('type', v as Customer['type'])} />
           </View>
           <FormField label="Mã CIF *" value={form?.cif ?? ''} onChangeText={(v) => setFormField('cif', v)} />
           <FormField label="Email" value={form?.email ?? ''} onChangeText={(v) => setFormField('email', v)} />

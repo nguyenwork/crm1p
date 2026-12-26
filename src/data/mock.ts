@@ -61,6 +61,7 @@ export type Task = {
   description?: string;
 };
 export type CaseEmailRecord = {
+  cc?: string[];
   parentId?: string;
   threadId?: string;
   delivery?: 'local' | 'demo' | 'received' | 'sent' | 'pending' | 'failed';
@@ -328,7 +329,7 @@ export const TASK_EXTRA: Record<string, { description: string; createdAt: string
 
 export const CASE_EMAILS: CaseEmailRecord[] = [
   {
-    id: 'email-1',
+    id: 'email-1', cc: ['ketoan@example.org'],
     parentCaseNum: '12335',
     from: 'khanhnv@gmail.com',
     to: SHARED_SUPPORT_EMAIL,

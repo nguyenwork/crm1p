@@ -1,17 +1,17 @@
 // Trường quan hệ ở màn chi tiết bản ghi và form tạo/sửa quan hệ giữa hai app.
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { FIELD_NAME_RE, isMany, RELATION_TYPES, toFieldName, type CustomField, type CustomRelation, type RelationType } from '../apps/custom';
 import { useAppDirectory } from '../apps/recordOptions';
 import { APPS } from '../apps/registry';
 import { orderedIds, useFieldsOf } from '../apps/useAppFields';
 import { router } from 'expo-router';
 import { useStore } from '../data/store';
-import { C, R } from '../theme';
+import { C } from '../theme';
 import { Field, SheetFooter } from './forms';
-import { Icon } from './Icon';
+import { SearchableDropdown } from './FieldControls';
 import { FieldsRow } from './rows';
-import { BottomSheet, Button, Chip, EditDialog, Empty, SearchBox, T, type DetailFieldItem } from './ui';
+import { BottomSheet, Button, EditDialog, Empty, T, type DetailFieldItem } from './ui';
 
 /** Dòng trường quan hệ cho bảng chi tiết + hộp thoại chọn bản ghi liên kết. */
 export function useRelationRows(recordId: string) {
@@ -19,7 +19,7 @@ export function useRelationRows(recordId: string) {
   const { optionsOf } = useAppDirectory();
   const [editing, setEditing] = useState<{ field: CustomField; rel: CustomRelation } | null>(null);
   const [draft, setDraft] = useState<string[]>([]);
-  const [query, setQuery] = useState('');
+
 
   const linked = (rel: CustomRelation, side: 'a' | 'b') =>
     relationLinks.filter((l) => l.relId === rel.id && (side === 'a' ? l.aId : l.bId) === recordId).map((l) => (side === 'a' ? l.bId : l.aId));
@@ -32,36 +32,21 @@ export function useRelationRows(recordId: string) {
     return {
       key: f.id, label: f.label, editable: canWriteRecords,
       value: ids.map((id) => opts.find((o) => o.id === id)?.label ?? '(đã xóa)').join(', '),
-      onPress: !canWriteRecords ? undefined : () => { setEditing({ field: f, rel }); setDraft(ids); setQuery(''); },
+      onPress: !canWriteRecords ? undefined : () => { setEditing({ field: f, rel }); setDraft(ids); },
     };
   };
 
   const side = editing?.field.side;
   const many = editing && side ? isMany(editing.rel.type, side) : false;
   const options = editing && side ? optionsOf(side === 'a' ? editing.rel.appB : editing.rel.appA) : [];
-  const shown = options.filter((o) => o.label.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 60);
-  const toggle = (id: string) => setDraft((d) => (many ? (d.includes(id) ? d.filter((x) => x !== id) : [...d, id]) : d.includes(id) ? [] : [id]));
+  const picker = {options:options.map(o=>({value:o.id,label:o.label})),placeholder:'Chọn bản ghi',searchPlaceholder:'Tìm bản ghi'};
 
   const dialog = (
     <EditDialog visible={editing !== null} title={editing?.field.label ?? ''} onCancel={() => setEditing(null)}
       onSave={() => { if (editing && side) setRelationLinks(editing.rel.id, side, recordId, draft); setEditing(null); }}>
       <T size={12} color={C.muted}>{many ? 'Chọn một hoặc nhiều bản ghi.' : 'Chọn một bản ghi. Bấm lại để bỏ liên kết.'}</T>
-      <SearchBox value={query} onChangeText={setQuery} placeholder="Tìm bản ghi" />
-      <View style={{ gap: 4 }}>
-        {shown.length === 0 && <T size={13} color={C.muted}>Không có bản ghi nào.</T>}
-        {shown.map((o) => {
-          const on = draft.includes(o.id);
-          return (
-            <Pressable key={o.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => toggle(o.id)}
-              style={{ minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, borderRadius: R.control, backgroundColor: on ? C.mintSoft : 'transparent' }}>
-              <View style={{ width: 20, height: 20, borderRadius: many ? R.control : 10, borderWidth: 1.5, borderColor: on ? C.mint : C.line, backgroundColor: on ? C.mint : C.white, alignItems: 'center', justifyContent: 'center' }}>
-                {on && <Icon name="check" size={14} color={C.greenInk} width={2.4} />}
-              </View>
-              <T size={13} w={on ? 600 : 400} style={{ flex: 1 }} numberOfLines={2}>{o.label}</T>
-            </Pressable>
-          );
-        })}
-      </View>
+      {many ? <SearchableDropdown {...picker} multiple value={draft} onChange={setDraft}/>
+        : <SearchableDropdown {...picker} clearable value={draft[0] ?? ''} onChange={v=>setDraft(v?[v]:[])}/>}
     </EditDialog>
   );
   return { rowFor, dialog };
@@ -127,23 +112,13 @@ export function RelationFormSheet({ visible, appKey, relation, fieldsOf, onClose
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 16, paddingBottom: 14 }}>
         <View style={{ gap: 8 }}>
           <T size={13} w={600}>Liên kết {here} với *</T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {apps.map((a) => (
-              <View key={a.key} style={relation && relation.appB !== a.key ? { opacity: 0.4 } : undefined} pointerEvents={relation ? 'none' : 'auto'}>
-                <Chip label={a.label} active={other === a.key} onPress={() => pickOther(a.key)} />
-              </View>
-            ))}
-          </View>
+          <SearchableDropdown disabled={!!relation} value={other} options={apps.map(t=>({value:t.key,label:t.label}))}
+            onChange={v=>pickOther(v)} placeholder="Chọn app" searchPlaceholder="Tìm app"/>
         </View>
         <View style={{ gap: 8 }}>
           <T size={13} w={600}>Loại quan hệ *</T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {RELATION_TYPES.map((t) => (
-              <View key={t.key} style={relation && relation.type !== t.key ? { opacity: 0.4 } : undefined} pointerEvents={relation ? 'none' : 'auto'}>
-                <Chip label={t.label} active={type === t.key} onPress={() => setType(t.key)} />
-              </View>
-            ))}
-          </View>
+          <SearchableDropdown disabled={!!relation} value={type} options={RELATION_TYPES.map(t=>({value:t.key,label:t.label}))}
+            onChange={v=>setType(v as RelationType)} placeholder="Chọn loại quan hệ" searchPlaceholder="Tìm loại quan hệ"/>
           <T size={12} color={C.muted}>{RELATION_TYPES.find((t) => t.key === type)!.hint(here, there)}</T>
           {relation && <T size={12} color={C.muted}>Không đổi được app và loại quan hệ sau khi tạo.</T>}
         </View>

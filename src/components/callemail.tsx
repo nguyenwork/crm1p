@@ -8,7 +8,7 @@ import { useStore } from '../data/store';
 import { C, R } from '../theme';
 import { Field, SheetFooter } from './forms';
 import { Icon } from './Icon';
-import { BottomSheet, Chip, T, font } from './ui';
+import { BottomSheet, T, font } from './ui';
 
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
@@ -77,6 +77,7 @@ export function CallShell({ children }: { children: ReactNode }) {
 /** Soạn email ở nửa dưới màn hình: chọn mẫu thì tự điền tiêu đề, nội dung và thay các placeholder bằng dữ liệu bản ghi. */
 export function EmailComposerHost() {
   const { cases, smtpEnabled, emailDraft, closeEmail, sendEmail, currentUser, canWriteRecords } = useStore();
+  const [ccText,setCcText]=useState('');
   const [to, setTo] = useState('');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
@@ -91,6 +92,7 @@ export function EmailComposerHost() {
   useEffect(() => {
     if (!emailDraft) return;
     setCaseNum(emailDraft.caseNum ?? '');
+    setCcText(emailDraft.replyAll ? emailDraft.reply?.cc?.join(', ') ?? '' : '');
     setTo(emailDraft.to); setSubject(emailDraft.subject ?? ''); setBody(''); setTemplateId(''); setError('');
   }, [emailDraft]);
 
@@ -107,26 +109,30 @@ export function EmailComposerHost() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim())) return setError('Địa chỉ người nhận không hợp lệ.');
     if (!subject.trim()) return setError('Vui lòng nhập tiêu đề.');
     if (!body.trim()) return setError('Vui lòng nhập nội dung.');
+    const cc = [...new Set(ccText.split(/[,;]/).map(s=>s.trim().toLowerCase()).filter(s=>s && s!==to.trim().toLowerCase()))];
+    if(cc.length>50 || cc.some(s=>!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s))) return setError('Kiểm tra địa chỉ Cc (tối đa 50).');
     setSaving(true);
-    try { await sendEmail({caseNum,to:to.trim(),subject:subject.trim(),body:body.trim(),deliver}); }
+    try { await sendEmail({cc,caseNum,to:to.trim(),subject:subject.trim(),body:body.trim(),deliver}); }
     catch(e){setError(e instanceof Error?e.message:'Không lưu được email.');}
     finally {setSaving(false);}
   };
 
   return (
     <BottomSheet visible={open} onClose={closeEmail} maxHeight="88%" padding={20}>
-      <T size={20} w={700} style={{ marginBottom: 12 }}>{reply?'Trả lời email':'Soạn email'}</T>
+      <T size={20} w={700} style={{ marginBottom: 12 }}>{emailDraft?.replyAll?'Trả lời tất cả':reply?'Trả lời email':'Soạn email'}</T>
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 14, paddingBottom: 14 }}>
         <View style={{ gap: 7 }}>
           <T size={13} w={600}>Mẫu email</T>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {EMAIL_TEMPLATES.map((t) => <Chip key={t.id} label={t.name} active={templateId === t.id} onPress={() => pick(t.id)} />)}
-          </ScrollView>
+          <SearchableDropdown value={templateId} onChange={pick} placeholder="Chọn mẫu email" searchPlaceholder="Tìm mẫu email"
+            options={EMAIL_TEMPLATES.map(t=>({value:t.id,label:t.name}))}/>
         </View>
         {!emailDraft?.caseNum && <SearchableDropdown value={caseNum} onChange={setCaseNum}
           placeholder="Chọn Case để lưu email" searchPlaceholder="Tìm mã hoặc tiêu đề Case"
           options={cases.map(c=>({value:c.num,label:c.num+' · '+c.title}))}/>}
         <Field label="Đến *"  editable={!reply} value={to} onChangeText={setTo} autoCapitalize="none" keyboardType="email-address" />
+        {(!reply || emailDraft?.replyAll) && <Field label="Cc" editable={!reply} value={ccText} onChangeText={setCcText}
+          placeholder="Phân cách địa chỉ bằng dấu phẩy" autoCapitalize="none" keyboardType="email-address" />}
+        {reply && <T size={12} color={C.sub} numberOfLines={3}>Đang trả lời thư lúc {reply.sentAt} trong cùng luồng · {reply.body}</T>}
         <Field label="Tiêu đề *" editable={!reply} value={subject} onChangeText={setSubject} />
         <View style={{ gap: 7 }}>
           <T size={13} w={600}>Nội dung *</T>

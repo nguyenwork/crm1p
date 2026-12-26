@@ -3,7 +3,8 @@ import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { parseDay } from '../dates';
 import { C } from '../theme';
 import { Icon } from './Icon';
-import { Chip, Popover, RoundButton, SearchBox, T, font, usePopover } from './ui';
+import { SearchableDropdown } from './FieldControls';
+import { RoundButton, SearchBox, T, font } from './ui';
 
 export type Operator =
   | 'startsWith'
@@ -25,7 +26,7 @@ export type FilterField<T, Id extends string = string> = {
   label: string;
   kind: 'text' | 'date' | 'select';
   options?: readonly string[];
-  getValue: (item: T) => string | null | undefined;
+  getValue: (item: T) => string | string[] | null | undefined;
 };
 
 export type Criterion<Id extends string = string> = {
@@ -76,7 +77,15 @@ function matchesCriterion<T, Id extends string>(
 ) {
   const field = fields.find((f) => f.id === criterion.field);
   if (!field) return true;
-  const actual = field.getValue(item)?.trim() ?? '';
+  const raw = field.getValue(item);
+  if (Array.isArray(raw)) {
+    if (criterion.operator === 'empty') return !raw.length;
+    if (criterion.operator === 'notEmpty') return !!raw.length;
+    if (!criterion.value) return true;
+    const selected = raw.includes(criterion.value);
+    return criterion.operator === 'notEquals' ? !selected : selected;
+  }
+  const actual = raw?.trim() ?? '';
   if (criterion.operator === 'empty') return actual === '';
   if (criterion.operator === 'notEmpty') return actual !== '';
   if (field.kind === 'date') return matchesDate(actual, criterion);
@@ -146,26 +155,11 @@ export function SearchWithFilter<T, Id extends string>({
   onCriteriaChange: (next: Criterion<Id>[]) => void;
 }) {
   const [draftFields, setDraftFields] = useState<Id[]>([]);
-  const fieldPopover = usePopover();
-
-  const openFieldPicker = () => {
-    setDraftFields(criteria.map((c) => c.field));
-    fieldPopover.open();
-  };
-  const toggleDraftField = (field: Id) => {
-    setDraftFields((current) => current.includes(field) ? current.filter((id) => id !== field) : [...current, field]);
-  };
   const applyFieldSelection = () => {
     onCriteriaChange(draftFields.map((id) =>
       criteria.find((c) => c.field === id)
       ?? { field: id, operator: defaultOperator(fields.find((f) => f.id === id)!), value: '', valueTo: '' },
     ));
-    fieldPopover.close();
-  };
-  const clearFieldSelection = () => {
-    setDraftFields([]);
-    onCriteriaChange([]);
-    fieldPopover.close();
   };
   const updateCriterion = (updated: Criterion<Id>) =>
     onCriteriaChange(criteria.map((c) => c.field === updated.field ? updated : c));
@@ -178,9 +172,11 @@ export function SearchWithFilter<T, Id extends string>({
         <View style={{ flex: 1 }}>
           <SearchBox value={query} onChangeText={onQueryChange} placeholder={placeholder} />
         </View>
-        <View ref={fieldPopover.ref} collapsable={false}>
-          <RoundButton filled={criteria.length > 0} icon="filter" label="Chọn trường lọc" onPress={openFieldPicker} />
-        </View>
+        <SearchableDropdown multiple clearable value={draftFields} onChange={ids=>setDraftFields(ids as Id[])}
+          options={fields.map(f=>({value:f.id,label:f.label}))} onApply={applyFieldSelection}
+          placeholder="Chọn trường lọc" searchPlaceholder="Tìm trường lọc"
+          trigger={open=><RoundButton filled={criteria.length > 0} icon="filter" label="Chọn trường lọc"
+            onPress={()=>{setDraftFields(criteria.map(c=>c.field));open();}}/>}/>
       </View>
 
       {criteria.length > 0 && (
@@ -216,37 +212,7 @@ export function SearchWithFilter<T, Id extends string>({
         </View>
       )}
 
-      <Popover
-        top={fieldPopover.top}
-        onClose={fieldPopover.close}
-        width={320}
-        stickyHeader={
-          <View style={{ flexDirection: 'row', gap: 8, padding: 8, borderBottomWidth: 1, borderColor: C.lineSoft }}>
-            <Pressable accessibilityRole="button" onPress={clearFieldSelection} style={{ flex: 1, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: C.soft }}>
-              <T size={13} w={600} color={C.sub}>Xóa tất cả</T>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={applyFieldSelection} style={{ flex: 1, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: C.mint }}>
-              <T size={13} w={600} color={C.greenInk}>Áp dụng</T>
-            </Pressable>
-          </View>
-        }
-      >
-        <View style={{ padding: 8, gap: 4 }}>
-          <T size={15} w={700} style={{ paddingHorizontal: 8, paddingVertical: 6 }}>Chọn trường cần lọc</T>
-          {fields.map((field) => {
-            const checked = draftFields.includes(field.id);
-            return (
-              <Pressable key={field.id} accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => toggleDraftField(field.id)}
-                style={{ minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, borderRadius: 10, backgroundColor: checked ? C.mintSoft : 'transparent' }}>
-                <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: checked ? C.green : C.line, backgroundColor: checked ? C.mint : C.white, alignItems: 'center', justifyContent: 'center' }}>
-                  {checked && <Icon name="check" size={14} color={C.greenInk} width={2.4} />}
-                </View>
-                <T size={13} w={checked ? 600 : 500}>{field.label}</T>
-              </Pressable>
-            );
-          })}
-        </View>
-      </Popover>
+
     </>
   );
 }
@@ -257,7 +223,7 @@ function FilterCriterionRow<T, Id extends string>({ field, criterion, onChange, 
   onChange: (criterion: Criterion<Id>) => void;
   onRemove: (field: Id) => void;
 }) {
-  const operatorPopover = usePopover();
+
   const operatorOptions = operatorsFor(field);
   const needsValue = criterion.operator !== 'empty' && criterion.operator !== 'notEmpty';
 
@@ -270,18 +236,15 @@ function FilterCriterionRow<T, Id extends string>({ field, criterion, onChange, 
         </Pressable>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-        <View ref={operatorPopover.ref} collapsable={false} style={{ flex: needsValue ? 1 : undefined }}>
-          <Pressable accessibilityRole="button" onPress={operatorPopover.open}
-            style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, borderWidth: 1, borderColor: C.line, borderRadius: 10, gap: 4 }}>
-            <T size={12} color={C.ink} numberOfLines={1} style={{ flex: 1 }}>{OPERATOR_LABELS[criterion.operator]}</T>
-            <Icon name="down" size={14} color={C.muted} />
-          </Pressable>
+        <View style={{flex:1}}>
+          <SearchableDropdown value={criterion.operator} placeholder="Chọn điều kiện" searchPlaceholder="Tìm điều kiện"
+            options={operatorOptions.map(value=>({value,label:OPERATOR_LABELS[value]}))}
+            onChange={operator=>onChange({...criterion,operator:operator as Operator,value:'',valueTo:''})}/>
         </View>
         {needsValue && field.kind === 'select' && (
-          <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-            {(field.options ?? []).map((value) => (
-              <Chip key={value} label={value} active={criterion.value === value} onPress={() => onChange({ ...criterion, value })} />
-            ))}
+          <View style={{flex:1}}>
+            <SearchableDropdown value={criterion.value} placeholder="Chọn giá trị" searchPlaceholder="Tìm giá trị"
+              options={(field.options ?? []).map(value=>({value,label:value}))} onChange={value=>onChange({...criterion,value})}/>
           </View>
         )}
         {needsValue && field.kind === 'text' && (
@@ -299,16 +262,7 @@ function FilterCriterionRow<T, Id extends string>({ field, criterion, onChange, 
       {field.kind === 'date' && needsValue && (criterion.value !== '' && !parseDay(criterion.value) || criterion.valueTo !== '' && !parseDay(criterion.valueTo)) && (
         <T size={12} color={C.red}>Nhập ngày theo định dạng dd/mm/yyyy.</T>
       )}
-      <Popover top={operatorPopover.top} onClose={operatorPopover.close} width={240}>
-        {operatorOptions.map((operator) => (
-          <Pressable key={operator} accessibilityRole="button" onPress={() => {
-            onChange({ ...criterion, operator, value: '', valueTo: '' });
-            operatorPopover.close();
-          }} style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 8, backgroundColor: criterion.operator === operator ? C.mintSoft : C.white }}>
-            <T size={12.5} w={criterion.operator === operator ? 600 : 400} color={criterion.operator === operator ? C.greenInk : C.ink}>{OPERATOR_LABELS[operator]}</T>
-          </Pressable>
-        ))}
-      </Popover>
+
     </View>
   );
 }

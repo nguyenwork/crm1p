@@ -85,7 +85,7 @@ function useStoreValue() {
   const [sysAudit, setSysAudit] = useState<Record<string, AuditInfo>>({});
   const [activeCall, setActiveCall] = useState<{ phone: string; name: string; startedAt: number; caseNum?: string; logId?: string; pending?: Promise<string> } | null>(null);
   const [smtpEnabled,setSmtpEnabled]=useState(false);
-  const [emailDraft, setEmailDraft] = useState<{ to: string; vars: Record<string, string>; subject?: string; caseNum?: string; reply?:CaseEmailRecord } | null>(null);
+  const [emailDraft, setEmailDraft] = useState<{ to: string; vars: Record<string, string>; subject?: string; caseNum?: string; reply?:CaseEmailRecord; replyAll?:boolean } | null>(null);
   // Giả lập thời gian tải để hiện skeleton. Khi nối API thật, thay bằng trạng thái tải của request.
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -747,15 +747,21 @@ function useStoreValue() {
       setActiveCall(null);
     },
     smtpEnabled, emailDraft,
-    composeEmail: (draft: { to: string; vars: Record<string, string>; subject?: string; caseNum?: string; reply?:CaseEmailRecord }) => setEmailDraft(draft),
+    composeEmail: (draft: { to: string; vars: Record<string, string>; subject?: string; caseNum?: string; reply?:CaseEmailRecord; replyAll?:boolean }) => setEmailDraft(draft),
     closeEmail: () => setEmailDraft(null),
-    sendEmail: async (mail: { to: string; subject: string; body: string; deliver:boolean; caseNum:string }) => {
+    deleteEmail: async (mail:CaseEmailRecord) => {
+      if (!canDeleteRecords) return;
+      const version = sessionVersion.current;
+      if(API_ENABLED) await api('DELETE','/cases/'+encodeURIComponent(mail.parentCaseNum)+'/emails/'+encodeURIComponent(mail.id));
+      if(version===sessionVersion.current) setCaseEmails(list=>list.filter(e=>e.id!==mail.id));
+    },
+    sendEmail: async (mail: { cc:string[]; to: string; subject: string; body: string; deliver:boolean; caseNum:string }) => {
       const num = emailDraft?.caseNum || mail.caseNum;
       const parent = emailDraft?.reply;
       if (!num) throw new Error('Vui lòng soạn thư từ Case để lưu vào lịch sử.');
       if (API_ENABLED) {
         const version = sessionVersion.current;
-        await api('POST','/cases/'+num+'/emails',{...mail,parentId:parent?.id});
+        await api('POST','/cases/'+num+'/emails',{...mail,replyAll:emailDraft?.replyAll,parentId:parent?.id});
         if (version !== sessionVersion.current) return;
         await reload().catch(report);
       } else {

@@ -157,9 +157,9 @@ export async function seedDemo(db: Db) {
     for (const e of DEMO_EMAILS) {
       if (!cases.has(e.parentCaseNum)) continue;
       const parent = e.id === 'email-2' ? 'email-1' : null;
-      await tx.query(`insert into case_emails(id,case_id,parent_id,thread_id,message_id,sender,recipient,subject,body,created_at,delivery)
-        values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'demo') on conflict do nothing`,
-        [e.id,e.parentCaseNum,parent,parent??e.id,'<'+e.id+'@demo.invalid>',e.from,e.to,e.subject,e.body,instant(e.sentAt)]);
+      await tx.query(`insert into case_emails(id,case_id,parent_id,thread_id,message_id,sender,recipient,subject,body,created_at,delivery,cc)
+        values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'demo',$11) on conflict do nothing`,
+        [e.id,e.parentCaseNum,parent,parent??e.id,'<'+e.id+'@demo.invalid>',e.from,e.to,e.subject,e.body,instant(e.sentAt),e.id==="email-1"?["ketoan@example.org"]:[]]);
     }
     for (const {id,caller,calledAt,...data} of DEMO_CALLS) {
       if (!cases.has(data.parentCaseNum)) continue;

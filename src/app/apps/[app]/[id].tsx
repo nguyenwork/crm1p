@@ -1,3 +1,4 @@
+import { Transactions } from '../../../components/Transactions';
 // Chi tiết bản ghi của app tùy chỉnh: khung theo loại app, khung trường theo thứ tự layout đã cấu hình.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -10,7 +11,7 @@ import { ActivityList, Avatar, Badge, Button, CommentOrEditBar, DetailFieldTable
 import { useStore } from '../../../data/store';
 import { avatarTones, C, tones } from '../../../theme';
 
-type Tab = 'info' | 'activity' | `rel:${string}`;
+type Tab = 'transactions' | 'info' | 'activity' | `rel:${string}`;
 
 export default function CustomRecordDetail() {
   const { app: appId, id } = useLocalSearchParams<{ app: string; id: string }>();
@@ -49,11 +50,11 @@ function Body({ app, record, departmentName }: { app: CustomApp; record: CustomR
   // Ngày tạo, người tạo, chỉnh sửa lúc, chỉnh sửa bởi: mặc định của mọi app, gom vào một khung riêng.
   const audit = { createdAt: val('createdAt'), createdBy: val('createdBy'), updatedAt: val('updatedAt'), updatedBy: val('updatedBy') };
   const fieldsBlock = <DetailFieldTable rows={rows} />;
-  const allTabs: [Tab, string, number?][] = [['info', 'Thông tin'], ...(relTabs.tabs as [Tab, string, number][]), ...(app.comments ? [['activity', 'Hoạt động'] as [Tab, string]] : [])];
+  const allTabs: [Tab, string, number?][] = [['info', 'Thông tin'], ...(app.id==='hop-dong' ? [['transactions','Giao dịch'] as [Tab,string]]:[]), ...(relTabs.tabs as [Tab, string, number][]), ...(app.comments ? [['activity', 'Hoạt động'] as [Tab, string]] : [])];
   const content = allTabs.length > 1 ? (
     <>
       <Tabs tabs={allTabs} value={tab} onChange={setTab} />
-      {tab === 'info' ? fieldsBlock : tab === 'activity' ? <ActivityList items={customActivity(record.id)} /> : relTabs.render(tab)}
+      {tab==='transactions'?<Transactions contractId={record.id}/>:tab === 'info' ? fieldsBlock : tab === 'activity' ? <ActivityList items={customActivity(record.id)} /> : relTabs.render(tab)}
     </>
   ) : fieldsBlock;
   const bottom = !canWriteRecords ? null : app.comments

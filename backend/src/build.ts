@@ -1,3 +1,4 @@
+import { transactionRoutes } from './routes/transactions.js';
 import { mailRoutes } from './routes/mail.js';
 import { businessRoutes } from './routes/business.js';
 import cors from '@fastify/cors';
@@ -67,6 +68,16 @@ export async function buildApp(db: Db, config: Config, opts: { logger?: boolean;
   await app.register(rateLimit, { global: false });
 
   app.setErrorHandler((err, req, reply) => {
+    const constraint = (err as { constraint?: string }).constraint ?? '';
+    const conflicts: Record<string,string> = {
+      locked_contract: 'Không thể đổi số, ngày ký hoặc vốn ban đầu khi đã có giao dịch.',
+      interest_period: 'Kỳ lãi đã có giao dịch đang xử lý hoặc đã đối soát.',
+      transaction_reversal: 'Chứng từ này đã có yêu cầu đảo.',
+      contract_transactions_bank_ref_key: 'Mã ngân hàng đã được đối soát.',
+      contract_transactions_request_id_key: 'Yêu cầu đã được ghi nhận. Hãy tải lại lịch sử.',
+    };
+    if (Object.hasOwn(conflicts, constraint)) return reply.status(409).send({error:'conflict', message: conflicts[constraint]});
+    if (constraint.startsWith('contract_transactions_')) return reply.status(409).send({error:'conflict',message:'Dữ liệu đã gắn với giao dịch hoặc không hợp lệ.'});
     if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code, message: err.message });
     if (err instanceof ZodError) {
       return reply.status(400).send({ error: 'bad_request', message: 'Dữ liệu không hợp lệ.', issues: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
@@ -91,6 +102,7 @@ export async function buildApp(db: Db, config: Config, opts: { logger?: boolean;
     await api.register(recordsRoutes);
     await api.register(businessRoutes);
     await api.register(mailRoutes);
+    await api.register(transactionRoutes);
     await api.register(chatRoutes);
   }, { prefix: '/api/v1' });
 

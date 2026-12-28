@@ -1,3 +1,4 @@
+import { Transactions } from '../../components/Transactions';
 import { EmailThreads } from '../../components/EmailThreads';
 import { ProfileDetail } from '../../components/layouts';
 import { LayoutTable } from '../../components/layouttable';
@@ -22,7 +23,7 @@ import { inRange, parseDay, PRESETS, type PresetKey } from '../../dates';
 import { avatarTones, C, caseStatus, documentStatusDots, taskStatus, tones, type CaseStatus, type TaskStatus } from '../../theme';
 import { GUTTER } from '../../layout';
 
-type CustomerTab = 'email' | 'info' | 'doc' | 'act' | 'case' | 'task' | `rel:${string}`;
+type CustomerTab = 'transactions' | 'email' | 'info' | 'doc' | 'act' | 'case' | 'task' | `rel:${string}`;
 type CustomerForm = {
   name: string;
   type: Customer['type'];
@@ -462,6 +463,7 @@ export default function CustomerDetail() {
               ['case', 'Case', own.length],
               ['email','Email',emails.length],
               ['task', 'Task', ownTasks.length],
+              ['transactions','Giao dịch'],
               ...(relTabs.tabs as [CustomerTab, string, number][]),
             ]} />
           {tab.startsWith('rel:') && relTabs.render(tab)}
@@ -495,6 +497,7 @@ export default function CustomerDetail() {
             </View>
           )}
 
+          {tab==='transactions' && <Transactions customerId={c.id}/>}
           {tab === 'email' && <EmailThreads emails={emails} />}
           {tab === 'case' && (
             <View style={{ gap: 12 }}>

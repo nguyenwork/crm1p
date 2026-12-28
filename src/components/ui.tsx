@@ -1,7 +1,7 @@
 import { GUTTER, HEADER_GUTTER, LABEL_COL } from '../layout';
 import { router, type Href } from 'expo-router';
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
-import { Animated, Easing, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextProps, type ViewStyle, type StyleProp } from 'react-native';
+import { Animated, KeyboardAvoidingView, useWindowDimensions, Easing, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextProps, type ViewStyle, type StyleProp } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACTIVE_THEME, avatarTones, C, R, tones, type Tone } from '../theme';
 import { ME, NOTIFICATIONS, type Activity } from '../data/mock';
@@ -237,10 +237,10 @@ export function Tabs<K extends string>({ tabs, value, onChange }: { tabs: [K, st
   const [width, setWidth] = useState(0);
   // Hơn 3 tab: lộ một phần tab kế tiếp để người dùng biết có thể vuốt ngang.
   const visible = tabs.length > 3 ? 3.4 : tabs.length;
-  const tabWidth = width ? width / visible : undefined;
+  const tabWidth = width ? Math.max(tabs.length > 3 ? 108 : 90, width / visible) : undefined;
   return (
     <View style={{ width: '100%', borderBottomWidth: 1, borderColor: C.lineSoft }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} scrollEnabled={tabs.length > 3}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} scrollEnabled>
         {tabs.map(([k, label, count]) => (
           <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: k === value }} onPress={() => onChange(k)}
             style={[s.tab, { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: tabWidth ?? `${100 / Math.min(3, tabs.length)}%` }, k === value && { borderColor: C.accent }]}>
@@ -389,12 +389,14 @@ export function usePopover() {
 }
 
 export function Popover({ top, onClose, children, width, stickyHeader }: { top: number | null; onClose: () => void; children: ReactNode; width?: number; stickyHeader?: ReactNode }) {
+  const { width: screenWidth, height } = useWindowDimensions();
   const lastTop = useRef(0);
   if (top !== null) lastTop.current = top;
+  const y = Math.min(top ?? lastTop.current, Math.max(12, height - 240));
   return (
     <Modal visible={top !== null} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <Pressable accessibilityLabel="Đóng" style={s.scrim} onPress={onClose} />
-      <View style={[s.popover, { top: top ?? lastTop.current }, width ? { width } : { left: 20 }]}>
+      <View style={[s.popover, { top: y, maxHeight: height - y - 20 }, width ? { width: Math.min(width, screenWidth - 28) } : { left: 20 }]}>
         {stickyHeader}
         <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: stickyHeader ? 380 : 460 }}>{children}</ScrollView>
       </View>
@@ -426,7 +428,7 @@ const s = StyleSheet.create({
   table: { paddingHorizontal: 14, paddingVertical: 2, borderWidth: 1, borderColor: C.line, borderRadius: R.card },
   tableRow: { flexDirection: 'row', gap: 12, paddingVertical: 11 },
   tab: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderColor: 'transparent' },
-  comment: { flex: 1, height: 44, paddingHorizontal: 16, borderWidth: 1, borderColor: C.line, borderRadius: R.pill, fontSize: 14, color: C.ink },
+  comment: { flex: 1, minWidth: 0, height: 44, paddingHorizontal: 16, borderWidth: 1, borderColor: C.line, borderRadius: R.pill, fontSize: 14, color: C.ink },
   bottomBar: { paddingHorizontal: GUTTER, paddingTop: 12, borderTopWidth: 1, borderColor: C.lineSoft, backgroundColor: C.white },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.12)' },
   popover: { position: 'absolute', right: 14, padding: 8, borderWidth: 1, borderColor: C.lineSoft, borderRadius: R.card, backgroundColor: C.white, boxShadow: '0 10px 28px rgba(29,36,29,0.12)' },
@@ -529,6 +531,7 @@ export function SkeletonList({ count = 5 }: { count?: number }) {
 
 // ---- Bottom sheet: nền tối mờ tại chỗ (fade), chỉ khung trắng trượt lên nhẹ nhàng ----
 export function BottomSheet({ visible, onClose, children, maxHeight = '90%', padding = 20 }: { visible: boolean; onClose: () => void; children: ReactNode; maxHeight?: `${number}%`; padding?: number }) {
+  const insets = useSafeAreaInsets();
   const y = useRef(new Animated.Value(600)).current;
   const fade = useRef(new Animated.Value(0)).current;
   const close = useRef(onClose);
@@ -565,16 +568,16 @@ export function BottomSheet({ visible, onClose, children, maxHeight = '90%', pad
   })).current;
   return (
     <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.32)', opacity: fade }]} />
         <Pressable accessibilityLabel="Đóng" style={StyleSheet.absoluteFill} onPress={onClose} />
-        <Animated.View style={{ maxHeight, backgroundColor: C.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, transform: [{ translateY: y }] }}>
+        <Animated.View style={{ maxHeight, width: '100%', maxWidth: 720, alignSelf: 'center', backgroundColor: C.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, transform: [{ translateY: y }] }}>
           <View {...pan.panHandlers} style={{ height: 28, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: C.line }} />
           </View>
-          <View style={{ padding, paddingTop: 0, flexShrink: 1 }}>{children}</View>
+          <View style={{ padding, paddingBottom: Math.max(insets.bottom, padding), paddingTop: 0, flexShrink: 1 }}>{children}</View>
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -661,7 +664,7 @@ export function AuditFrame({ createdAt, createdBy, updatedAt, updatedBy }: { cre
   const cell = (label: string, at?: string, by?: string, end?: boolean) => (
     <View style={{ flex: 1, minWidth: 0, gap: 1, alignItems: end ? 'flex-end' : 'flex-start' }}>
       <T size={10.5} w={600} color={C.muted} style={{ textTransform: 'uppercase', letterSpacing: 0.4 }}>{label}</T>
-      <T size={12} w={600} numberOfLines={1}>{at || '—'}</T>
+      <T size={12} w={600} numberOfLines={2} style={{textAlign:end?'right':'left'}}>{at || '—'}</T>
       <T size={11.5} color={C.sub} numberOfLines={1}>{by || '—'}</T>
     </View>
   );

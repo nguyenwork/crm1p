@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Modal, StyleSheet, useWindowDimensions, Pressable, ScrollView, View } from 'react-native';
 import { SHARED_SUPPORT_EMAIL, type CaseEmailRecord } from '../data/mock';
 import { useStore } from '../data/store';
 import { C } from '../theme';
@@ -9,7 +9,8 @@ import { BottomSheet, ConfirmDialog, Card, Empty, T } from './ui';
 export function EmailThreads({ emails }: { emails: CaseEmailRecord[] }) {
   const { composeEmail, deleteEmail, canDeleteRecords, canWriteRecords, cases } = useStore();
   const [opened, setOpened] = useState<string>();
-  const [menu, setMenu] = useState<string>();
+  const { width, height } = useWindowDimensions();
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number }>();
   const [deleting, setDeleting] = useState<CaseEmailRecord>();
   const [error, setError] = useState('');
   const close = () => {
@@ -77,7 +78,7 @@ export function EmailThreads({ emails }: { emails: CaseEmailRecord[] }) {
         );
       })}
       <BottomSheet visible={!!selected} onClose={close} maxHeight="86%" padding={18}>
-        <T size={17} w={700}>
+        <T size={17} w={700} numberOfLines={3}>
           {selected?.[0].subject}
         </T>
         {!!error && <T color={C.red}>{error}</T>}
@@ -96,45 +97,57 @@ export function EmailThreads({ emails }: { emails: CaseEmailRecord[] }) {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Tùy chọn email"
-                    accessibilityState={{ expanded: menu === e.id }}
-                    onPress={() => setMenu(menu === e.id ? undefined : e.id)}
-                    style={{ padding: 8 }}
+                    accessibilityState={{ expanded: menu?.id === e.id }}
+                    onPress={({ nativeEvent }) => setMenu({ id: e.id, x: nativeEvent.pageX, y: nativeEvent.pageY })}
+                    style={{ padding: 12 }}
                   >
                     <Icon name="more" size={20} color={C.ink} />
                   </Pressable>
                 )}
               </View>
-              {menu === e.id && canWriteRecords && (
-                <View
-                  style={{
-                    alignSelf: 'flex-end',
-                    borderWidth: 1,
-                    borderColor: C.line,
-                    borderRadius: 12,
-                    minWidth: 170,
-                  }}
-                >
-                  <Pressable accessibilityRole="button" onPress={() => reply(e)} style={{ padding: 12 }}>
-                    <T>Trả lời</T>
-                  </Pressable>
-                  {!!e.cc?.length && (
-                    <Pressable accessibilityRole="button" onPress={() => reply(e, true)} style={{ padding: 12 }}>
-                      <T>Trả lời tất cả</T>
+              {menu?.id === e.id && canWriteRecords && (
+                <Modal transparent animationType="fade" onRequestClose={() => setMenu(undefined)} statusBarTranslucent>
+                  <Pressable
+                    accessibilityLabel="Đóng menu email"
+                    style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.14)' }]}
+                    onPress={() => setMenu(undefined)}
+                  />
+                  <View
+                    style={{
+                      position: 'absolute',
+                      top: Math.max(16, Math.min(menu.y + 16, height - 190)),
+                      left: Math.max(12, Math.min(width - 204, menu.x - 166)),
+                      width: 192,
+                      backgroundColor: C.white,
+                      borderRadius: 14,
+                      padding: 5,
+                      borderWidth: 1,
+                      borderColor: C.line,
+                      elevation: 6,
+                    }}
+                  >
+                    <Pressable accessibilityRole="button" onPress={() => reply(e)} style={{ padding: 12 }}>
+                      <T>Trả lời</T>
                     </Pressable>
-                  )}
-                  {canDeleteRecords && (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => {
-                        setMenu(undefined);
-                        setDeleting(e);
-                      }}
-                      style={{ padding: 12 }}
-                    >
-                      <T color={C.red}>Xóa</T>
-                    </Pressable>
-                  )}
-                </View>
+                    {!!e.cc?.length && (
+                      <Pressable accessibilityRole="button" onPress={() => reply(e, true)} style={{ padding: 12 }}>
+                        <T>Trả lời tất cả</T>
+                      </Pressable>
+                    )}
+                    {canDeleteRecords && (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => {
+                          setMenu(undefined);
+                          setDeleting(e);
+                        }}
+                        style={{ padding: 12 }}
+                      >
+                        <T color={C.red}>Xóa</T>
+                      </Pressable>
+                    )}
+                  </View>
+                </Modal>
               )}
               <T size={12} color={C.sub}>
                 {e.sentAt} ·{' '}

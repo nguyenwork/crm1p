@@ -18,6 +18,9 @@ try {
     group by a.id,a.name order by a.id`)
   ).rows;
   console.table(rows);
+  if ((await db.query("select to_regclass('contract_transactions') as name")).rows[0].name) {
+    console.log('Giao dịch', (await db.query('select count(*)::int as n from contract_transactions')).rows[0].n);
+  }
   const mail = (await db.query("select to_regclass('case_emails') as name")).rows[0].name;
   if (mail) {
     const migrated = (await db.query("select 1 from schema_migrations where name='007_email_cc.sql'")).rows.length;

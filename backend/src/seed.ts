@@ -199,4 +199,34 @@ export async function seedDemo(db: Db) {
       if (available.has(c.customerId)) await tx.query('insert into record_links (relation_id, a_id, b_id) values ($1,$2,$3)', [rel, c.customerId, r.rows[0].id]);
     }
   });
+  await seedTransactions(db);
+}
+
+async function seedTransactions(db:Db){
+ const {DEMO_CONTRACTS}=await import('./demo-data.js');
+ const sample=DEMO_CONTRACTS[0];
+ await db.tx(async tx=>{
+ const match=await tx.query(`select records.id,l.relation_id from records join record_links l on l.b_id=records.id
+ join relations r on r.id=l.relation_id and r.app_a='customers' and r.name_a='contracts'
+ where records.app_id='hop-dong' and data->>'name'=$1 and data->>'contract_file'=$2
+ and data->>'contract_value'=$3 and l.a_id=$4 and data->>'status'='Đang hiệu lực' for update of records`,
+ [sample.name,sample.file,String(sample.value),sample.customerId]);
+ if(match.rows.length!==1)return;
+ const {id,relation_id}=match.rows[0];
+ if((await tx.query('select 1 from contract_transactions where contract_id=$1',[id])).rows.length)return;
+ const ids:string[]=[];
+ for(const username of ['hapt','hunglv','hongpt','tuanvm']){
+ const u=(await tx.query('select id from users where username=$1 and email=$2',[username,username+'@congty.example'])).rows[0];
+ if(!u)return;
+ ids.push(u.id);
+ }
+ for(const [i,role] of ['maker','approver','accountant','read'].entries())
+ await tx.query('insert into contract_roles values($1,$2,$3) on conflict do nothing',[id,ids[i],role]);
+ for(const [i,status] of ['settled','settled','approved','submitted','draft'].entries()){
+ const day='2025-0'+(i+1)+'-15';
+ await tx.query(`insert into contract_transactions(contract_id,customer_id,relation_id,request_id,kind,principal,interest,period,effective,note,status,maker,approver,accountant,bank_ref,evidence,created_at,approved_at,settled_at,paid_at)
+ values($1,$2,$3,$4,$5,$6,$7,$8,$9,'Giao dịch mẫu',$10,$11,$12,$13,$14,$14,$9::date,$15,$16,$16)`,
+ [id,sample.customerId,relation_id,'demo-'+id+'-'+i,i%2?'interest':'withdraw',[200000000,0,100000000,0,50000000][i],i%2?15000000:0,i%2?day.slice(0,7):'',day,status,ids[0],i<3?ids[1]:null,i<2?ids[2]:null,i<2?'DEMO-'+id+'-'+i:null,i<3?day:null,i<2?day:null]);
+ }
+ });
 }

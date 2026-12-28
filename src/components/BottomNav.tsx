@@ -1,13 +1,13 @@
 import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, R } from '../theme';
 import { Icon, type IconName } from './Icon';
 import { T } from './ui';
 import { useStore } from '../data/store';
 
-export const TOP_NAV_ROUTES = ['/home', '/customers', '/cases', '/chat', '/calls', '/tasks', '/users', '/departments', '/documents', '/settings'] as const;
+export const TOP_NAV_ROUTES = ['/home', '/customers', '/cases', '/chat', '/calls', '/tasks', '/users', '/departments', '/documents', '/transactions', '/settings'] as const;
 
 const items: { href: '/home' | '/customers' | '/cases'; icon: IconName; label: string }[] = [
   { href: '/home', icon: 'home', label: 'Trang chủ' },
@@ -163,6 +163,7 @@ export function BottomNav() {
                 <ModuleRow icon="home" label="Trang chủ" active={path === '/home'} onPress={() => navigate('/home')} />
                 <ModuleRow icon="users" label="Khách hàng" active={path === '/customers'} onPress={() => navigate('/customers')} />
                 <ModuleRow icon="case" label="Case" active={path === '/cases'} onPress={() => navigate('/cases')} />
+                <ModuleRow icon="document" label="Giao dịch" active={path==='/transactions'} onPress={()=>navigate('/transactions')} />
                 <ModuleRow icon="task" label="Task" active={path === '/tasks'} onPress={() => navigate('/tasks')} />
                 <ModuleRow icon="phone" label="Cuộc gọi" active={path.startsWith('/calls')} onPress={() => navigate('/calls')} />
                 <ModuleRow icon="chat" label="Chat" active={path.startsWith('/chat')} onPress={() => navigate('/chat')} />
@@ -195,6 +196,7 @@ function SlideTab({ icon, label, accessibilityLabel, active, highlighted, onHove
   onPress: () => void;
   onLayout: (x: number, width: number) => void;
 }) {
+  const compact = useWindowDimensions().width < 390;
   const scale = useRef(new Animated.Value(1)).current;
   const pressIn = () => Animated.spring(scale, { toValue: 0.94, tension: 300, friction: 18, useNativeDriver: USE_NATIVE_DRIVER }).start();
   const pressOut = () => Animated.spring(scale, { toValue: 1, tension: 260, friction: 16, useNativeDriver: USE_NATIVE_DRIVER }).start();
@@ -210,11 +212,11 @@ function SlideTab({ icon, label, accessibilityLabel, active, highlighted, onHove
       onPressOut={pressOut}
       onHoverIn={onHoverIn}
       onLayout={(e) => onLayout(e.nativeEvent.layout.x, e.nativeEvent.layout.width)}
-      style={s.tab}
+      style={[s.tab, compact && { paddingHorizontal: 5, height: 48, flex: 1 }]}
     >
-      <Animated.View style={[s.tabInner, { transform: [{ scale }] }]}>
+      <Animated.View style={[s.tabInner, compact && { flexDirection: 'column', gap: 2 }, { transform: [{ scale }] }]}>
         <Icon name={icon} size={16} color={fg} />
-        <T size={11.5} w={highlighted || active ? 700 : 500} color={fg} numberOfLines={1}>
+        <T size={compact ? 10.5 : 11.5} adjustsFontSizeToFit w={highlighted || active ? 700 : 500} color={fg} numberOfLines={1}>
           {label}
         </T>
       </Animated.View>
@@ -241,7 +243,9 @@ const s = StyleSheet.create({
   },
   bar: {
     position: 'relative',
-    maxWidth: '94%',
+    width: '94%',
+    maxWidth: 392,
+    justifyContent: 'space-evenly',
     padding: 4,
     borderRadius: 999,
     borderWidth: 1.5,
@@ -267,7 +271,7 @@ const s = StyleSheet.create({
   tab: {
     zIndex: 10,
     height: 40,
-    paddingHorizontal: 11,
+    paddingHorizontal: 9,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',

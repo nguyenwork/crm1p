@@ -1,14 +1,14 @@
 import { SearchableDropdown } from './FieldControls';
 // Cuộc gọi đang diễn ra (ghim trên cùng, người dùng vẫn thao tác app bình thường) và soạn email ngay trong app.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Animated, Easing, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EMAIL_TEMPLATES, renderTemplate } from '../data/emailTemplates';
 import { useStore } from '../data/store';
 import { C, R } from '../theme';
 import { Field, SheetFooter } from './forms';
 import { Icon } from './Icon';
-import { BottomSheet, T, font } from './ui';
+import { BottomSheet, Button, T, font } from './ui';
 
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
@@ -59,13 +59,25 @@ function CallBar({ call, p }: { call: NonNullable<ReturnType<typeof useStore>['a
 
 /** Khung ngoài cùng: hiện thanh cuộc gọi ở trên; phần còn lại của app không cần cộng thêm vùng tai thỏ vì thanh đã chiếm. */
 export function CallShell({ children }: { children: ReactNode }) {
-  const { activeCall } = useStore();
+  const { activeCall,simulation } = useStore();
   const insets = useSafeAreaInsets();
   const { mounted, p } = useTransition(activeCall !== null);
   const last = useRef(activeCall);
   if (activeCall) last.current = activeCall;
   return (
     <View style={{ flex: 1 }}>
+      <Modal transparent visible={simulation.ringing} animationType="fade" onRequestClose={()=>simulation.answer(false)}>
+       <View style={{flex:1,justifyContent:'center',padding:20,backgroundColor:'rgba(0,0,0,0.36)'}}>
+        <View style={{width:'100%',maxWidth:400,alignSelf:'center',backgroundColor:C.white,borderRadius:20,padding:20,gap:12}}>
+         <T size={13} color={C.sub}>Cuộc gọi đến · Mô phỏng</T>
+         <T w={700} size={20}>Khách thử nghiệm</T><T>000 000 0000</T>
+         <View style={{flexDirection:'row',gap:8}}>
+          <Button label="Từ chối" variant="danger" onPress={()=>simulation.answer(false)}/>
+          <Button label="Nghe máy" variant="primary" onPress={()=>simulation.answer(true)}/>
+         </View>
+        </View>
+       </View>
+      </Modal>
       {mounted && last.current ? <CallBar call={last.current} p={p} /> : null}
       <SafeAreaInsetsContext.Provider value={mounted ? { ...insets, top: 0 } : insets}>
         <View style={{ flex: 1 }}>{children}</View>

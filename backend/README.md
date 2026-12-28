@@ -67,7 +67,7 @@ Sao lưu PostgreSQL trước khi nâng cấp. Khởi động backend trước fr
 
 Dừng backend trước khi mở lại cùng thư mục PGlite. Trong thư mục `backend`, chạy `npm ci` rồi `npm run data:check`. Lệnh đếm bản ghi không lọc theo người dùng, không in nội dung hồ sơ. Khi có `DATABASE_URL`, lệnh dùng PostgreSQL tương ứng. Nếu không, kiểm tra thư mục `PGLITE_DIR` hoặc `backend/data`. Sao lưu database trước khi nâng cấp.
 
-Chạy `npm run dev` để áp dụng các migration còn thiếu, bao gồm 008_transactions. Với PGlite thử nghiệm, dữ liệu mẫu mặc định bật trừ khi `SEED_DEMO=false`. Chế độ này bổ sung khách hàng, Case, Task, nhật ký cuộc gọi và email mẫu vào dữ liệu demo cũ, giữ những bản ghi đã có. Không bật seed trên database chứa dữ liệu thật vì seed còn tạo tài khoản demo. Hợp đồng mẫu được tạo khi chưa có app Hợp đồng. Bản ghi chỉ lưu trong bộ nhớ của ứng dụng cũ không có bản sao trong PostgreSQL.
+Chạy `npm run dev` để áp dụng các migration còn thiếu, bao gồm 009_transaction_feed. Với PGlite thử nghiệm, dữ liệu mẫu mặc định bật trừ khi `SEED_DEMO=false`. Chế độ này bổ sung khách hàng, Case, Task, nhật ký cuộc gọi và email mẫu vào dữ liệu demo cũ, giữ những bản ghi đã có. Không bật seed trên database chứa dữ liệu thật vì seed còn tạo tài khoản demo. Hợp đồng mẫu được tạo khi chưa có app Hợp đồng. Bản ghi chỉ lưu trong bộ nhớ của ứng dụng cũ không có bản sao trong PostgreSQL.
 
 ## Email
 
@@ -81,4 +81,4 @@ Quản trị viên có thể xóa mềm từng thư khỏi CRM. Thư bị ẩn v
 
 ## Giao dịch hợp đồng
 
-Xem [hướng dẫn phân quyền, dữ liệu mẫu và đối soát](../docs/GIAO_DICH_HOP_DONG.md). Lệnh `npm run data:check` đếm cả chứng từ giao dịch khi đã có migration 008.
+Xem [hướng dẫn phân quyền và tra cứu dữ liệu mẫu](../docs/GIAO_DICH_HOP_DONG.md). Lệnh `npm run data:check` đếm các giao dịch từ nguồn khi đã có migration 009.

@@ -6,7 +6,7 @@ import { GUTTER } from '../../layout';
 export default function TransactionList() {
   return (
     <Screen>
-      <ListHeader title="Giao dịch" subtitle="Hợp đồng · VND" addLabel="Tạo giao dịch" />
+      <ListHeader title="Giao dịch" subtitle="Tra cứu · VND" addLabel="" />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 12, paddingBottom: 140 }}

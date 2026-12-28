@@ -2,14 +2,14 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Icon } from '../../components/Icon';
-import { Chip, Empty, HomeHeader, Screen, SearchBox, T } from '../../components/ui';
+import { Button, Chip, Empty, HomeHeader, Screen, SearchBox, T } from '../../components/ui';
 import { ME } from '../../data/mock';
 import { useStore } from '../../data/store';
 import { C } from '../../theme';
 import { GUTTER } from '../../layout';
 
 export default function Calls() {
-  const { isAdmin, caseCalls, currentUser, customers, relations, relationLinks } = useStore();
+  const { isAdmin, simulation,activeCall,caseCalls, currentUser, customers, relations, relationLinks } = useStore();
   const me = currentUser?.name ?? ME;
   const [scope, setScope] = useState<'mine' | 'all'>(isAdmin ? 'all' : 'mine');
   const [q, setQ] = useState('');
@@ -19,9 +19,9 @@ export default function Calls() {
     return customers.find((c) => c.id === id)?.name;
   };
   const query = q.trim().toLowerCase();
-  const list = caseCalls
-    .filter((c) => scope === 'all' || (c.callerId ? c.callerId === currentUser?.id : c.caller === me))
-    .filter((c) => !query || `${c.callee} ${c.phone} ${customerOf(c.id) ?? ''}`.toLowerCase().includes(query));
+  const list = [...simulation.logs,...caseCalls]
+    .filter((c) => simulation.logs.includes(c) || scope === 'all' || (c.callerId ? c.callerId === currentUser?.id : c.caller === me))
+    .filter((c) => !query || `${c.caller} ${c.callee} ${c.phone} ${customerOf(c.id) ?? ''}`.toLowerCase().includes(query));
 
   return (
     <Screen>
@@ -31,6 +31,10 @@ export default function Calls() {
           <T size={21} w={700} style={{ letterSpacing: -0.4 }}>Cuộc gọi</T>
           <T size={12.5} color={C.muted}>{list.length} cuộc gọi</T>
         </View>
+        {simulation.enabled && !activeCall&&<View style={{gap:6}}>
+          <Button label="Thử cuộc gọi đến" onPress={simulation.incoming} style={{flex:0,minHeight:44}}/>
+          <T color={C.muted} size={12}>Mô phỏng trong phiên này, không kết nối tổng đài.</T>
+        </View>}
         <SearchBox value={q} onChangeText={setQ} placeholder="Tìm tên, số điện thoại, khách hàng" />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Chip label="Của tôi" active={scope === 'mine'} onPress={() => setScope('mine')} />
@@ -44,7 +48,7 @@ export default function Calls() {
               <Icon name="phone" size={18} color={C.accentInk} />
             </View>
             <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
-              <T size={14.5} w={700} numberOfLines={1}>{c.callee || c.phone}</T>
+              <T size={14.5} w={700} numberOfLines={1}>{simulation.logs.includes(c)?c.caller+' · '+c.status:c.callee || c.phone}</T>
               <T size={12} color={C.sub} numberOfLines={1}>{c.phone} · {c.duration}</T>
               <T size={11.5} color={C.muted} numberOfLines={1}>{customerOf(c.id) ? `${customerOf(c.id)} · ` : ''}{c.calledAt}</T>
             </View>

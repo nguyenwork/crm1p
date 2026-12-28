@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { it, expect } from 'vitest';
 import { migrate, pgliteDb } from '../src/db.js';
@@ -6,7 +5,7 @@ import { seed, seedDemo } from '../src/seed.js';
 import { buildApp } from '../src/build.js';
 import { loadConfig } from '../src/config.js';
 
-it('phạm vi, giữ gốc, tách quyền, chống chi trùng và đảo giao dịch', async () => {
+it('chỉ tra cứu giao dịch từ nguồn theo phạm vi hợp đồng và quyền xem', async () => {
   const db = pgliteDb(new PGlite());
   await migrate(db);
   await seed(db, { ADMIN_USERNAME: 'admin', ADMIN_PASSWORD: 'Admin#12345' });
@@ -40,99 +39,24 @@ it('phạm vi, giữ gốc, tách quyền, chống chi trùng và đảo giao d�
   expect(view.items).toHaveLength(5);
   const c = view.contracts[0],
     p = '/' + c.id;
-  expect(c).toMatchObject({ remaining: 1000000000, available: 900000000, held: 100000000, paid: 15000000 });
-  const b = { kind: 'withdraw', principal: 600000000, effective: '2025-05-11', requestId: randomUUID() };
-  await call('lanht', p, b, 404);
-  await call('tuanvm', p, b, 403);
-  await call('hongpt', p, b, 403);
-  await call('hapt', p, { ...b, principal: 900000001 }, 409);
-  await call('hapt', p, { ...b, kind: 'interest', period: '2025-02', principal: 0, interest: 1 }, 409);
-  const created = await call('hapt', p, b, 201);
-  const url = p + '/' + created.id;
-  await call('hapt', p, { ...b, principal: 5 }, 409);
-  await call('hapt', p, { ...b, requestId: randomUUID() }, 409);
-  await call('hapt', url, { action: 'approve' }, 403);
-  await call('hunglv', url, { action: 'approve' });
-  const settle = { action: 'settle', evidence: 'Sao kê', bankRef: 'abc', paidAt: '2025-05-11T10:00:00+07:00' };
-  await call('hunglv', url, settle, 403);
-  await call('hongpt', url, { action: 'uncertain', reason: 'Đang kiểm tra' });
-  await call('hunglv', url, { action: 'cancel', reason: 'test' }, 403);
-  await call('hongpt', url, settle);
-  await call('hongpt', url, settle, 403);
-  expect((await call('hapt')).contracts[0].remaining).toBe(400000000);
-  const reversal = await call(
-    'hapt',
-    p,
-    { kind: 'reverse', note: 'Hoàn trả', effective: b.effective, reversalOf: created.id, requestId: randomUUID() },
-    201,
-  );
-  const rev = p + '/' + reversal.id;
-  await call('hunglv', rev, { action: 'approve' });
-  await call('hongpt', rev, settle, 409);
-  await call('hongpt', rev, { ...settle, bankRef: 'abc2' });
-  expect((await call('hapt')).contracts[0].remaining).toBe(1000000000);
   expect(c.customer).toBeNull();
+  expect(c.make).toBeUndefined();
+  expect(view.items[0]).toMatchObject({ source: 'demo', status: 'pending', id: 'GD-MAU-005' });
+  expect(Number(view.items[1].net)).toBe(11400000);
   expect((await call('hapt', '?customerId=1')).items).toHaveLength(0);
-  await call('hapt', p + '/access', { userId: view.items[0].maker, role: 'accountant' }, 403);
-  const race = await Promise.all(
-    [1, 2].map(() =>
-      app.inject({
-        method: 'POST',
-        url: '/api/v1/transactions' + p,
-        payload: { ...b, requestId: randomUUID() },
-        headers: { authorization: 'Bearer ' + tokens.hapt },
-      }),
-    ),
-  );
-  expect(race.map((r) => r.statusCode).sort()).toEqual([201, 409]);
-  const winner = race.find((r) => r.statusCode === 201)!.json();
-  await call('hapt', p + '/' + winner.id, { action: 'cancel', reason: 'Hủy thử nghiệm' });
-  expect((await call('hapt')).contracts[0].available).toBe(900000000);
-  const approved = view.items.find((t: { status: string }) => t.status === 'approved');
-  const pending = view.items.find((t: { status: string }) => t.status === 'submitted');
-  await call('hunglv', p + '/' + pending.id, { action: 'reject', reason: 'Sai kỳ' });
-  await call('hongpt', p + '/' + approved.id, { action: 'uncertain', reason: 'Chưa có phản hồi' });
-  await call('hongpt', p + '/' + approved.id, { action: 'failed', reason: 'Ngân hàng từ chối' }, 400);
-  await call('hongpt', p + '/' + approved.id, {
-    action: 'failed',
-    reason: 'Ngân hàng từ chối',
-    evidence: 'Xác nhận 1',
-  });
-  expect((await call('hapt')).contracts[0].available).toBe(1000000000);
-  const close = await call(
-    'admin',
-    p,
-    {
-      ...b,
-      kind: 'close',
-      requestId: randomUUID(),
-      principal: 1000000000,
-      interest: 2000000,
-      period: '2025-05',
-      tax: 100000,
-      fee: 5000,
-    },
-    201,
-  );
-  await call('admin', p + '/' + close.id, { action: 'approve' }, 403);
-  await call('hunglv', p + '/' + close.id, { action: 'approve' });
-  await call('hongpt', p + '/' + close.id, { ...settle, bankRef: 'final', paidAt: '2025-01-01T00:00:00Z' }, 400);
-  await call('hongpt', p + '/' + close.id, { ...settle, bankRef: 'final' });
-  expect((await call('admin', '?contractId=' + c.id)).contracts[0]).toMatchObject({
-    remaining: 0,
-    available: 0,
-    paid: 17000000,
-    closing: 'settled',
-  });
-  await call(
-    'hapt',
-    p,
-    { ...b, kind: 'interest', requestId: randomUUID(), principal: 0, interest: 1, period: '2025-06' },
-    409,
-  );
-  await expect(db.query('delete from records where id=$1', [c.id])).rejects.toThrow();
-  await expect(db.query("update records set data='{}' where id=$1", [c.id])).rejects.toThrow();
-  await call('admin', p + '/access', { userId: view.items[0].maker, role: 'none' });
-  expect((await call('hapt')).contracts).toHaveLength(0);
+  expect((await call('admin', '?customerId=1')).items).toHaveLength(5);
+  for (const user of ['admin', 'hunglv', 'hapt', 'hongpt', 'tuanvm']) {
+    await call(user, p, { kind: 'withdraw' }, 404);
+    await call(user, p + '/GD-MAU-005', { action: 'settle' }, 404);
+    expect((await call(user)).items.length).toBe(5);
+  }
+  const userId = (await db.query("select id from users where username='hapt'")).rows[0].id;
+  await call('hunglv', p + '/access', { userId, role: 'read' }, 403);
+  await call('admin', p + '/access', { userId, role: 'maker' }, 400);
+  await call('admin', p + '/access', { userId, role: 'none' });
+  await seedDemo(db);
+  expect((await call('hapt')).items).toHaveLength(0);
+  await call('admin', p + '/access', { userId, role: 'read' });
+  expect((await call('hapt')).items).toHaveLength(5);
   await app.close();
 }, 90000);

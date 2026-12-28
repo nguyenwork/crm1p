@@ -207,26 +207,30 @@ async function seedTransactions(db:Db){
  const sample=DEMO_CONTRACTS[0];
  await db.tx(async tx=>{
  const match=await tx.query(`select records.id,l.relation_id from records join record_links l on l.b_id=records.id
- join relations r on r.id=l.relation_id and r.app_a='customers' and r.name_a='contracts'
+ join relations r on r.id=l.relation_id and r.app_a='customers' and r.app_b='hop-dong' and r.name_a='contracts' and r.name_b='customer'
  where records.app_id='hop-dong' and data->>'name'=$1 and data->>'contract_file'=$2
- and data->>'contract_value'=$3 and l.a_id=$4 and data->>'status'='Đang hiệu lực' for update of records`,
+ and data->>'contract_value'=$3 and l.a_id=$4 for update of records`,
  [sample.name,sample.file,String(sample.value),sample.customerId]);
  if(match.rows.length!==1)return;
  const {id,relation_id}=match.rows[0];
- if((await tx.query('select 1 from contract_transactions where contract_id=$1',[id])).rows.length)return;
- const ids:string[]=[];
- for(const username of ['hapt','hunglv','hongpt','tuanvm']){
- const u=(await tx.query('select id from users where username=$1 and email=$2',[username,username+'@congty.example'])).rows[0];
- if(!u)return;
- ids.push(u.id);
+ if((await tx.query('select 1 from transaction_feed where contract_id=$1',[id])).rows.length)return;
+ // Không cấp lại quyền đã bị gỡ trên database cũ.
+ if(!(await tx.query('select 1 from contract_transactions where contract_id=$1',[id])).rows.length){
+ await tx.query(`insert into contract_roles select $1,id,'read' from users where username in ('hapt','hunglv','hongpt','tuanvm')
+ and email=username||'@congty.example' on conflict do nothing`,[id]);
  }
- for(const [i,role] of ['maker','approver','accountant','read'].entries())
- await tx.query('insert into contract_roles values($1,$2,$3) on conflict do nothing',[id,ids[i],role]);
- for(const [i,status] of ['settled','settled','approved','submitted','draft'].entries()){
- const day='2025-0'+(i+1)+'-15';
- await tx.query(`insert into contract_transactions(contract_id,customer_id,relation_id,request_id,kind,principal,interest,period,effective,note,status,maker,approver,accountant,bank_ref,evidence,created_at,approved_at,settled_at,paid_at)
- values($1,$2,$3,$4,$5,$6,$7,$8,$9,'Giao dịch mẫu',$10,$11,$12,$13,$14,$14,$9::date,$15,$16,$16)`,
- [id,sample.customerId,relation_id,'demo-'+id+'-'+i,i%2?'interest':'withdraw',[200000000,0,100000000,0,50000000][i],i%2?15000000:0,i%2?day.slice(0,7):'',day,status,ids[0],i<3?ids[1]:null,i<2?ids[2]:null,i<2?'DEMO-'+id+'-'+i:null,i<3?day:null,i<2?day:null]);
+ const samples=[
+ ['withdraw','completed',200000000,0,0,200000000,1000000000,'Rút một phần vốn'],
+ ['interest','completed',0,15000000,750000,14250000,1000000000,'Đã thanh toán lãi tháng 02/2025'],
+ ['withdraw','failed',100000000,0,0,0,1000000000,'Ngân hàng từ chối, chưa trừ gốc'],
+ ['interest','completed',0,12000000,600000,11400000,1000000000,'Đã thanh toán lãi tháng 04/2025'],
+ ['withdraw','pending',50000000,0,0,0,1000000000,'Đang xử lý tại hệ thống nguồn'],
+ ];
+ for(const [i,[kind,status,principal,interest,tax,net,balance,note]] of samples.entries()){
+ const period='2025-0'+(i+1);
+ await tx.query(`insert into transaction_feed(source,external_id,contract_id,customer_id,relation_id,kind,status,occurred_at,source_updated_at,principal,interest,tax,net,balance,period,bank_ref,note)
+ values('demo',$1,$2,$3,$4,$5,$6,$7,$7,$8,$9,$10,$11,$12,$13,$14,$15) on conflict do nothing`,
+ ['GD-MAU-00'+(i+1),id,sample.customerId,relation_id,kind,status,period+'-15T09:30:00+07:00',principal,interest,tax,net,balance,interest?period:null,status==='completed'?'NH-MAU-00'+(i+1):null,note]);
  }
  });
 }

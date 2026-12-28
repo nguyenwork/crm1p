@@ -18,8 +18,8 @@ try {
     group by a.id,a.name order by a.id`)
   ).rows;
   console.table(rows);
-  if ((await db.query("select to_regclass('contract_transactions') as name")).rows[0].name) {
-    console.log('Giao dịch', (await db.query('select count(*)::int as n from contract_transactions')).rows[0].n);
+  if ((await db.query("select to_regclass('transaction_feed') as name")).rows[0].name) {
+    console.log('Giao dịch', (await db.query('select count(*)::int as n from transaction_feed')).rows[0].n);
   }
   const mail = (await db.query("select to_regclass('case_emails') as name")).rows[0].name;
   if (mail) {

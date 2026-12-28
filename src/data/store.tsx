@@ -1,3 +1,4 @@
+import { useSimulation } from './simulation';
 import { businessLists, fetchBusiness, stamp } from '../api/business';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CaseStatus, TaskStatus } from '../theme';
@@ -117,6 +118,7 @@ function useStoreValue() {
   const demoNumber = useRef(Math.max(12300,...CASES.map(c=>Number(c.num)||0)));
   const clearPrivateData = () => {
     if (!API_ENABLED) return;
+    simulation.reset();
     sessionVersion.current++;
     setSession(null); setSmtpEnabled(false);
     setAppConfigs({}); setNotifRead(false);
@@ -407,6 +409,7 @@ function useStoreValue() {
     }
   }, [chats, customers, relations, relationLinks, loading]); // eslint-disable-line react-hooks/exhaustive-deps
   const canWriteRecords = !API_ENABLED || (!!session && session.access !== 'Chỉ xem');
+  const simulation = useSimulation(ME, session?.id, createId, __DEV__ && canWriteRecords);
   const canDeleteRecords = !API_ENABLED || session?.access === 'Quản trị viên';
   return {
     canWriteRecords,
@@ -720,10 +723,11 @@ function useStoreValue() {
         body: `Email được gửi từ Case ${parentCaseNum} (${caseTitle}) tới địa chỉ ${to} bởi ${ME}.`,
       }, ...list]);
     },
-    activeCall,
+    simulation,
+    activeCall: activeCall ?? simulation.active,
     /** Bắt đầu cuộc gọi: thanh cuộc gọi ghim trên cùng cho tới khi bấm Kết thúc. Gọi thật qua tổng đài (FreePBX) sẽ nối vào đây. */
     startCall: (phone: string, name: string, caseNum?: string) => {
-      if (activeCall) return;
+      if (activeCall || simulation.active || simulation.ringing) return;
       const customer = matchCustomer(customers, { phone, email: '' });
       // Mọi cuộc gọi đều được ghi nhận (kể cả không gắn với case) để thống kê ở trang chủ.
       if (API_ENABLED) {
@@ -739,6 +743,7 @@ function useStoreValue() {
       setActiveCall({ phone, name, startedAt: Date.now(), caseNum, logId });
     },
     endCall: () => {
+      if (simulation.active) return simulation.end();
       if (!activeCall) return;
       const secs = Math.max(0, Math.round((Date.now() - activeCall.startedAt) / 1000));
       const text = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;

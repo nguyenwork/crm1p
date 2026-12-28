@@ -14,15 +14,16 @@ import { GUTTER } from '../../layout';
 
 export default function ChatDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { chats, canWriteRecords, customers, relations, relationLinks, takeChat, sendChatMessage, closeChat, markChatRead, linkByApps } = useStore();
-  const room = chats.find(c=>c.id===id);
+  const { chats, simulation, canWriteRecords, customers, relations, relationLinks, takeChat, sendChatMessage, closeChat, markChatRead, linkByApps } = useStore();
+  const test=simulation.rooms.find(c=>c.id===id);
+  const room = test ?? chats.find(c=>c.id===id);
   const [history,setHistory] = useState<{id:string; items:ChatMessage[]}>();
   const [messageError,setMessageError] = useState('');
   const [refresh,setRefresh] = useState(0);
   const [sending,setSending] = useState(false);
   const chat = room && history?.id === id ? {...room,messages:history.items} : room;
   useEffect(()=>{
-    if (!API_ENABLED || !room || room.status === 'Hàng chờ') return;
+    if (test || !API_ENABLED || !room || room.status === 'Hàng chờ') return;
     let active = true;
     let busy = false;
     const load = async () => {
@@ -40,13 +41,13 @@ export default function ChatDetail() {
     void load();
     const timer = setInterval(load,5000);
     return ()=>{active=false; clearInterval(timer);};
-  },[id,room?.status,refresh]);
+  },[id,room?.status,refresh,!!test]);
   const [text, setText] = useState('');
   const [creating, setCreating] = useState(false);
   const [closing, setClosing] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
 
-  useEffect(() => { if (chat?.unread) markChatRead(chat.id); }, [chat?.id, chat?.unread]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (chat?.unread) { if(test)simulation.read(chat.id);else markChatRead(chat.id); } }, [chat?.id, chat?.unread]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [chat?.messages.length]);
 
   if (!chat) return <Screen><DetailHeader title="Chat" fallback="/chat" /><Empty text="Không tìm thấy cuộc chat." /></Screen>;
@@ -54,13 +55,13 @@ export default function ChatDetail() {
   // Khách hàng của cuộc chat: ưu tiên quan hệ đã lưu; chưa có thì gợi ý khớp theo SĐT/email.
   const relCustomer = relations.find((r) => r.appA === 'customers' && r.appB === 'chats');
   const linkedId = relCustomer ? relationLinks.find((l) => l.relId === relCustomer.id && l.bId === chat.id)?.aId : undefined;
-  const customer = customers.find((c) => c.id === linkedId) ?? matchCustomer(customers, chat);
+  const customer = test?undefined:customers.find((c) => c.id === linkedId) ?? matchCustomer(customers, chat);
   const statusTone = chat.status === 'Đang mở' ? tones.green : chat.status === 'Hàng chờ' ? tones.orange : tones.gray;
   const last = chat.messages[chat.messages.length - 1];
   const send = async () => {
     if (!text.trim() || sending) return;
     setSending(true);
-    if (await sendChatMessage(chat.id,text.trim())) {
+    if (test?simulation.send(chat.id,text.trim()):await sendChatMessage(chat.id,text.trim())) {
       setText(old=>old===text?'':old);
       setRefresh(n=>n+1);
     }
@@ -88,14 +89,14 @@ export default function ChatDetail() {
               </View>
             </View>
             <T size={12} color={C.sub} numberOfLines={1}>{[chat.phone, chat.email].filter(Boolean).join(' · ') || 'Chưa có SĐT/email'}</T>
-            {!customer && <T size={12} color={C.muted}>Chưa xác định được khách hàng duy nhất. Vui lòng chọn khi tạo Case.</T>}
+            {test ? <T size={12} color={C.accentInk}>Mô phỏng · Tin nhắn chỉ hiển thị trên máy này.</T> : !customer && <T size={12} color={C.muted}>Chưa xác định được khách hàng duy nhất. Vui lòng chọn khi tạo Case.</T>}
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            {canWriteRecords && chat.status === 'Hàng chờ' && <Button variant="primary" label="Nhận chat" onPress={() => takeChat(chat.id)} />}
-            {canWriteRecords && chat.status !== 'Hàng chờ' && <Button variant="primary" label="Tạo case" onPress={() => setCreating(true)} />}
+            {canWriteRecords && chat.status === 'Hàng chờ' && <Button variant="primary" label="Nhận chat" onPress={() => test?simulation.take(chat.id):takeChat(chat.id)} />}
+            {!test && canWriteRecords && chat.status !== 'Hàng chờ' && <Button variant="primary" label="Tạo case" onPress={() => setCreating(true)} />}
             {canWriteRecords && chat.status === 'Đang mở' && <Button label="Đóng chat" onPress={() => setClosing(true)} />}
           </View>
-          <AuditFrame createdAt={chat.startedAt} createdBy={chat.visitorName} updatedAt={last?.at} updatedBy={last?.author} />
+          {!test && <AuditFrame createdAt={chat.startedAt} createdBy={chat.visitorName} updatedAt={last?.at} updatedBy={last?.author} />}
         </View>
 
         <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingVertical: 14, gap: 8 }}>
@@ -133,7 +134,7 @@ export default function ChatDetail() {
       </KeyboardAvoidingView>
 
       <ConfirmDialog visible={closing} title="Đóng cuộc chat?" message="Khách sẽ không nhắn tiếp được trong cuộc chat này." confirmLabel="Đóng chat"
-        onCancel={() => setClosing(false)} onConfirm={() => { closeChat(chat.id); setClosing(false); }} />
+        onCancel={() => setClosing(false)} onConfirm={() => { if(test)simulation.close(chat.id);else closeChat(chat.id); setClosing(false); }} />
       <CaseFormSheet visible={creating} onClose={() => setCreating(false)}
         prefill={{ chatId:chat.id, title: `Chat: ${chat.visitorName}`, source: 'Chat', contactReason: `Khách ${chat.visitorName} liên hệ qua chat`, ...(customer ? { customerId: customer.id } : {}) }}
         onSaved={(num, selectedId) => {

@@ -16,3 +16,11 @@ Khi thiếu `EXPO_PUBLIC_API_URL`, ứng dụng dùng hội thoại mẫu trong 
 ## Giới hạn
 
 CRM lấy tối đa 50 mục mỗi nhóm, làm mới hộp thư mỗi 15 giây và tải tối đa 50 tin mỗi 5 giây trong màn hình chi tiết. Tin nhắn nằm ở Rocket.Chat. CRM lưu mã phòng và người phụ trách để kiểm soát liên kết. Kiểm thử tự động mô phỏng Rocket.Chat. Cần kiểm tra phiên bản triển khai và quyền agent thực tế trước khi vận hành.
+
+## Thử chat và cuộc gọi đến ngay trong CRM
+
+Dùng bản phát triển Expo trên máy cá nhân và tài khoản có quyền ghi. Hai nút thử chỉ xuất hiện trong bản phát triển. Có thể thử khi chưa cấu hình Rocket.Chat hoặc tổng đài.
+
+- **Khác → Chat → Thử chat đến** tự chuyển sang Hàng chờ. Mở Khách thử nghiệm, chọn Nhận chat, nhập câu trả lời và gửi. Khách giả lập sẽ nhắn lại. Có thể rời màn hình, mở lại từ bong bóng chat và đóng chat. Không thể tạo Case từ hội thoại thử.
+- **Khác → Cuộc gọi → Thử cuộc gọi đến** mở màn hình nhận cuộc gọi. Chọn Nghe máy, xem bộ đếm thời gian và Kết thúc. Thử lần nữa và chọn Từ chối. Hai kết quả xuất hiện trong danh sách cuộc gọi của phiên.
+- Tải lại app để xóa dữ liệu thử. Mô phỏng không phát âm thanh cuộc gọi, không liên lạc với khách, không gọi API nghiệp vụ và không ghi dữ liệu thử vào backend. Khi API đang bật, tiến trình lấy hộp thư thật vẫn chạy độc lập theo lịch.

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { Avatar, Chip, Empty, HomeHeader, initials, Screen, T } from '../../components/ui';
+import { Avatar, Button, Chip, Empty, HomeHeader, initials, Screen, T } from '../../components/ui';
 import { ME } from '../../data/mock';
 import type { ChatConversation, ChatStatus } from '../../data/chats';
 import { useStore } from '../../data/store';
@@ -18,7 +18,8 @@ export const clockOf = (stamp: string) => stamp.split(' · ')[0];
 export const statusColor = (s: ChatStatus) => (s === 'Đang mở' ? C.green : s === 'Hàng chờ' ? tones.orange.fg : C.muted);
 
 export default function Chat() {
-  const { chats, chatError, currentUser, relations, relationLinks } = useStore();
+  const { chats: realChats, simulation, chatError, currentUser, relations, relationLinks } = useStore();
+  const chats=[...simulation.rooms,...realChats];
   const caseCount = (chatId: string) => {
     const rel = relations.find((r) => r.appA === 'chats' && r.appB === 'cases');
     return rel ? relationLinks.filter((l) => l.relId === rel.id && l.aId === chatId).length : 0;
@@ -38,7 +39,11 @@ export default function Chat() {
           <T size={21} w={700} style={{ letterSpacing: -0.4 }}>Chat</T>
           <T size={12.5} color={C.muted}>{chatError || 'Khách mở chat sẽ được chuyển tới agent đang rảnh.'}</T>
         </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        {simulation.enabled&&<View style={{gap:6}}>
+          <Button label="Thử chat đến" onPress={()=>{simulation.startChat();setTab('queue')}} style={{flex:0,minHeight:44}}/>
+          <T size={12} color={C.muted}>Mô phỏng trong phiên này, không gửi tới Rocket.Chat.</T>
+        </View>}
+        <View style={{ flexDirection: 'row', flexWrap:'wrap',gap: 8 }}>
           <Chip label="Của tôi" count={mine.length} active={tab === 'mine'} onPress={() => setTab('mine')} />
           <Chip label="Hàng chờ" count={queue.length} active={tab === 'queue'} onPress={() => setTab('queue')} />
           <Chip label="Đã đóng" active={tab === 'closed'} onPress={() => setTab('closed')} />

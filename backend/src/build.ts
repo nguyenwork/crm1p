@@ -77,7 +77,7 @@ export async function buildApp(db: Db, config: Config, opts: { logger?: boolean;
       contract_transactions_request_id_key: 'Yêu cầu đã được ghi nhận. Hãy tải lại lịch sử.',
     };
     if (Object.hasOwn(conflicts, constraint)) return reply.status(409).send({error:'conflict', message: conflicts[constraint]});
-    if (constraint.startsWith('contract_transactions_')) return reply.status(409).send({error:'conflict',message:'Dữ liệu đã gắn với giao dịch hoặc không hợp lệ.'});
+    if (constraint.startsWith('contract_transactions_') || constraint.startsWith('transaction_feed_')) return reply.status(409).send({error:'conflict',message:'Dữ liệu đã gắn với giao dịch hoặc không hợp lệ.'});
     if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code, message: err.message });
     if (err instanceof ZodError) {
       return reply.status(400).send({ error: 'bad_request', message: 'Dữ liệu không hợp lệ.', issues: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
